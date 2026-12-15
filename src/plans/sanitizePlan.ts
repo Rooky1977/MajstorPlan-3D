@@ -148,9 +148,28 @@ export function pushDimsOutsideGeometry(
   })
 }
 
+const MIN_LEFT_DIM_X = 24
+
+/**
+ * Lijeve V-kote unutar sadržaja (npr. kamin LEFT_PAD) ne smiju pasti ispod MIN_LEFT_DIM_X.
+ * Ne premješta kote desno od sidra (offset ostaje negativan) — kapije s x1≈0 ostaju van geometrije.
+ */
+export function clampLeftVerticalDims(dims: PlanDimension[]): PlanDimension[] {
+  return dims.map((d) => {
+    if (d.orientation !== 'v' || !(d.offset < 0)) return d
+    const lineX = d.x1 + d.offset
+    if (lineX >= MIN_LEFT_DIM_X) return d
+    const nextOffset = MIN_LEFT_DIM_X - d.x1
+    // Ostani lijevo od sidra i zadrži minimalni vanjski offset
+    if (!(nextOffset <= -MIN_OUTSIDE_OFFSET)) return d
+    return { ...d, offset: nextOffset }
+  })
+}
+
 export function sanitizePlanView(view: PlanView): PlanView {
   let dimensions = dedupeDimensions(view.dimensions.map(sanitizeDimension))
   dimensions = pushDimsOutsideGeometry(dimensions, view.shapes).map(sanitizeDimension)
+  dimensions = clampLeftVerticalDims(dimensions)
   return {
     ...view,
     contentWidthCm: finiteNonNeg(view.contentWidthCm) || 1,

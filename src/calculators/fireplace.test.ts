@@ -119,9 +119,20 @@ describe('lamb spit + side table + slab', () => {
     expect(slab.cleanQty).toBeGreaterThan(0.1)
     expect(slab.totalQty).toBeGreaterThanOrEqual(slab.cleanQty)
     expect(slab.note).toMatch(/\d+×\d+×\d+ cm/)
+    expect(slab.note).toMatch(/vreća \(25 kg\)/)
 
     const mortar = result.materials.find((m) => m.id === 'mortar')!
     expect(mortar.totalQty).toBeGreaterThan(0.05)
+    expect(mortar.note).toMatch(/vreća \(25 kg\)/)
+
+    const lintel = result.materials.find((m) => m.id === 'lintel')!
+    expect(lintel.name).toMatch(/Nadvratnik.*\d+ cm/)
+    expect(lintel.note).toMatch(/oslonac/)
+    expect(result.materials.find((m) => m.id === 'chimney-cap')!.name).toMatch(/\d+×\d+ cm/)
+    expect(result.materials.find((m) => m.id === 'grill-grate')!.name).toMatch(/\d+×\d+ cm/)
+    expect(result.cutList.some((c) => c.id === 'cut-chimney-cap')).toBe(true)
+    expect(result.cutList.some((c) => c.id === 'cut-grate')).toBe(true)
+    expect(result.cutList.some((c) => c.id === 'cut-spit')).toBe(true)
 
     // Jedinstveni id-jevi / bez duplog reda iste nabavke
     expect(new Set(ids).size).toBe(ids.length)

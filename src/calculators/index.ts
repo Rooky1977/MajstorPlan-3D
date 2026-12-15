@@ -30,10 +30,14 @@ export {
 export {
   appendConcreteBagsNote,
   appendMortarBagsNote,
+  BAG_KG,
   concreteBagsNote,
+  CONCRETE_BAGS_PER_M3,
   estimateConcreteBags,
   estimateMortarBags,
+  FIRE_MORTAR_BAGS_PER_M3,
   mortarBagsNote,
+  ORDINARY_MORTAR_BAGS_PER_M3,
 } from './concreteBags'
 export { brickLabel, pipeLabel, piecesPerStock, slatLabel, stocksForPieces } from './labels'
 export {

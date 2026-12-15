@@ -560,7 +560,7 @@ function buildGateFoundationSection(state: ProjectState): PlanView {
   const C = effectiveStripDepthCm(p)
   const ink = INK
   const secW = Math.max(B, 48)
-  const padX = 28
+  const padX = 56
   const groundY = C + 18
   const blockX = padX
   const blockY = 18
@@ -648,8 +648,8 @@ function buildGateFoundationSection(state: ProjectState): PlanView {
     shapes,
     dimensions: [
       dimH('found-b', blockX, blockX + secW, blockY, -28, roundTo(B), 'B'),
-      dimV('found-c', blockY, blockY + C, blockX, -24, roundTo(C), 'C'),
-      dimH('found-a', blockX, blockX + Math.min(secW, 40), groundY, 22, roundTo(A), 'A (L)'),
+      dimV('found-c', blockY, blockY + C, blockX, -32, roundTo(C), 'C'),
+      dimH('found-a', blockX, blockX + Math.min(secW, 40), groundY, 28, roundTo(A), 'A (L)'),
     ],
   }
 }
@@ -667,8 +667,8 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
   const slabD = layout.includeSlab ? layout.slabWidthCm : D
   const fw = layout.fireboxWidthCm
   const fh = layout.fireboxHeightCm
-  /** Prostor za lijeve V-kote („Visina tijela …”) unutar okvira. */
-  const LEFT_PAD = 78
+  /** Prostor za lijeve V-kote („Visina tijela …”) — šira margina da se ne odsjeku u PDF-u. */
+  const LEFT_PAD = 118
   const RIGHT_PAD = 52
   const bodyX0 = layout.includeSlab ? Math.max(0, (slabL - overallW) / 2) : 0
   const bodyX = LEFT_PAD + bodyX0
@@ -816,10 +816,10 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
     dimensions: [
       dimH('w-overall', bodyX, bodyX + overallW, 0, -40, overallW, 'Sklop'),
       dimH('w-body', bodyX, bodyX + W, slabT, -58, W, 'Tijelo'),
-      // V-kote uz lijevi rub tijela; offset ostaje unutar LEFT_PAD
-      dimV('h-body', slabT, slabT + H, leftDimX, -36, H, 'Visina tijela'),
+      // V-kote unutar LEFT_PAD; tekst ide udesno (prema tijelu) — bez odsijecanja na rubu
+      dimV('h-body', slabT, slabT + H, leftDimX, -44, H, 'Visina tijela'),
       dimH('fb-w', fx, fx + fw, 0, -76, fw, 'Ložište'),
-      dimV('fb-h', fy, fy + fh, leftDimX, -54, fh, 'Ložište H'),
+      dimV('fb-h', fy, fy + fh, leftDimX, -68, fh, 'Ložište H'),
       ...(layout.includeSlab
         ? [
             dimH('slab-l', slabX, slabX + slabL, 0, -94, slabL, 'Ploča L'),

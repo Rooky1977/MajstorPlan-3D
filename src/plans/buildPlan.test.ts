@@ -81,10 +81,12 @@ describe('project plan builder', () => {
     const fbH = front.dimensions.find((d) => d.id === 'fb-h')!
     const hBodyLineX = hBody.x1 + hBody.offset
     const fbLineX = fbH.x1 + fbH.offset
-    expect(hBodyLineX).toBeGreaterThanOrEqual(20)
-    expect(fbLineX).toBeGreaterThanOrEqual(10)
+    expect(hBodyLineX).toBeGreaterThanOrEqual(40)
+    expect(fbLineX).toBeGreaterThanOrEqual(40)
     expect(hBodyLineX).toBeLessThan(front.contentWidthCm)
     expect(fbLineX).toBeLessThan(front.contentWidthCm)
+    // Lijeve kote ostaju unutar sadržaja (ne na rubu 0)
+    expect(Math.min(hBodyLineX, fbLineX)).toBeGreaterThanOrEqual(24)
   })
 
   it('builds painting plan/elevation', () => {

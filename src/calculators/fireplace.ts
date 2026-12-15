@@ -448,48 +448,54 @@ export function calcFireplace(p: FireplaceParams): ModuleResult {
     })
   }
 
+  const lintelBearingCm = p.brickLengthCm
+  const lintelLenCm = roundTo(layout.fireboxWidthCm + 2 * lintelBearingCm)
   materials.push({
     id: 'lintel',
-    name: 'Nadvratnik / prečka ložišta',
+    name: `Nadvratnik / prečka ${lintelLenCm} cm`,
     unit: 'kom',
     cleanQty: 1,
     wasteQty: 0,
     totalQty: 1,
     wastePercent: 0,
-    note: `Dužina ≈ ${roundTo(p.fireboxWidthCm + 2 * p.brickLengthCm)} cm`,
+    note: `Otvor ložišta ${roundTo(layout.fireboxWidthCm)} cm + 2× oslonac ${roundTo(lintelBearingCm)} cm`,
   })
 
+  const capOuterCm = roundTo(layout.chimneyOuterCm * 1.15, 0)
   materials.push({
     id: 'chimney-cap',
-    name: 'Kapa / završetak dimnjaka',
+    name: `Kapa / završetak dimnjaka ${capOuterCm}×${capOuterCm} cm`,
     unit: 'kom',
     cleanQty: 1,
     wasteQty: 0,
     totalQty: 1,
     wastePercent: 0,
-    note: `Presjek ≈ ${roundTo(p.chimneyOuterCm * 1.15)} cm`,
+    note: `Dimnjak ${roundTo(layout.chimneyOuterCm)}×${roundTo(layout.chimneyOuterCm)} cm · otvor ${roundTo(layout.chimneyInnerCm)} cm`,
   })
 
   if (layout.lambSpit) {
+    const spitSpanCm = roundTo(layout.fireboxWidthCm + 20)
+    const grateW = roundTo(Math.max(20, layout.fireboxWidthCm - 4))
+    const grateD = roundTo(Math.max(20, layout.fireboxDepthCm - 4))
     materials.push({
       id: 'spit-supports',
-      name: 'Čelični nosači za ražanj',
+      name: `Čelični nosači za ražanj (${spitSpanCm} cm)`,
       unit: 'kom',
       cleanQty: 2,
       wasteQty: 0,
       totalQty: 2,
       wastePercent: 0,
-      note: `Za ložište ${roundTo(p.fireboxWidthCm)} cm · pečenje janjeta`,
+      note: `2× nosač · raspon ložišta ${roundTo(layout.fireboxWidthCm)} cm · pečenje janjeta`,
     })
     materials.push({
       id: 'grill-grate',
-      name: 'Čelična rešetka / ražanj',
+      name: `Čelična rešetka / ražanj ${grateW}×${grateD} cm`,
       unit: 'kom',
       cleanQty: 1,
       wasteQty: 0,
       totalQty: 1,
       wastePercent: 0,
-      note: `Širina ≈ ${roundTo(p.fireboxWidthCm - 4)} cm`,
+      note: `U ložište ${roundTo(layout.fireboxWidthCm)}×${roundTo(layout.fireboxDepthCm)} cm`,
     })
   }
 
@@ -509,31 +515,51 @@ export function calcFireplace(p: FireplaceParams): ModuleResult {
   const cutList: CutListItem[] = [
     {
       id: 'cut-lintel',
-      label: 'Nadvratnik',
-      lengthCm: roundTo(p.fireboxWidthCm + 2 * p.brickLengthCm),
+      label: `Nadvratnik ${lintelLenCm} cm`,
+      lengthCm: lintelLenCm,
       count: 1,
-      fromStockCm: roundTo(p.fireboxWidthCm + 2 * p.brickLengthCm),
-      note: 'Čelična ili betonska prečka',
+      fromStockCm: lintelLenCm,
+      note: `Otvor ${roundTo(layout.fireboxWidthCm)} + 2×${roundTo(lintelBearingCm)} oslonac`,
     },
     {
       id: 'cut-chimney',
       label: 'Dimnjak — vanjski omotač',
-      lengthCm: roundTo(p.chimneyHeightCm),
+      lengthCm: roundTo(layout.chimneyHeightCm),
       count: 1,
-      fromStockCm: roundTo(p.chimneyHeightCm),
-      note: `Presjek ${p.chimneyOuterCm}×${p.chimneyOuterCm} cm, otvor ${p.chimneyInnerCm} cm`,
+      fromStockCm: roundTo(layout.chimneyHeightCm),
+      note: `Presjek ${roundTo(layout.chimneyOuterCm)}×${roundTo(layout.chimneyOuterCm)} cm, otvor ${roundTo(layout.chimneyInnerCm)} cm`,
+    },
+    {
+      id: 'cut-chimney-cap',
+      label: `Kapa dimnjaka ${capOuterCm}×${capOuterCm} cm`,
+      lengthCm: capOuterCm,
+      count: 1,
+      fromStockCm: capOuterCm,
+      note: 'Završni element / kapa',
     },
   ]
 
   if (layout.lambSpit) {
-    cutList.push({
-      id: 'cut-spit',
-      label: 'Ražanj / nosači',
-      lengthCm: roundTo(p.fireboxWidthCm + 20),
-      count: 2,
-      fromStockCm: roundTo(p.fireboxWidthCm + 20),
-      note: 'Čelični profili nosača',
-    })
+    const spitSpanCm = roundTo(layout.fireboxWidthCm + 20)
+    const grateW = roundTo(Math.max(20, layout.fireboxWidthCm - 4))
+    cutList.push(
+      {
+        id: 'cut-spit',
+        label: `Nosači ražnja ${spitSpanCm} cm`,
+        lengthCm: spitSpanCm,
+        count: 2,
+        fromStockCm: spitSpanCm,
+        note: 'Čelični profili nosača',
+      },
+      {
+        id: 'cut-grate',
+        label: `Rešetka / ražanj ${grateW} cm`,
+        lengthCm: grateW,
+        count: 1,
+        fromStockCm: grateW,
+        note: `Dubina ≈ ${roundTo(Math.max(20, layout.fireboxDepthCm - 4))} cm`,
+      },
+    )
   }
 
   if (layout.includeSlab) {

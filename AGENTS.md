@@ -23,12 +23,22 @@ Primjenjuj ih pri svakoj izmjeni proračuna, specifikacije, krojne liste, nacrta
 - Specifikacija i krojna lista dijele iste dimenzije/jedinice iz aktivnog stanja projekta.
 - Bez AI poziva u runtime proračunu.
 
+## 2b. Automatski preračun u vreće 25 kg (svi moduli s m³)
+
+Za stavke u **m³** (beton, obični malter, vatrostalni malter) u **napomeni** ispiši orijentacioni broj vreća od 25 kg za Ukupno (sa rezervom) — **bez** novog nabavnog reda:
+
+- Beton: **~50 vreća / m³** → npr. `0,55 m³` → `≈ 28 vreća (25 kg)` + napomena za cement pri ručnom miješanju (`concreteBags.ts`).
+- Obični zidarski malter: **~65 vreća / m³** → npr. `0,31 m³` → `≈ 20 vreća (25 kg)`.
+- Vatrostalni malter (šamot): **~70 vreća / m³** → npr. `0,04 m³` → `≈ 3 vreća (25 kg)`.
+- CSV/Excel: decimalni zarez (`exportCsv`), bez korupcije ISO datuma; bez duplih redova nabavke.
+
 ## 3. Čistoća nacrta i oznaka (svi moduli)
 
 - Kote idu **izvan** geometrije, sa produžnim i kotnim linijama — bez presijecanja ispune/cigli/oznaka.
 - **Ø** samo za okrugle/cilindrične elemente (npr. točkić). Nikad za ravne šine, ploče, zidove, cigle ili pravougaone profile.
-- Sanitizacija: `sanitizeProjectPlan` u `src/plans/sanitizePlan.ts`.
+- Sanitizacija: `sanitizeProjectPlan` u `src/plans/sanitizePlan.ts` (+ `clampLeftVerticalDims` — lijeve V-kote ne smiju biti odsječene na rubu PDF/SVG).
 - Jedan aktivan set kota — bez duplikata id-jeva i preklapanja tekstova.
+- Kamin prednji izgled: dovoljna **LEFT_PAD** (~118 cm) da „Visina tijela”, „Ložište H” ostanu unutar okvira.
 
 ## 4. 3D oznake
 
@@ -39,7 +49,7 @@ Primjenjuj ih pri svakoj izmjeni proračuna, specifikacije, krojne liste, nacrta
 
 - Korisnik **ne mora** unositi tehničke gabarite: namjena (forma ili tekst) pokreće majstorski preset (`detectFireplacePurpose` / `applyFireplacePurpose` / `LAMB_GRILL_PRESET` …).
 - Tekst npr. „kamin za janje i bočni stolić” → ložište ~130×60 cm, stolić ~100 cm, ploča auto, dimnjak prilagođen; svi auto-parametri idu u **sažetak/napomene** (`describeAutoFireplaceParams`).
-- Specifikacija: **jedan red** po stavci — beton ploče `m³` (+ okvirne vreće), armaturna mreža `m²`, cigla/blok, šamot (bez paralelne „alternativa”), obični + vatrostalni malter `m³` (realne količine, ne `0,01`), nadvratnik, kapa dimnjaka, nosači ražnja / rešetka.
+- Specifikacija: **jedan red** po stavci — beton ploče `m³` (+ `≈ N vreća (25 kg)`), armaturna mreža `m²`, cigla/blok, šamot (bez paralelne „alternativa”), obični + vatrostalni malter `m³` (+ vreće), nadvratnik (L = otvor + 2× oslonac), kapa dimnjaka (mm dimenzije), nosači ražnja / rešetka s realnim cm u nazivu i krojnoj listi.
 - 2D/3D: ploča, tijelo, stolić i dimnjak **povezani** (bez lebdećih elemenata); kote izvan geometrije, bez odsječenih rubnih kota.
 
 ## 4c. Web + mobilna instalacija (PWA)

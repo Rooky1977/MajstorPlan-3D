@@ -8,11 +8,12 @@ import {
 } from '../types/project'
 import { buildProjectPlan } from './buildPlan'
 import {
+  clampLeftVerticalDims,
   sanitizeDimensionLabel,
   sanitizePlanView,
   sanitizeProjectPlan,
 } from './sanitizePlan'
-import type { PlanView } from './types'
+import type { PlanDimension, PlanView } from './types'
 
 function baseProject(partial: Partial<ProjectState> = {}): ProjectState {
   return {
@@ -43,6 +44,44 @@ describe('sanitizeDimensionLabel', () => {
     expect(sanitizeDimensionLabel('Točkić Ø')).toBe('Točkić Ø')
     expect(sanitizeDimensionLabel('Šina Ø')).toBe('Šina')
     expect(sanitizeDimensionLabel('Šina / beton')).toBe('Šina / beton')
+  })
+})
+
+describe('clampLeftVerticalDims', () => {
+  it('pulls left V-dim inward when still left of anchor with min outside offset', () => {
+    const dims: PlanDimension[] = [
+      {
+        id: 'h-body',
+        orientation: 'v',
+        x1: 100,
+        y1: 0,
+        x2: 100,
+        y2: 160,
+        offset: -90,
+        valueCm: 160,
+        label: 'Visina tijela',
+      },
+    ]
+    const next = clampLeftVerticalDims(dims)
+    expect(next[0].x1 + next[0].offset).toBe(24)
+    expect(next[0].offset).toBeLessThanOrEqual(-28)
+  })
+
+  it('does not flip gate-style dims (x1 near 0) to the right', () => {
+    const dims: PlanDimension[] = [
+      {
+        id: 'h-total',
+        orientation: 'v',
+        x1: 0,
+        y1: 0,
+        x2: 0,
+        y2: 180,
+        offset: -88,
+        valueCm: 180,
+        label: 'Visina',
+      },
+    ]
+    expect(clampLeftVerticalDims(dims)[0].offset).toBe(-88)
   })
 })
 
