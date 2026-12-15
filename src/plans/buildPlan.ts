@@ -149,16 +149,17 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
   }
 
   const dims: PlanDimension[] = [
-    dimH('w-open', post, post + opening, 0, -48, opening, 'Otvor'),
-    dimV('h-total', 0, H, 0, -48, H, 'Visina'),
+    dimH('w-open', post, post + opening, 0, -34, opening, 'Otvor'),
+    dimV('h-total', 0, H, 0, -42, H, 'Visina'),
+    dimH('post-w', 0, post, H, 18, roundTo(post), 'Stub'),
   ]
   if (p.mode !== 'fence') {
-    dims.push(dimH('leaf', post, post + Math.min(leafW, opening), H, 42, roundTo(leafW), 'Krilo'))
+    dims.push(dimH('leaf', post, post + Math.min(leafW, opening), H, 40, roundTo(leafW), 'Krilo'))
   }
   if (slats > 0 && pitch > 0) {
-    dims.push(dimV('pitch', fp, fp + pitch, W, 42, roundTo(pitch), 'Korak'))
+    const pitchTop = H - fp
+    dims.push(dimV('pitch', pitchTop - pitch, pitchTop, W, 36, roundTo(pitch), 'Korak'))
   }
-  dims.push(dimH('post-w', 0, post, H / 2, -22, roundTo(post * 10) / 10, 'Stub'))
 
   const front: PlanView = {
     id: 'front',
@@ -206,15 +207,18 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
       strokeWidth: 1.2,
     },
   ]
+  const leafDrawW = Math.min(leafW, opening)
+  const slideStart = post + leafDrawW
+  const slideEnd = Math.max(slideStart, rail)
   if (isSliding) {
     topShapes.push(
       {
         kind: 'rect',
         id: 'top-concrete',
         x: 0,
-        y: depth + 4,
+        y: depth + 6,
         w: rail,
-        h: 12,
+        h: 14,
         fill: '#ffffff',
         stroke: INK,
         strokeWidth: 1.2,
@@ -224,13 +228,53 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
         kind: 'rect',
         id: 'top-rail',
         x: 0,
-        y: depth + 8,
+        y: depth + 10,
         w: rail,
-        h: 3,
+        h: 4,
         fill: FILL_STEEL,
         stroke: INK,
         strokeWidth: 1.4,
         hatch: 'steel',
+      },
+      {
+        kind: 'rect',
+        id: 'slide-zone',
+        x: slideStart,
+        y: (depth - p.frameThicknessCm) / 2,
+        w: Math.max(0.5, slideEnd - slideStart),
+        h: p.frameThicknessCm,
+        fill: 'none',
+        stroke: INK,
+        strokeWidth: 0.9,
+      },
+      {
+        kind: 'line',
+        id: 'slide-arrow',
+        x1: slideStart,
+        y1: depth / 2,
+        x2: Math.max(slideStart + 4, slideEnd - 2),
+        y2: depth / 2,
+        stroke: INK,
+        strokeWidth: 1.1,
+        arrow: true,
+      },
+      {
+        kind: 'text',
+        id: 'slide-label',
+        x: (slideStart + slideEnd) / 2,
+        y: depth + 3.2,
+        text: 'smjer otvaranja',
+        size: 11,
+        anchor: 'middle',
+      },
+      {
+        kind: 'text',
+        id: 'leaf-label',
+        x: post + leafDrawW / 2,
+        y: depth - 1,
+        text: 'krilo zatvoreno',
+        size: 11,
+        anchor: 'middle',
       },
     )
   }
@@ -238,26 +282,48 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
     id: 'top',
     title: isSliding ? '2 — Tlocrt (šina / beton / krilo)' : '2 — Tlocrt',
     contentWidthCm: topW,
-    contentHeightCm: depth + (isSliding ? 32 : 14),
+    contentHeightCm: depth + (isSliding ? 52 : 14),
     shapes: topShapes,
     dimensions: [
-      dimH('top-open', post, post + opening, 0, -28, opening, 'Otvor'),
+      dimH('top-open', post, post + opening, 0, -26, opening, 'Otvor'),
       ...(isSliding
-        ? [dimH('top-rail', 0, rail, depth + 16, 24, rail, 'Šina / beton')]
+        ? [
+            dimH('top-rail', 0, rail, depth + 20, 20, rail, 'Šina / beton'),
+            dimH(
+              'top-slide',
+              slideStart,
+              slideEnd,
+              depth + 20,
+              38,
+              roundTo(Math.max(0, slideEnd - slideStart)),
+              'Zona klizanja',
+            ),
+          ]
         : [dimV('top-d', 0, depth, W, 24, depth, 'Debljina')]),
     ],
   }
 
   void result
   if (isSliding) {
+    const wheelR = 5
+    const wheelD = wheelR * 2
+    const railOuter = 16
+    const railX = 14
+    const railY = 8
+    const railLip = 2
+    const wheelCx = railX + railOuter / 2
+    const wheelCy = railY + railLip + wheelR
+    const frameY = wheelCy + wheelR
+    const frameH = 8
+    const stackTop = frameY + frameH
     const sideShapes: PlanShape[] = [
       {
         kind: 'rect',
         id: 'side-concrete',
-        x: 0,
+        x: 4,
         y: 0,
-        w: 32,
-        h: 10,
+        w: 36,
+        h: 8,
         fill: '#ffffff',
         stroke: INK,
         strokeWidth: 1.2,
@@ -265,101 +331,112 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
       },
       {
         kind: 'rect',
-        id: 'side-rail',
-        x: 10,
-        y: 10,
-        w: 8,
-        h: 3,
-        fill: FILL_STEEL,
-        stroke: INK,
-        strokeWidth: 1.2,
-      },
-      {
-        kind: 'rect',
-        id: 'side-wheel',
-        x: 9,
-        y: 13,
-        w: 10,
-        h: 10,
+        id: 'side-rail-bed',
+        x: railX,
+        y: railY,
+        w: railOuter,
+        h: railLip,
         fill: FILL_STEEL,
         stroke: INK,
         strokeWidth: 1.2,
       },
       {
         kind: 'line',
-        id: 'side-wheel-cross-a',
-        x1: 9,
-        y1: 13,
-        x2: 19,
-        y2: 23,
-        stroke: INK,
-        strokeWidth: 0.8,
-      },
-      {
-        kind: 'line',
-        id: 'side-wheel-cross-b',
-        x1: 19,
-        y1: 13,
-        x2: 9,
-        y2: 23,
-        stroke: INK,
-        strokeWidth: 0.8,
-      },
-      {
-        kind: 'rect',
-        id: 'side-frame',
-        x: 6,
-        y: 22,
-        w: 16,
-        h: Math.min(H, 120),
-        fill: FILL_STEEL,
+        id: 'side-rail-l',
+        x1: railX,
+        y1: railY,
+        x2: railX,
+        y2: railY + railLip + wheelD * 0.55,
         stroke: INK,
         strokeWidth: 1.4,
       },
       {
-        kind: 'rect',
-        id: 'side-guide',
-        x: 22,
-        y: 22 + Math.min(H, 120) - 14,
-        w: 10,
-        h: 8,
-        fill: FILL_POST,
+        kind: 'line',
+        id: 'side-rail-r',
+        x1: railX + railOuter,
+        y1: railY,
+        x2: railX + railOuter,
+        y2: railY + railLip + wheelD * 0.55,
         stroke: INK,
-        strokeWidth: 1,
+        strokeWidth: 1.4,
+      },
+      {
+        kind: 'circle',
+        id: 'side-wheel',
+        cx: wheelCx,
+        cy: wheelCy,
+        r: wheelR,
+        fill: '#fff',
+        stroke: INK,
+        strokeWidth: 1.4,
+      },
+      {
+        kind: 'circle',
+        id: 'side-hub',
+        cx: wheelCx,
+        cy: wheelCy,
+        r: 1.3,
+        fill: INK,
+        stroke: INK,
+        strokeWidth: 0.6,
+      },
+      {
+        kind: 'line',
+        id: 'side-axle',
+        x1: wheelCx - 3.2,
+        y1: wheelCy,
+        x2: wheelCx + 3.2,
+        y2: wheelCy,
+        stroke: INK,
+        strokeWidth: 1.1,
+      },
+      {
+        kind: 'rect',
+        id: 'side-frame',
+        x: wheelCx - 7,
+        y: frameY,
+        w: 14,
+        h: frameH,
+        fill: FILL_STEEL,
+        stroke: INK,
+        strokeWidth: 1.3,
       },
     ]
     const side: PlanView = {
       id: 'side',
-      title: '3 — Bočni detalj (točkić / šina / vodilica)',
-      contentWidthCm: 44,
-      contentHeightCm: Math.min(H, 120) + 36,
+      title: '3 — Bočni detalj (točkić u šini)',
+      contentWidthCm: 52,
+      contentHeightCm: stackTop + 8,
       shapes: sideShapes,
       dimensions: [
-        dimV('side-h', 22, 22 + Math.min(H, 120), 0, -20, H, 'Visina'),
-        dimH('side-wheel', 9, 19, 13, -14, 10, 'Točkić'),
-        dimH('side-rail', 10, 18, 10, 16, 8, 'Šina'),
+        dimH('side-rail', railX, railX + railOuter, railY, -16, railOuter, 'Šina'),
+        dimH('side-wheel', wheelCx - wheelR, wheelCx + wheelR, wheelCy + wheelR, 14, wheelD, 'Točkić'),
+        dimV('side-stack', 0, stackTop, railX + railOuter, 18, roundTo(stackTop), 'Sklop'),
       ],
     }
 
-    // Detalj okova — izrez
+    const nWheels = Math.max(2, Math.min(4, p.wheelCount))
+    const beamX = 10
+    const beamW = 56
+    const inset = 9
+    const axle0 = beamX + inset
+    const axle1 = beamX + beamW - inset
+    const axleSpan = roundTo(axle1 - axle0)
+    const detWheelR = 4.5
+    const detWheelD = detWheelR * 2
+    const detRailY = 8
+    const detWheelCy = detRailY + 2 + detWheelR
+    const detBeamY = detWheelCy + detWheelR
+    const detBeamH = 7
+    const detTop = detBeamY + detBeamH
+    const railW = beamW + 8
     const detailShapes: PlanShape[] = [
       {
         kind: 'rect',
-        id: 'det-rail',
-        x: 0,
-        y: 8,
-        w: 60,
-        h: 4,
-        fill: FILL_STEEL,
-        stroke: INK,
-        strokeWidth: 1.2,
-      },
-      {
-        kind: 'rect',
         id: 'det-conc',
-        x: 0,
+        x: beamX - 4,
         y: 0,
-        w: 60,
+        w: railW,
         h: 8,
         fill: '#fff',
         stroke: INK,
@@ -367,45 +444,74 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
       },
       {
         kind: 'rect',
-        id: 'det-wheel-1',
-        x: 12,
-        y: 12,
-        w: 9,
-        h: 9,
+        id: 'det-rail',
+        x: beamX - 4,
+        y: detRailY,
+        w: railW,
+        h: 2.4,
         fill: FILL_STEEL,
         stroke: INK,
-      },
-      {
-        kind: 'rect',
-        id: 'det-wheel-2',
-        x: 38,
-        y: 12,
-        w: 9,
-        h: 9,
-        fill: FILL_STEEL,
-        stroke: INK,
+        strokeWidth: 1.3,
+        hatch: 'steel',
       },
       {
         kind: 'rect',
         id: 'det-frame',
-        x: 8,
-        y: 20,
-        w: 44,
-        h: 10,
+        x: beamX,
+        y: detBeamY,
+        w: beamW,
+        h: detBeamH,
         fill: FILL_STEEL,
         stroke: INK,
         strokeWidth: 1.4,
       },
     ]
+    for (let i = 0; i < nWheels; i++) {
+      const cx = nWheels === 1 ? (axle0 + axle1) / 2 : axle0 + ((axle1 - axle0) * i) / (nWheels - 1)
+      detailShapes.push(
+        {
+          kind: 'circle',
+          id: `det-wheel-${i}`,
+          cx,
+          cy: detWheelCy,
+          r: detWheelR,
+          fill: '#fff',
+          stroke: INK,
+          strokeWidth: 1.3,
+        },
+        {
+          kind: 'circle',
+          id: `det-hub-${i}`,
+          cx,
+          cy: detWheelCy,
+          r: 1.1,
+          fill: INK,
+          stroke: INK,
+          strokeWidth: 0.5,
+        },
+        {
+          kind: 'line',
+          id: `det-axle-${i}`,
+          x1: cx - 2.4,
+          y1: detWheelCy,
+          x2: cx + 2.4,
+          y2: detWheelCy,
+          stroke: '#fff',
+          strokeWidth: 0.8,
+        },
+      )
+    }
     const detail: PlanView = {
       id: 'detail',
-      title: `4 — Izrez okova (${p.wheelCount}× točkić)`,
-      contentWidthCm: 70,
-      contentHeightCm: 40,
+      title: `4 — Izrez okova (${nWheels}× točkić)`,
+      contentWidthCm: railW + 16,
+      contentHeightCm: detTop + 10,
       shapes: detailShapes,
       dimensions: [
-        dimH('det-span', 12, 47, 12, -16, roundTo(35), 'Osovine'),
-        dimV('det-stack', 0, 30, 60, 16, 30, 'Sklop'),
+        dimH('det-span', axle0, axle1, detBeamY + detBeamH, 16, axleSpan, 'Osovine'),
+        dimH('det-wheel', axle0 - detWheelR, axle0 + detWheelR, detWheelCy, -14, detWheelD, 'Točkić'),
+        dimH('det-rail', beamX - 4, beamX - 4 + railW, 0, -16, railW, 'Šina'),
+        dimV('det-stack', 0, detTop, beamX - 4 + railW, 16, roundTo(detTop), 'Sklop'),
       ],
     }
     return [front, top, side, detail]

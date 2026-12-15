@@ -100,7 +100,12 @@ describe('calcGateFence + waste sa auto profilima', () => {
     const frame = result.materials.find((m) => m.id === 'frame-bars')!
     expect(frame.cleanQty).toBeGreaterThan(0)
     expect(frame.totalQty).toBeGreaterThanOrEqual(frame.cleanQty)
-    expect(frame.wasteQty).toBe(frame.totalQty - frame.cleanQty)
+    expect(frame.cleanQty + frame.wasteQty).toBeLessThanOrEqual(frame.totalQty + 0.001)
+    const rail = result.materials.find((m) => m.id === 'rail')!
+    expect(rail.cleanQty).toBe(1)
+    expect(rail.wasteQty).toBeGreaterThan(0)
+    expect(rail.totalQty).toBe(Math.ceil(rail.cleanQty + rail.wasteQty - 1e-9))
+    expect(rail.wasteQty).not.toBe(0)
   })
 
   it('withWaste i ceilPieces ostaju konzistentni', () => {

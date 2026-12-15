@@ -45,3 +45,34 @@ export function roundTo(value: number, decimals = 2): number {
   const f = 10 ** decimals
   return Math.round((value + Number.EPSILON) * f) / f
 }
+
+/**
+ * Tačna čista količina + decimalni otpad, i nabavka zaokružena na cijeli komad.
+ * clean + waste = tačan zbir; totalQty je ⌈zbir⌉ i nikad ne skače ako je otpad 0.
+ */
+export function withPurchase(
+  cleanQty: number,
+  wastePercent: number,
+): {
+  cleanQty: number
+  wasteQty: number
+  exactTotal: number
+  totalQty: number
+} {
+  const w = withWaste(cleanQty, wastePercent)
+  const clean = roundTo(w.cleanQty, 2)
+  const exactTotal = roundTo(w.totalQty, 2)
+  const wasteQty = roundTo(Math.max(0, exactTotal - clean), 2)
+  return {
+    cleanQty: clean,
+    wasteQty,
+    exactTotal,
+    totalQty: ceilPieces(w.totalQty),
+  }
+}
+
+/** Tačne šipke iz dužine reza (nije unaprijed zaokruženo na cijelu šipku). */
+export function exactBars(count: number, pieceCm: number, stockCm: number): number {
+  if (count <= 0 || pieceCm <= 0 || stockCm <= 0) return 0
+  return (count * pieceCm) / stockCm
+}

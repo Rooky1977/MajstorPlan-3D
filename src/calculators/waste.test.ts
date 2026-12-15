@@ -5,6 +5,7 @@ import {
   clampPercent,
   roundTo,
   stockBarsNeeded,
+  withPurchase,
   withWaste,
 } from './waste'
 
@@ -39,5 +40,14 @@ describe('waste rules', () => {
 
   it('rounds display values', () => {
     expect(roundTo(1.2345, 2)).toBe(1.23)
+  })
+
+  it('purchase keeps decimal waste and ceils only the total', () => {
+    const buy = withPurchase(1, 8)
+    expect(buy.cleanQty).toBe(1)
+    expect(buy.wasteQty).toBeCloseTo(0.08, 2)
+    expect(buy.exactTotal).toBeCloseTo(1.08, 2)
+    expect(buy.totalQty).toBe(2)
+    expect(buy.cleanQty + buy.wasteQty).toBeCloseTo(buy.exactTotal, 2)
   })
 })

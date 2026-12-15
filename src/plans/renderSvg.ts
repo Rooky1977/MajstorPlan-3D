@@ -15,7 +15,7 @@ function formatCm(v: number): string {
 
 /** Skala: cm → px (prilagodi da stane u viewport). */
 export function viewScale(view: PlanView, maxW: number, maxH: number): number {
-  const pad = 100
+  const pad = 118
   const sx = (maxW - pad * 2) / Math.max(1, view.contentWidthCm)
   const sy = (maxH - pad * 2) / Math.max(1, view.contentHeightCm)
   return Math.min(sx, sy, 5)
@@ -33,7 +33,15 @@ function renderShape(s: PlanShape): string {
     return `<rect id="${esc(s.id)}" x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" ${hatchAttr(s)} stroke="${stroke}" stroke-width="${s.strokeWidth ?? 1.2}"/>`
   }
   if (s.kind === 'line') {
-    return `<line id="${esc(s.id)}" x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}" stroke="${s.stroke}" stroke-width="${s.strokeWidth ?? 1.5}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''}/>`
+    const marker = s.arrow ? ' marker-end="url(#arrow-end)"' : ''
+    return `<line id="${esc(s.id)}" x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}" stroke="${s.stroke}" stroke-width="${s.strokeWidth ?? 1.5}"${marker} ${s.dash ? `stroke-dasharray="${s.dash}"` : ''}/>`
+  }
+  if (s.kind === 'circle') {
+    return `<circle id="${esc(s.id)}" cx="${s.cx}" cy="${s.cy}" r="${s.r}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${s.strokeWidth ?? 1.2}"/>`
+  }
+  if (s.kind === 'text') {
+    const anchor = s.anchor ?? 'start'
+    return `<text id="${esc(s.id)}" x="${s.x}" y="${s.y}" text-anchor="${anchor}" font-size="${s.size ?? 11}" font-family="IBM Plex Sans, Segoe UI, sans-serif" fill="#111">${esc(s.text)}</text>`
   }
   const pts = s.points.map((p) => `${p.x},${p.y}`).join(' ')
   return `<polygon id="${esc(s.id)}" points="${pts}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${s.strokeWidth ?? 1}"/>`
@@ -43,11 +51,16 @@ function renderShape(s: PlanShape): string {
 function renderDimension(d: PlanDimension): string {
   const tick = 5
   const label = d.label ? `${esc(d.label)} ${formatCm(d.valueCm)}` : `${formatCm(d.valueCm)}`
+  const labelW = Math.max(36, label.length * 6.6)
   if (d.orientation === 'h') {
     const y = d.y1 + d.offset
-    const midX = (d.x1 + d.x2) / 2
     const left = Math.min(d.x1, d.x2)
     const right = Math.max(d.x1, d.x2)
+    const span = right - left
+    const cramped = span < labelW + 6
+    const textX = cramped ? left - 6 : (left + right) / 2
+    const anchor = cramped ? 'end' : 'middle'
+    const plateX = cramped ? textX - labelW : textX - labelW / 2
     return `
       <g class="dim" id="${esc(d.id)}">
         <line x1="${d.x1}" y1="${d.y1}" x2="${d.x1}" y2="${y}" stroke="#111" stroke-width="0.55"/>
@@ -55,16 +68,17 @@ function renderDimension(d: PlanDimension): string {
         <line x1="${left}" y1="${y}" x2="${right}" y2="${y}" stroke="#111" stroke-width="1.05" marker-start="url(#arrow-start)" marker-end="url(#arrow-end)"/>
         <line x1="${left}" y1="${y - tick}" x2="${left}" y2="${y + tick}" stroke="#111" stroke-width="1.1"/>
         <line x1="${right}" y1="${y - tick}" x2="${right}" y2="${y + tick}" stroke="#111" stroke-width="1.1"/>
-        <rect x="${midX - label.length * 3.1}" y="${y - 11}" width="${label.length * 6.2}" height="10" fill="#fff" opacity="0.92"/>
-        <text x="${midX}" y="${y - 3}" text-anchor="middle" font-size="10" font-family="IBM Plex Sans, Segoe UI, sans-serif" fill="#111">${label}</text>
+        <rect x="${plateX}" y="${y - 14}" width="${labelW}" height="12" fill="#fff"/>
+        <text x="${textX}" y="${y - 4}" text-anchor="${anchor}" font-size="11" font-family="IBM Plex Sans, Segoe UI, sans-serif" fill="#111">${label}</text>
       </g>`
   }
   const x = d.x1 + d.offset
   const midY = (d.y1 + d.y2) / 2
   const top = Math.min(d.y1, d.y2)
   const bottom = Math.max(d.y1, d.y2)
-  const labelX = x + (d.offset >= 0 ? 11 : -11)
+  const labelX = x + (d.offset >= 0 ? 12 : -12)
   const anchor = d.offset >= 0 ? 'start' : 'end'
+  const plateX = anchor === 'start' ? labelX - 2 : labelX - labelW + 2
   return `
     <g class="dim" id="${esc(d.id)}">
       <line x1="${d.x1}" y1="${d.y1}" x2="${x}" y2="${d.y1}" stroke="#111" stroke-width="0.55"/>
@@ -72,12 +86,13 @@ function renderDimension(d: PlanDimension): string {
       <line x1="${x}" y1="${top}" x2="${x}" y2="${bottom}" stroke="#111" stroke-width="1.05" marker-start="url(#arrow-start)" marker-end="url(#arrow-end)"/>
       <line x1="${x - tick}" y1="${top}" x2="${x + tick}" y2="${top}" stroke="#111" stroke-width="1.1"/>
       <line x1="${x - tick}" y1="${bottom}" x2="${x + tick}" y2="${bottom}" stroke="#111" stroke-width="1.1"/>
-      <text x="${labelX}" y="${midY + 3}" text-anchor="${anchor}" font-size="10" font-family="IBM Plex Sans, Segoe UI, sans-serif" fill="#111">${label}</text>
+      <rect x="${plateX}" y="${midY - 8}" width="${labelW}" height="13" fill="#fff"/>
+      <text x="${labelX}" y="${midY + 3}" text-anchor="${anchor}" font-size="11" font-family="IBM Plex Sans, Segoe UI, sans-serif" fill="#111">${label}</text>
     </g>`
 }
 
 function renderView(view: PlanView, originX: number, originY: number, scale: number): string {
-  const pad = 78
+  const pad = 108
   const gw = view.contentWidthCm * scale + pad * 2
   const gh = view.contentHeightCm * scale + pad * 2
   const tx = originX + pad
@@ -101,6 +116,21 @@ function renderView(view: PlanView, originX: number, originY: number, scale: num
           y1: -s.y1 * scale,
           x2: s.x2 * scale,
           y2: -s.y2 * scale,
+        })
+      }
+      if (s.kind === 'circle') {
+        return renderShape({
+          ...s,
+          cx: s.cx * scale,
+          cy: -s.cy * scale,
+          r: s.r * scale,
+        })
+      }
+      if (s.kind === 'text') {
+        return renderShape({
+          ...s,
+          x: s.x * scale,
+          y: -s.y * scale,
         })
       }
       return renderShape({
@@ -170,6 +200,11 @@ function titleBlock(plan: ProjectPlan, pageW: number, headerH: number): string {
   <text x="${pageW - 24}" y="56" text-anchor="end" fill="#444" font-size="10">List 1 · crno-bijeli tehnički izlaz</text>`
 }
 
+function fmtQty(n: number): string {
+  const r = Math.round(n * 100) / 100
+  return Number.isInteger(r) ? String(r) : r.toFixed(2)
+}
+
 function specTableSvg(
   plan: ProjectPlan,
   x: number,
@@ -178,33 +213,32 @@ function specTableSvg(
   h: number,
 ): string {
   const rows = plan.materials.slice(0, 8)
-  const rowH = 16
+  const titleH = 26
+  const headH = 20
+  const rowH = 18
+  const colClean = x + w * 0.64
+  const colWaste = x + w * 0.78
+  const colTotal = x + w - 10
   let body = ''
   rows.forEach((m, i) => {
-    const yy = y + 36 + i * rowH
+    const yy = y + titleH + headH + i * rowH
     const bg = i % 2 === 0 ? '#f7f7f7' : '#ffffff'
-    body += `<rect x="${x}" y="${yy - 12}" width="${w}" height="${rowH}" fill="${bg}" stroke="#ccc" stroke-width="0.4"/>
-      <text x="${x + 6}" y="${yy}" font-size="9" fill="#111">${esc(m.name.slice(0, 42))}</text>
-      <text x="${x + w * 0.62}" y="${yy}" font-size="9" fill="#111" text-anchor="end">${m.cleanQty}</text>
-      <text x="${x + w * 0.76}" y="${yy}" font-size="9" fill="#111" text-anchor="end">${m.wasteQty}</text>
-      <text x="${x + w * 0.94}" y="${yy}" font-size="9" font-weight="700" fill="#111" text-anchor="end">${m.totalQty} ${esc(m.unit)}</text>`
-  })
-
-  const summaryLines = plan.summary.slice(0, 5)
-  let summary = ''
-  summaryLines.forEach((s, i) => {
-    summary += `<text x="${x + 6}" y="${y + 18 + i * 12}" font-size="9" fill="#222">${esc(s.slice(0, 70))}</text>`
+    body += `<rect x="${x + 1}" y="${yy}" width="${w - 2}" height="${rowH}" fill="${bg}"/>
+      <text x="${x + 10}" y="${yy + 13}" font-size="10" fill="#111">${esc(m.name.slice(0, 54))}</text>
+      <text x="${colClean}" y="${yy + 13}" font-size="10" fill="#111" text-anchor="end">${fmtQty(m.cleanQty)}</text>
+      <text x="${colWaste}" y="${yy + 13}" font-size="10" fill="#111" text-anchor="end">${fmtQty(m.wasteQty)}</text>
+      <text x="${colTotal}" y="${yy + 13}" font-size="10" font-weight="700" fill="#111" text-anchor="end">${fmtQty(m.totalQty)} ${esc(m.unit)}</text>`
   })
 
   return `
   <g>
     <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="#111" stroke-width="1.2"/>
-    <text x="${x + 6}" y="${y - 8}" font-size="11" font-weight="700" fill="#111">PARAMETRI / SPECIFIKACIJA (čisto · otpad · ukupno)</text>
-    ${summary}
-    <text x="${x + 6}" y="${y + 22}" font-size="9" font-weight="700" fill="#111">MATERIJAL</text>
-    <text x="${x + w * 0.62}" y="${y + 22}" font-size="8" fill="#444" text-anchor="end">Čisto</text>
-    <text x="${x + w * 0.76}" y="${y + 22}" font-size="8" fill="#444" text-anchor="end">Otpad</text>
-    <text x="${x + w * 0.94}" y="${y + 22}" font-size="8" fill="#444" text-anchor="end">Ukupno</text>
+    <text x="${x + 10}" y="${y + 18}" font-size="12" font-weight="700" fill="#111">Specifikacija — čisto, otpad i nabavka (ukupno je zaokruženo na cijeli komad)</text>
+    <rect x="${x + 1}" y="${y + titleH}" width="${w - 2}" height="${headH}" fill="#eee" stroke="#111" stroke-width="0.6"/>
+    <text x="${x + 10}" y="${y + titleH + 14}" font-size="10" font-weight="700" fill="#111">Profil / stavka</text>
+    <text x="${colClean}" y="${y + titleH + 14}" font-size="10" font-weight="700" fill="#111" text-anchor="end">Čisto</text>
+    <text x="${colWaste}" y="${y + titleH + 14}" font-size="10" font-weight="700" fill="#111" text-anchor="end">Otpad</text>
+    <text x="${colTotal}" y="${y + titleH + 14}" font-size="10" font-weight="700" fill="#111" text-anchor="end">Ukupno</text>
     ${body}
   </g>`
 }
@@ -226,7 +260,7 @@ function renderCatalogSvg(
 ): string {
   const headerH = 80
   const gap = 18
-  const footerH = withSpec ? 210 : 24
+  const footerH = withSpec ? 230 : 24
   const cols = plan.views.length >= 3 ? 2 : plan.views.length > 1 ? 2 : 1
   const cellW = (pageW - gap * (cols + 1)) / cols
   const rows = Math.ceil(plan.views.length / cols)

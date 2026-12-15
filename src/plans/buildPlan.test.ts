@@ -96,5 +96,15 @@ describe('project plan builder', () => {
     const plan = buildProjectPlan(project, computeModuleResult(project))
     expect(plan.views.map((v) => v.id)).toEqual(['front', 'top', 'side', 'detail'])
     expect(plan.summary.some((s) => /auto-preporuka|klasa|Cijev/i.test(s))).toBe(true)
+    const detail = plan.views.find((v) => v.id === 'detail')!
+    const axles = detail.dimensions.find((d) => d.id === 'det-span')!
+    expect(axles.label).toBe('Osovine')
+    expect(axles.valueCm).toBeGreaterThan(20)
+    expect(detail.shapes.some((s) => s.kind === 'circle')).toBe(true)
+    const svg = renderPlanSvgClean(plan)
+    expect(svg).toContain('<circle')
+    expect(svg).toContain('smjer otvaranja')
+    expect(svg).toContain('Profil / stavka')
+    expect(svg).toContain('Zona klizanja')
   })
 })

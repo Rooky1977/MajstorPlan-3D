@@ -1,6 +1,6 @@
 import type { CutListItem, GateFenceParams, MaterialLine, ModuleResult } from '../types/project'
-import { pipeLabel, piecesPerStock, slatLabel, stocksForPieces } from './labels'
-import { ceilPieces, roundTo, withWaste } from './waste'
+import { pipeLabel, piecesPerStock, slatLabel } from './labels'
+import { exactBars, roundTo, withPurchase, withWaste } from './waste'
 
 const CLEARANCE_CM = 1.5
 const MID_GAP_CM = 1.5
@@ -109,14 +109,12 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
   const fillName = pipeLabel(p.slatWidthCm, p.slatThicknessCm, fillWall)
   const slatFlatName = slatLabel(p.slatWidthCm, p.slatThicknessCm)
 
-  const postStocksClean = stocksForPieces(posts, postLen, p.stockLengthCm)
-  const postStocksTotal = ceilPieces(withWaste(postStocksClean, p.wastePercent).totalQty)
-  const frameHStocks = stocksForPieces(frameH, lw, p.stockLengthCm)
-  const frameVStocks = stocksForPieces(frameV, p.heightCm, p.stockLengthCm)
-  const frameStocksClean = frameHStocks + frameVStocks
-  const frameStocksTotal = ceilPieces(withWaste(frameStocksClean, p.wastePercent).totalQty)
-  const slatStocksClean = stocksForPieces(slatPieces, slatLen, p.stockLengthCm)
-  const slatStocksTotal = ceilPieces(withWaste(slatStocksClean, p.wastePercent).totalQty)
+  const postBuy = withPurchase(exactBars(posts, postLen, p.stockLengthCm), p.wastePercent)
+  const frameBuy = withPurchase(
+    exactBars(frameH, lw, p.stockLengthCm) + exactBars(frameV, p.heightCm, p.stockLengthCm),
+    p.wastePercent,
+  )
+  const slatBuy = withPurchase(exactBars(slatPieces, slatLen, p.stockLengthCm), p.wastePercent)
 
   const paintAreaM2 =
     posts * 4 * (p.postSizeCm / 100) * (postLen / 100) +
@@ -139,46 +137,46 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
       id: 'post-stock',
       name: `${postName} — šipke ${p.stockLengthCm} cm`,
       unit: 'šipka',
-      cleanQty: postStocksClean,
-      wasteQty: Math.max(0, postStocksTotal - postStocksClean),
-      totalQty: postStocksTotal,
+      cleanQty: postBuy.cleanQty,
+      wasteQty: postBuy.wasteQty,
+      totalQty: postBuy.totalQty,
       wastePercent: p.wastePercent,
-      note: `${piecesPerStock(postLen, p.stockLengthCm)} kom/šipka`,
+      note: `${piecesPerStock(postLen, p.stockLengthCm)} kom/šipka · tačno ${postBuy.exactTotal} · nabavka ${postBuy.totalQty}`,
     },
     {
       id: 'frame-bars',
       name: `${frameName} — šipke ${p.stockLengthCm} cm`,
       unit: 'šipka',
-      cleanQty: frameStocksClean,
-      wasteQty: Math.max(0, frameStocksTotal - frameStocksClean),
-      totalQty: frameStocksTotal,
+      cleanQty: frameBuy.cleanQty,
+      wasteQty: frameBuy.wasteQty,
+      totalQty: frameBuy.totalQty,
       wastePercent: p.wastePercent,
-      note: `Ram krila`,
+      note: `Ram krila · tačno ${frameBuy.exactTotal} · nabavka ${frameBuy.totalQty}`,
     },
     {
       id: 'slats',
       name: `${p.slatWidthCm <= 3 ? fillName : slatFlatName} — šipke ${p.stockLengthCm} cm`,
       unit: 'šipka',
-      cleanQty: slatStocksClean,
-      wasteQty: Math.max(0, slatStocksTotal - slatStocksClean),
-      totalQty: slatStocksTotal,
+      cleanQty: slatBuy.cleanQty,
+      wasteQty: slatBuy.wasteQty,
+      totalQty: slatBuy.totalQty,
       wastePercent: p.wastePercent,
-      note: `${slatPieces} ispuna (${p.slatOrientation === 'vertical' ? 'vertikalno' : 'horizontalno'})`,
+      note: `${slatPieces} ispuna (${p.slatOrientation === 'vertical' ? 'vertikalno' : 'horizontalno'}) · tačno ${slatBuy.exactTotal}`,
     },
   ]
 
   if (p.mode === 'sliding') {
-    const railWaste = withWaste(1, p.wastePercent)
+    const railBuy = withPurchase(1, p.wastePercent)
     materials.push(
       {
         id: 'rail',
         name: `Šina / vodilica (čelik) ${roundTo(railLen)} cm`,
         unit: 'kom',
-        cleanQty: 1,
-        wasteQty: 0,
-        totalQty: ceilPieces(railWaste.totalQty),
+        cleanQty: railBuy.cleanQty,
+        wasteQty: railBuy.wasteQty,
+        totalQty: railBuy.totalQty,
         wastePercent: p.wastePercent,
-        note: `≈ 2× otvor ili zadana dužina`,
+        note: `Tačno ${railBuy.exactTotal} kom · nabavka ${railBuy.totalQty} · ≈ 2× otvor`,
       },
       {
         id: 'concrete',
@@ -235,15 +233,16 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
     })
   }
 
-  const jointWaste = ceilPieces(joints * (p.wastePercent / 100))
+  const jointBuy = withPurchase(joints, p.wastePercent)
   materials.push({
     id: 'joints',
     name: 'Vijci / spojevi',
     unit: 'kom',
-    cleanQty: joints,
-    wasteQty: jointWaste,
-    totalQty: joints + jointWaste,
+    cleanQty: jointBuy.cleanQty,
+    wasteQty: jointBuy.wasteQty,
+    totalQty: jointBuy.totalQty,
     wastePercent: p.wastePercent,
+    note: `Tačno ${jointBuy.exactTotal} · nabavka ${jointBuy.totalQty}`,
   })
 
   materials.push({

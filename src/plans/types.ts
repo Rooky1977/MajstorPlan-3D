@@ -30,6 +30,8 @@ export interface PlanLine {
   stroke: string
   strokeWidth?: number
   dash?: string
+  /** Strelica na kraju linije (smjer). */
+  arrow?: boolean
 }
 
 export interface PlanPoly {
@@ -41,7 +43,28 @@ export interface PlanPoly {
   strokeWidth?: number
 }
 
-export type PlanShape = PlanRect | PlanLine | PlanPoly
+export interface PlanCircle {
+  kind: 'circle'
+  id: string
+  cx: number
+  cy: number
+  r: number
+  fill: string
+  stroke: string
+  strokeWidth?: number
+}
+
+export interface PlanText {
+  kind: 'text'
+  id: string
+  x: number
+  y: number
+  text: string
+  size?: number
+  anchor?: 'start' | 'middle' | 'end'
+}
+
+export type PlanShape = PlanRect | PlanLine | PlanPoly | PlanCircle | PlanText
 
 export interface PlanDimension {
   id: string

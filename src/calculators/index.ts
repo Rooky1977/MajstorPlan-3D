@@ -10,8 +10,10 @@ export {
   ceilLiters,
   ceilPieces,
   clampPercent,
+  exactBars,
   roundTo,
   stockBarsNeeded,
+  withPurchase,
   withWaste,
 } from './waste'
 export { brickLabel, pipeLabel, piecesPerStock, slatLabel, stocksForPieces } from './labels'
