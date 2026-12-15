@@ -4,6 +4,7 @@ import { NumberField } from './NumberField'
 export function GateFenceForm() {
   const p = useProjectStore((s) => s.project.gateFence)
   const patch = useProjectStore((s) => s.patchGateFence)
+  const isSliding = p.mode === 'sliding'
 
   return (
     <div className="form-grid">
@@ -14,6 +15,7 @@ export function GateFenceForm() {
             [
               ['single', 'Jednokrilna'],
               ['double', 'Dvokrilna'],
+              ['sliding', 'Klizna'],
               ['fence', 'Ograda'],
             ] as const
           ).map(([id, label]) => (
@@ -30,28 +32,69 @@ export function GateFenceForm() {
       </fieldset>
 
       <fieldset className="fieldset">
-        <legend>Dimenzije</legend>
+        <legend>{isSliding ? 'Otvor i visina' : 'Dimenzije'}</legend>
         <div className="fields-2">
-          <NumberField label="Širina" unit="cm" value={p.widthCm} onChange={(v) => patch({ widthCm: v })} min={50} />
+          <NumberField
+            label={isSliding ? 'Širina otvora' : 'Širina'}
+            unit="cm"
+            value={p.widthCm}
+            onChange={(v) => patch({ widthCm: v })}
+            min={50}
+          />
           <NumberField label="Visina" unit="cm" value={p.heightCm} onChange={(v) => patch({ heightCm: v })} min={50} />
         </div>
       </fieldset>
 
+      {isSliding && (
+        <fieldset className="fieldset">
+          <legend>Klizni sistem</legend>
+          <div className="fields-2">
+            <NumberField
+              label="Dužina šine / betona"
+              unit="cm"
+              value={p.railLengthCm || p.widthCm * 2}
+              onChange={(v) => patch({ railLengthCm: v })}
+              hint="tipično ≈ 2× otvor (npr. 800 cm)"
+            />
+            <NumberField
+              label="Točkići na ležajevima"
+              unit="kom"
+              value={p.wheelCount}
+              onChange={(v) => patch({ wheelCount: Math.max(2, Math.round(v)) })}
+              min={2}
+            />
+          </div>
+        </fieldset>
+      )}
+
       <fieldset className="fieldset">
-        <legend>Stubovi i profili (PRO oznaka)</legend>
+        <legend>Stubovi i ram (PRO oznaka)</legend>
         <div className="fields-2">
           <NumberField label="Stub — širina" unit="cm" value={p.postSizeCm} onChange={(v) => patch({ postSizeCm: v })} step={0.5} />
           <NumberField label="Stub — debljina" unit="cm" value={p.postThicknessCm} onChange={(v) => patch({ postThicknessCm: v })} step={0.5} />
-          <NumberField label="Okvir — profil" unit="cm" value={p.frameProfileCm} onChange={(v) => patch({ frameProfileCm: v })} step={0.5} />
-          <NumberField label="Okvir — debljina" unit="cm" value={p.frameThicknessCm} onChange={(v) => patch({ frameThicknessCm: v })} step={0.5} />
           <NumberField
-            label="Debljina stijenke"
+            label="Ram — profil"
+            unit="cm"
+            value={p.frameProfileCm}
+            onChange={(v) => patch({ frameProfileCm: v })}
+            step={0.1}
+            hint="npr. 6 = 60 mm"
+          />
+          <NumberField
+            label="Ram — debljina"
+            unit="cm"
+            value={p.frameThicknessCm}
+            onChange={(v) => patch({ frameThicknessCm: v })}
+            step={0.1}
+            hint="npr. 4 = 40 mm"
+          />
+          <NumberField
+            label="Stijenka rama"
             unit="mm"
             value={p.wallThicknessMm}
             onChange={(v) => patch({ wallThicknessMm: v })}
             step={0.1}
             min={0.5}
-            hint="npr. 1.5 / 2.0 / 3.0 — ulazi u oznaku Cijev …×…×2.0 mm"
           />
         </div>
       </fieldset>
@@ -75,38 +118,20 @@ export function GateFenceForm() {
           </button>
         </div>
         <div className="fields-2">
-          <NumberField label="Širina letve" unit="cm" value={p.slatWidthCm} onChange={(v) => patch({ slatWidthCm: v })} step={0.5} />
-          <NumberField label="Debljina letve" unit="cm" value={p.slatThicknessCm} onChange={(v) => patch({ slatThicknessCm: v })} step={0.5} />
+          <NumberField label="Ispuna — širina" unit="cm" value={p.slatWidthCm} onChange={(v) => patch({ slatWidthCm: v })} step={0.1} hint="npr. 2 = 20 mm" />
+          <NumberField label="Ispuna — debljina" unit="cm" value={p.slatThicknessCm} onChange={(v) => patch({ slatThicknessCm: v })} step={0.1} />
+          <NumberField label="Stijenka ispune" unit="mm" value={p.fillWallThicknessMm} onChange={(v) => patch({ fillWallThicknessMm: v })} step={0.1} min={0.5} />
           <NumberField label="Razmak / korak" unit="cm" value={p.slatGapCm} onChange={(v) => patch({ slatGapCm: v })} step={0.5} />
-          <NumberField
-            label="Šipka u prodaji"
-            unit="cm"
-            value={p.stockLengthCm}
-            onChange={(v) => patch({ stockLengthCm: v })}
-            hint="npr. 600, 400 ili 300"
-          />
-        </div>
-      </fieldset>
-
-      <fieldset className="fieldset">
-        <legend>Okov i otpad</legend>
-        <div className="fields-2">
-          <NumberField
-            label="Šarke po krilu"
-            unit="kom"
-            value={p.hingeCountPerLeaf}
-            onChange={(v) => patch({ hingeCountPerLeaf: Math.max(0, Math.round(v)) })}
-            step={1}
-          />
-          <NumberField
-            label="Otpad / rezerva"
-            unit="%"
-            value={p.wastePercent}
-            onChange={(v) => patch({ wastePercent: v })}
-            min={0}
-            max={40}
-            step={1}
-          />
+          <NumberField label="Šipka u prodaji" unit="cm" value={p.stockLengthCm} onChange={(v) => patch({ stockLengthCm: v })} />
+          {!isSliding && (
+            <NumberField
+              label="Šarke po krilu"
+              unit="kom"
+              value={p.hingeCountPerLeaf}
+              onChange={(v) => patch({ hingeCountPerLeaf: Math.max(0, Math.round(v)) })}
+            />
+          )}
+          <NumberField label="Otpad / rezerva" unit="%" value={p.wastePercent} onChange={(v) => patch({ wastePercent: v })} max={40} />
         </div>
       </fieldset>
     </div>

@@ -1,24 +1,38 @@
 export type ModuleId = 'gateFence' | 'fireplace' | 'painting'
 
-export type GateLeafMode = 'single' | 'double' | 'fence'
+export type GateLeafMode = 'single' | 'double' | 'fence' | 'sliding'
 export type SlatOrientation = 'vertical' | 'horizontal'
+
+export interface SceneLayers {
+  gate: boolean
+  wheelsRail: boolean
+  postsGuides: boolean
+  concrete: boolean
+  dimensions: boolean
+}
 
 export interface GateFenceParams {
   mode: GateLeafMode
+  /** Širina otvora / ukupna širina (cm). */
   widthCm: number
   heightCm: number
   postSizeCm: number
   postThicknessCm: number
-  /** Debljina stijenke cijevi/profila (mm) — za PRO oznaku npr. Cijev 80×80×2.0 mm */
+  /** Debljina stijenke rama/stubova (mm). */
   wallThicknessMm: number
   frameProfileCm: number
   frameThicknessCm: number
   slatWidthCm: number
   slatThicknessCm: number
+  /** Debljina stijenke ispune (mm), npr. 1.5 za Cijev 20×20×1.5 mm. */
+  fillWallThicknessMm: number
   slatGapCm: number
   slatOrientation: SlatOrientation
   stockLengthCm: number
   hingeCountPerLeaf: number
+  /** Dužina šine / betonske trake (cm). 0 = automatski 2× širina otvora. */
+  railLengthCm: number
+  wheelCount: number
   wastePercent: number
 }
 
@@ -80,7 +94,6 @@ export interface CutListItem {
   lengthCm: number
   count: number
   fromStockCm: number
-  /** Koliko komada staje iz jedne šipke (ako je primjenjivo). */
   perStock?: number
   note?: string
 }
@@ -102,6 +115,17 @@ export interface ProjectState {
   showDimensions: boolean
   showLayers: boolean
   animationPlaying: boolean
+  /** 0 = zatvoreno, 100 = potpuno otvoreno. */
+  gateOpenPercent: number
+  layers: SceneLayers
+}
+
+export const DEFAULT_LAYERS: SceneLayers = {
+  gate: true,
+  wheelsRail: true,
+  postsGuides: true,
+  concrete: true,
+  dimensions: true,
 }
 
 export const DEFAULT_GATE_FENCE: GateFenceParams = {
@@ -115,10 +139,35 @@ export const DEFAULT_GATE_FENCE: GateFenceParams = {
   frameThicknessCm: 4,
   slatWidthCm: 8,
   slatThicknessCm: 2,
+  fillWallThicknessMm: 1.5,
   slatGapCm: 4,
   slatOrientation: 'vertical',
   stockLengthCm: 600,
   hingeCountPerLeaf: 3,
+  railLengthCm: 0,
+  wheelCount: 2,
+  wastePercent: 8,
+}
+
+/** Preporučeni defaulti za kliznu kapiju (npr. 400×150, ram 60×40, ispuna 20×20). */
+export const DEFAULT_SLIDING_GATE: Partial<GateFenceParams> = {
+  mode: 'sliding',
+  widthCm: 400,
+  heightCm: 150,
+  postSizeCm: 8,
+  postThicknessCm: 8,
+  wallThicknessMm: 2,
+  frameProfileCm: 6,
+  frameThicknessCm: 4,
+  slatWidthCm: 2,
+  slatThicknessCm: 2,
+  fillWallThicknessMm: 1.5,
+  slatGapCm: 8,
+  slatOrientation: 'vertical',
+  stockLengthCm: 600,
+  hingeCountPerLeaf: 0,
+  railLengthCm: 800,
+  wheelCount: 2,
   wastePercent: 8,
 }
 

@@ -51,6 +51,8 @@ function renderDimension(d: PlanDimension): string {
   }
   const x = d.x1 + d.offset
   const midY = (d.y1 + d.y2) / 2
+  // Tekst ostaje horizontalan (ne rotira se preko kotne linije)
+  const labelX = x + (d.offset >= 0 ? 10 : -10)
   return `
     <g class="dim" id="${esc(d.id)}">
       <line x1="${d.x1}" y1="${d.y1}" x2="${x}" y2="${d.y1}" stroke="#2a4a55" stroke-width="0.6"/>
@@ -58,7 +60,7 @@ function renderDimension(d: PlanDimension): string {
       <line x1="${x}" y1="${d.y1}" x2="${x}" y2="${d.y2}" stroke="#1b2a33" stroke-width="1"/>
       <line x1="${x - ext / 2}" y1="${d.y1}" x2="${x + ext / 2}" y2="${d.y1}" stroke="#1b2a33" stroke-width="1"/>
       <line x1="${x - ext / 2}" y1="${d.y2}" x2="${x + ext / 2}" y2="${d.y2}" stroke="#1b2a33" stroke-width="1"/>
-      <text x="${x - 4}" y="${midY}" text-anchor="middle" font-size="9" font-family="DM Sans, Segoe UI, sans-serif" fill="#1b2a33" transform="rotate(-90 ${x - 4} ${midY})">${label}</text>
+      <text x="${labelX}" y="${midY + 3}" text-anchor="${d.offset >= 0 ? 'start' : 'end'}" font-size="9" font-family="Segoe UI, sans-serif" fill="#1b2a33">${label}</text>
     </g>`
 }
 

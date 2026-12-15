@@ -10,10 +10,14 @@ import { PaintingScene } from './PaintingScene'
 function modelBounds(geometry: ReturnType<typeof useProjectStore.getState>['geometry']) {
   const S = 0.01
   if (geometry.moduleId === 'gateFence') {
-    const w = geometry.widthCm * S
+    const w =
+      geometry.mode === 'sliding'
+        ? Math.max(geometry.widthCm, geometry.railLengthCm) * S
+        : geometry.widthCm * S
     const h = geometry.heightCm * S
-    const d = Math.max(0.1, geometry.postThicknessCm * S)
-    return { cx: 0, cy: h / 2, cz: 0, sx: w, sy: h, sz: d }
+    const d = Math.max(0.15, geometry.postThicknessCm * S)
+    const cx = geometry.mode === 'sliding' ? (geometry.railLengthCm * S) / 4 : 0
+    return { cx, cy: h / 2, cz: 0, sx: w, sy: h, sz: d }
   }
   if (geometry.moduleId === 'fireplace') {
     const w = geometry.widthCm * S * 1.35

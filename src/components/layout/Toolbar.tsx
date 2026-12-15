@@ -11,10 +11,19 @@ import {
 import { parseProjectHintLocally } from '../../services/optionalTextParser'
 import { pickUpNewVersion } from '../../services/versionUpdate'
 import { useProjectStore } from '../../store/projectStore'
+import type { SceneLayers } from '../../types/project'
 
 interface Props {
   sceneRef: React.RefObject<Group | null>
 }
+
+const LAYER_LABELS: Array<{ key: keyof SceneLayers; label: string }> = [
+  { key: 'gate', label: 'Kapija / ram i ispuna' },
+  { key: 'wheelsRail', label: 'Točkići i šina' },
+  { key: 'postsGuides', label: 'Stubovi i vodilice' },
+  { key: 'concrete', label: 'Beton / staza' },
+  { key: 'dimensions', label: 'Mjere i dimenzije' },
+]
 
 export function Toolbar({ sceneRef }: Props) {
   const project = useProjectStore((s) => s.project)
@@ -23,9 +32,10 @@ export function Toolbar({ sceneRef }: Props) {
   const persistLocal = useProjectStore((s) => s.persistLocal)
   const loadLocal = useProjectStore((s) => s.loadLocal)
   const replaceProject = useProjectStore((s) => s.replaceProject)
-  const setShowDimensions = useProjectStore((s) => s.setShowDimensions)
   const setShowLayers = useProjectStore((s) => s.setShowLayers)
   const setAnimationPlaying = useProjectStore((s) => s.setAnimationPlaying)
+  const setGateOpenPercent = useProjectStore((s) => s.setGateOpenPercent)
+  const setLayer = useProjectStore((s) => s.setLayer)
   const setCameraPreset = useProjectStore((s) => s.setCameraPreset)
   const setModule = useProjectStore((s) => s.setModule)
   const patchGateFence = useProjectStore((s) => s.patchGateFence)
@@ -76,17 +86,12 @@ export function Toolbar({ sceneRef }: Props) {
             type="button"
             className="btn"
             onClick={() => {
-              const ok = loadLocal()
-              flash(ok ? 'Učitano iz localStorage' : 'Nema sačuvanog projekta')
+              flash(loadLocal() ? 'Učitano iz localStorage' : 'Nema sačuvanog projekta')
             }}
           >
             Učitaj
           </button>
-          <button
-            type="button"
-            className="btn accent"
-            onClick={() => openProjectPlanPdf(project, result)}
-          >
+          <button type="button" className="btn accent" onClick={() => openProjectPlanPdf(project, result)}>
             PDF plan
           </button>
           <button
@@ -138,9 +143,7 @@ export function Toolbar({ sceneRef }: Props) {
               if (parsed) {
                 replaceProject(parsed)
                 flash('Projekat uvezen')
-              } else {
-                flash('Neispravan JSON')
-              }
+              } else flash('Neispravan JSON')
               e.target.value = ''
             }}
           />
@@ -152,10 +155,10 @@ export function Toolbar({ sceneRef }: Props) {
           <span className="toolbar-label">Kamera</span>
           {(
             [
-              ['iso', 'Izometrija'],
+              ['iso', '3D Izgled'],
               ['front', 'Prednji'],
-              ['side', 'Bočni'],
-              ['top', 'Gornji'],
+              ['side', 'Bok'],
+              ['top', 'Tlocrt / Odozgo'],
               ['reset', 'Reset'],
             ] as const
           ).map(([id, label]) => (
@@ -163,31 +166,54 @@ export function Toolbar({ sceneRef }: Props) {
               {label}
             </button>
           ))}
+        </div>
+      </div>
+
+      <div className="toolbar-row wrap">
+        <div className="open-control">
+          <span className="toolbar-label">
+            Otvaranje: {Math.round(project.gateOpenPercent)}%{' '}
+            {project.gateOpenPercent < 5 ? 'Zatvoreno' : project.gateOpenPercent > 95 ? 'Otvoreno' : ''}
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={project.gateOpenPercent}
+            onChange={(e) => {
+              setAnimationPlaying(false)
+              setGateOpenPercent(Number(e.target.value))
+            }}
+            aria-label="Otvaranje kapije"
+            className="open-slider"
+          />
           <button
             type="button"
             className={project.animationPlaying ? 'btn accent' : 'btn'}
             onClick={() => setAnimationPlaying(!project.animationPlaying)}
           >
-            {project.animationPlaying ? 'Pauza' : 'Play'}
+            {project.animationPlaying ? 'Pauza' : 'Animiraj'}
           </button>
         </div>
-        <div className="btn-row">
-          <label className="check compact">
-            <input
-              type="checkbox"
-              checked={project.showDimensions}
-              onChange={(e) => setShowDimensions(e.target.checked)}
-            />
-            Dimenzije
-          </label>
+        <div className="btn-row layers-row">
           <label className="check compact">
             <input
               type="checkbox"
               checked={project.showLayers}
               onChange={(e) => setShowLayers(e.target.checked)}
             />
-            Slojevi
+            Svi slojevi
           </label>
+          {LAYER_LABELS.map(({ key, label }) => (
+            <label key={key} className="check compact">
+              <input
+                type="checkbox"
+                checked={project.layers[key]}
+                onChange={(e) => setLayer(key, e.target.checked)}
+              />
+              {label}
+            </label>
+          ))}
         </div>
       </div>
 
@@ -197,7 +223,7 @@ export function Toolbar({ sceneRef }: Props) {
           <textarea
             value={hint}
             onChange={(e) => setHint(e.target.value)}
-            placeholder='npr. "dvokrilna kapija širina 320 cm visina 180 cm"'
+            placeholder='npr. "klizna kapija 400x150" ili "dvokrilna kapija širina 320 cm visina 180 cm"'
             rows={2}
           />
           <button

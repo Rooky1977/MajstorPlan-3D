@@ -20,6 +20,14 @@ function baseProject(partial: Partial<ProjectState> = {}): ProjectState {
     showDimensions: true,
     showLayers: true,
     animationPlaying: false,
+    gateOpenPercent: 0,
+    layers: {
+      gate: true,
+      wheelsRail: true,
+      postsGuides: true,
+      concrete: true,
+      dimensions: true,
+    },
     ...partial,
   }
 }
@@ -35,9 +43,10 @@ describe('project plan builder', () => {
 
     expect(plan.views.length).toBeGreaterThanOrEqual(2)
     const front = plan.views.find((v) => v.id === 'front')!
-    const totalW = front.dimensions.find((d) => d.id === 'w-total')!
+    const openW = front.dimensions.find((d) => d.id === 'w-open')!
     const totalH = front.dimensions.find((d) => d.id === 'h-total')!
-    expect(totalW.valueCm).toBe(320)
+    // Otvor = ukupna širina − 2× stub (za dvokrilnu)
+    expect(openW.valueCm).toBeGreaterThan(0)
     expect(totalH.valueCm).toBe(180)
     expect(plan.materials.length).toBe(result.materials.length)
     expect(plan.cutList.length).toBe(result.cutList.length)

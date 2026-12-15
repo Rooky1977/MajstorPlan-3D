@@ -30,7 +30,6 @@ function dimV(
 function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
   const p = state.gateFence
   const geo = gateFenceGeometry(p)
-  const W = geo.widthCm
   const H = geo.heightCm
   const post = geo.postSizeCm
   const opening = geo.openingWidthCm
@@ -41,6 +40,9 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
   const fp = geo.frameProfileCm
   const pitch = geo.slatWidthCm + geo.slatGapCm
   const slats = geo.slatsPerLeaf
+  const isSliding = p.mode === 'sliding'
+  const W = isSliding ? opening + 2 * post : geo.widthCm
+  const rail = geo.railLengthCm
 
   const shapes: PlanShape[] = []
   shapes.push({
@@ -49,7 +51,7 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
     x: 0,
     y: 0,
     w: post,
-    h: H,
+    h: H + (isSliding ? 15 : 0),
     fill: '#4a5d68',
     stroke: '#1b2a33',
     label: 'Stub',
@@ -60,19 +62,19 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
     x: W - post,
     y: 0,
     w: post,
-    h: H,
+    h: H + (isSliding ? 15 : 0),
     fill: '#4a5d68',
     stroke: '#1b2a33',
   })
 
   for (let i = 0; i < leaves; i++) {
-    const x0 = post + clearance + i * (leafW + midGap)
+    const x0 = isSliding ? post : post + clearance + i * (leafW + midGap)
     shapes.push({
       kind: 'rect',
       id: `frame-${i}`,
       x: x0,
       y: 0,
-      w: leafW,
+      w: Math.min(leafW, opening),
       h: H,
       fill: '#6b7f8a',
       stroke: '#24343d',
@@ -83,7 +85,7 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
       id: `inner-${i}`,
       x: x0 + fp,
       y: fp,
-      w: Math.max(0, leafW - 2 * fp),
+      w: Math.max(0, Math.min(leafW, opening) - 2 * fp),
       h: Math.max(0, H - 2 * fp),
       fill: '#1e2a30',
       stroke: 'none',
@@ -108,7 +110,7 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
           id: `slat-${i}-${s}`,
           x: x0 + fp,
           y: sy,
-          w: Math.max(0, leafW - 2 * fp),
+          w: Math.max(0, Math.min(leafW, opening) - 2 * fp),
           h: p.slatWidthCm,
           fill: '#c4a35a',
           stroke: '#8a7040',
@@ -117,31 +119,32 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
     }
   }
 
-  // Kote na različitim stranama — bez preklapanja
+  // Kote — različite strane, bez preklapanja
   const dims: PlanDimension[] = [
-    dimH('w-total', 0, W, 0, -42, W, 'Ukupna širina'),
-    dimV('h-total', 0, H, 0, -42, H, 'Visina'),
+    dimH('w-open', post, post + opening, 0, -48, opening, 'Otvor kapije'),
+    dimV('h-total', 0, H, 0, -48, H, 'Visina kapije'),
   ]
   if (p.mode !== 'fence') {
-    dims.push(dimH('leaf', post + clearance, post + clearance + leafW, H, 36, roundTo(leafW), 'Širina krila'))
-  } else {
-    dims.push(dimH('opening', post, W - post, H, 36, roundTo(opening), 'Otvor / sekcija'))
+    dims.push(dimH('leaf', post, post + Math.min(leafW, opening), H, 40, roundTo(leafW), 'Širina krila'))
   }
   if (slats > 0 && pitch > 0) {
-    dims.push(dimV('pitch', fp, fp + pitch, W, 36, roundTo(pitch), 'Korak letve'))
+    dims.push(dimV('pitch', fp, fp + pitch, W, 40, roundTo(pitch), 'Korak ispune'))
+  }
+  if (isSliding) {
+    dims.push(dimH('ram', post + fp, post + Math.min(leafW, opening) - fp, H / 2, -28, roundTo(p.frameProfileCm * 10), 'Ram mm'))
   }
 
   const front: PlanView = {
     id: 'front',
-    title: 'Prednji izgled',
+    title: isSliding ? 'Prednji izgled — klizna kapija' : 'Prednji izgled',
     contentWidthCm: W,
-    contentHeightCm: H,
+    contentHeightCm: H + (isSliding ? 20 : 0),
     shapes,
     dimensions: dims,
   }
 
-  // tlocrt / gornji
-  const depth = Math.max(p.postThicknessCm, p.frameThicknessCm, p.slatThicknessCm)
+  const depth = Math.max(p.postThicknessCm, p.frameThicknessCm, p.slatThicknessCm, 12)
+  const topW = isSliding ? Math.max(W, rail) : W
   const topShapes: PlanShape[] = [
     {
       kind: 'rect',
@@ -156,7 +159,7 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
     {
       kind: 'rect',
       id: 'top-post-r',
-      x: W - post,
+      x: isSliding ? opening + post : W - post,
       y: 0,
       w: post,
       h: depth,
@@ -168,25 +171,107 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
       id: 'top-leaf',
       x: post,
       y: (depth - p.frameThicknessCm) / 2,
-      w: opening,
+      w: Math.min(leafW, opening),
       h: p.frameThicknessCm,
       fill: '#6b7f8a',
       stroke: '#24343d',
     },
   ]
+  if (isSliding) {
+    topShapes.push(
+      {
+        kind: 'rect',
+        id: 'top-concrete',
+        x: 0,
+        y: depth + 4,
+        w: rail,
+        h: 10,
+        fill: '#b9b2a6',
+        stroke: '#6e675c',
+      },
+      {
+        kind: 'rect',
+        id: 'top-rail',
+        x: 0,
+        y: depth + 7,
+        w: rail,
+        h: 3,
+        fill: '#2f3840',
+        stroke: '#1b2a33',
+      },
+    )
+  }
   const top: PlanView = {
     id: 'top',
-    title: 'Tlocrt (gornji pogled)',
-    contentWidthCm: W,
-    contentHeightCm: depth + 10,
+    title: isSliding ? 'Tlocrt — šina / beton / krilo' : 'Tlocrt (gornji pogled)',
+    contentWidthCm: topW,
+    contentHeightCm: depth + (isSliding ? 28 : 12),
     shapes: topShapes,
     dimensions: [
-      dimH('top-w', 0, W, 0, -22, W),
-      dimV('top-d', 0, depth, W, 18, depth, 'Debljina'),
+      dimH('top-open', post, post + opening, 0, -28, opening, 'Otvor'),
+      ...(isSliding
+        ? [dimH('top-rail', 0, rail, depth + 14, 22, rail, 'Šina / beton')]
+        : [dimV('top-d', 0, depth, W, 22, depth, 'Debljina')]),
     ],
   }
 
   void result
+  if (isSliding) {
+    const sideShapes: PlanShape[] = [
+      {
+        kind: 'rect',
+        id: 'side-concrete',
+        x: 0,
+        y: 0,
+        w: 28,
+        h: 8,
+        fill: '#b9b2a6',
+        stroke: '#6e675c',
+      },
+      {
+        kind: 'rect',
+        id: 'side-rail',
+        x: 8,
+        y: 8,
+        w: 6,
+        h: 3,
+        fill: '#2f3840',
+        stroke: '#1b2a33',
+      },
+      {
+        kind: 'rect',
+        id: 'side-wheel',
+        x: 7,
+        y: 11,
+        w: 8,
+        h: 8,
+        fill: '#3d4852',
+        stroke: '#1b2a33',
+      },
+      {
+        kind: 'rect',
+        id: 'side-frame',
+        x: 4,
+        y: 18,
+        w: 14,
+        h: H,
+        fill: '#6b7f8a',
+        stroke: '#24343d',
+      },
+    ]
+    const side: PlanView = {
+      id: 'side',
+      title: 'Bočni detalj — točkić / šina',
+      contentWidthCm: 40,
+      contentHeightCm: H + 30,
+      shapes: sideShapes,
+      dimensions: [
+        dimV('side-h', 18, 18 + H, 0, -22, H, 'Visina'),
+        dimH('side-wheel', 7, 15, 11, -16, 8, 'Točkić'),
+      ],
+    }
+    return [front, top, side]
+  }
   return [front, top]
 }
 

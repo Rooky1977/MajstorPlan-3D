@@ -5,7 +5,7 @@ import type { gateFenceGeometry } from '../../calculators/gateFence'
 import { useProjectStore } from '../../store/projectStore'
 import { DimensionGuides } from './DimensionGuides'
 import { Ground } from './Ground'
-import { AnthraciteSteel, FrameSteel, WoodSlat } from './materials'
+import { AnthraciteSteel, FrameSteel, MortarFace, WoodSlat } from './materials'
 
 type Geo = ReturnType<typeof gateFenceGeometry>
 
@@ -19,8 +19,14 @@ const S = 0.01
 
 export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
   const playing = useProjectStore((s) => s.project.animationPlaying)
+  const openPct = useProjectStore((s) => s.project.gateOpenPercent)
+  const setGateOpenPercent = useProjectStore((s) => s.setGateOpenPercent)
+  const layers = useProjectStore((s) => s.project.layers)
   const leafGroupRefs = useRef<Array<Group | null>>([])
-  const anim = useRef(0)
+  const slidingRef = useRef<Group>(null)
+  const phase = useRef(0)
+  const syncAcc = useRef(0)
+  const localOpen = useRef(openPct)
 
   const h = geo.heightCm * S
   const post = geo.postSizeCm * S
@@ -31,98 +37,221 @@ export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
   const slatT = Math.max(0.015, geo.slatThicknessCm * S)
   const gap = geo.slatGapCm * S
   const clearance = geo.clearanceCm * S
+  const railLen = geo.railLengthCm * S
+  const opening = geo.openingWidthCm * S
+  const leafW = geo.leafWidthCm * S
+  const metalFill = geo.slatWidthCm <= 3
+
+  const showGate = showLayers && layers.gate
+  const showWheels = showLayers && layers.wheelsRail
+  const showPosts = showLayers && layers.postsGuides
+  const showConcrete = showLayers && layers.concrete
+  const showDims = showDimensions && layers.dimensions
+
+  useFrame((_, dt) => {
+    if (playing) {
+      phase.current += dt * 0.4
+      localOpen.current = (Math.sin(phase.current) * 0.5 + 0.5) * 100
+      syncAcc.current += dt
+      if (syncAcc.current > 0.12) {
+        syncAcc.current = 0
+        setGateOpenPercent(Math.round(localOpen.current))
+      }
+    } else {
+      localOpen.current = openPct
+    }
+
+    const o = localOpen.current / 100
+
+    if (geo.mode === 'sliding') {
+      const travel = o * opening
+      if (slidingRef.current) {
+        slidingRef.current.position.x = -opening / 2 + leafW / 2 + travel
+      }
+      return
+    }
+
+    if (geo.mode === 'fence') {
+      leafGroupRefs.current.forEach((g) => {
+        if (g) g.rotation.y = 0
+      })
+      return
+    }
+
+    leafGroupRefs.current.forEach((g, i) => {
+      if (!g) return
+      const dir = i === 0 ? 1 : -1
+      g.rotation.y = dir * o * 0.95
+    })
+  })
 
   const posts = useMemo(() => {
+    if (geo.mode === 'sliding') {
+      return [
+        { x: -opening / 2 - post / 2 },
+        { x: opening / 2 + post / 2 },
+      ]
+    }
     const halfW = (geo.widthCm * S) / 2
     const count = Math.max(2, geo.posts)
     return Array.from({ length: count }, (_, i) => {
       const t = count === 1 ? 0.5 : i / (count - 1)
       return { x: -halfW + post / 2 + t * (geo.widthCm * S - post) }
     })
-  }, [geo, post])
+  }, [geo, post, opening])
 
-  const leaves = useMemo(() => {
-    const opening = geo.openingWidthCm * S
+  const hingedLeaves = useMemo(() => {
+    if (geo.mode === 'sliding') return []
+    const openW = geo.openingWidthCm * S
     const mid = geo.mode === 'double' ? geo.midGapCm * S : 0
-    const usable = Math.max(0, opening - clearance * 2 - mid)
-    const leafW = geo.mode === 'fence' ? usable + clearance * 2 : usable / Math.max(1, geo.leaves)
-    const start = -opening / 2 + (geo.mode === 'fence' ? 0 : clearance)
-    return Array.from({ length: geo.leaves }, (_, i) => {
-      const x0 = start + i * (leafW + mid) + leafW / 2
-      return { x: x0, w: leafW, hingeX: i === 0 ? -leafW / 2 : leafW / 2 }
-    })
+    const usable = Math.max(0, openW - clearance * 2 - mid)
+    const w = geo.mode === 'fence' ? usable + clearance * 2 : usable / Math.max(1, geo.leaves)
+    const start = -openW / 2 + (geo.mode === 'fence' ? 0 : clearance)
+    return Array.from({ length: geo.leaves }, (_, i) => ({
+      x: start + i * (w + mid) + w / 2,
+      w,
+      hingeX: i === 0 ? -w / 2 : w / 2,
+    }))
   }, [geo, clearance])
 
-  useFrame((_, dt) => {
-    if (!playing || geo.mode === 'fence') {
-      leafGroupRefs.current.forEach((g) => {
-        if (g) g.rotation.y = 0
-      })
-      return
+  function renderFill(leafWidthM: number) {
+    const innerW = Math.max(0, leafWidthM - 2 * fp)
+    const innerH = Math.max(0.02, h - 2 * fp)
+    const items: Array<{ x: number; y: number; w: number; hh: number }> = []
+    if (geo.slatOrientation === 'vertical') {
+      let x = -innerW / 2 + slatW / 2
+      for (let s = 0; s < geo.slatsPerLeaf; s++) {
+        items.push({ x, y: h / 2, w: slatW * 0.96, hh: innerH })
+        x += slatW + gap
+      }
+    } else {
+      let y = fp + slatW / 2
+      for (let s = 0; s < geo.slatsPerLeaf; s++) {
+        items.push({ x: 0, y, w: innerW, hh: slatW * 0.96 })
+        y += slatW + gap
+      }
     }
-    anim.current += dt
-    const open = (Math.sin(anim.current * 0.7) * 0.5 + 0.5) * 0.85
-    leafGroupRefs.current.forEach((g, i) => {
-      if (!g) return
-      const dir = i === 0 ? 1 : -1
-      g.rotation.y = dir * open
-    })
-  })
+    return items.map((s, si) => (
+      <mesh key={si} position={[s.x, s.y, 0]} castShadow>
+        <boxGeometry args={[Math.max(0.008, s.w), Math.max(0.008, s.hh), slatT]} />
+        {metalFill ? <FrameSteel /> : <WoodSlat />}
+      </mesh>
+    ))
+  }
+
+  function renderFrame(leafWidthM: number) {
+    return (
+      <>
+        <mesh position={[0, fp / 2, 0]} castShadow receiveShadow>
+          <boxGeometry args={[leafWidthM, fp, frameT]} />
+          <FrameSteel />
+        </mesh>
+        <mesh position={[0, h - fp / 2, 0]} castShadow receiveShadow>
+          <boxGeometry args={[leafWidthM, fp, frameT]} />
+          <FrameSteel />
+        </mesh>
+        <mesh position={[-leafWidthM / 2 + fp / 2, h / 2, 0]} castShadow receiveShadow>
+          <boxGeometry args={[fp, h, frameT]} />
+          <FrameSteel />
+        </mesh>
+        <mesh position={[leafWidthM / 2 - fp / 2, h / 2, 0]} castShadow receiveShadow>
+          <boxGeometry args={[fp, h, frameT]} />
+          <FrameSteel />
+        </mesh>
+      </>
+    )
+  }
 
   const extras = useMemo(() => {
-    if (!leaves.length) return []
-    const leaf = leaves[0]
-    return [
+    const list = [
       {
-        label: `${Math.round(leaf.w / S)} cm krilo`,
-        from: [leaf.x - leaf.w / 2, h + 0.16, frameT / 2 + 0.1] as [number, number, number],
-        to: [leaf.x + leaf.w / 2, h + 0.16, frameT / 2 + 0.1] as [number, number, number],
+        label: `otvor ${Math.round(geo.openingWidthCm)} cm`,
+        from: [-opening / 2, h + 0.2, 0.22] as [number, number, number],
+        to: [opening / 2, h + 0.2, 0.22] as [number, number, number],
         color: '#d7c39a',
       },
     ]
-  }, [leaves, h, frameT])
+    if (geo.mode === 'sliding') {
+      list.push({
+        label: `šina ${Math.round(geo.railLengthCm)} cm`,
+        from: [-railLen / 2 + (railLen / 2 - opening / 2), 0.02, 0.42] as [
+          number,
+          number,
+          number,
+        ],
+        to: [railLen / 2 + (railLen / 2 - opening / 2), 0.02, 0.42] as [number, number, number],
+        color: '#9ad0b0',
+      })
+    }
+    return list
+  }, [geo, opening, h, railLen])
+
+  const railCenterX = railLen / 2 - opening / 2
 
   return (
     <group>
-      <Ground size={Math.max(10, geo.widthCm * S * 2.4)} />
+      <Ground size={Math.max(14, Math.max(geo.widthCm, geo.railLengthCm) * S * 1.35)} />
 
-      {showLayers &&
+      {showConcrete && geo.mode === 'sliding' && (
+        <mesh position={[railCenterX, 0.04, 0.14]} receiveShadow castShadow>
+          <boxGeometry args={[railLen, 0.08, 0.32]} />
+          <MortarFace />
+        </mesh>
+      )}
+
+      {showWheels && geo.mode === 'sliding' && (
+        <mesh position={[railCenterX, 0.095, 0.14]} castShadow>
+          <boxGeometry args={[railLen, 0.022, 0.055]} />
+          <AnthraciteSteel roughness={0.28} />
+        </mesh>
+      )}
+
+      {showPosts &&
         posts.map((p, i) => (
           <group key={`post-${i}`} position={[p.x, 0, 0]}>
-            <mesh position={[0, h / 2, 0]} castShadow receiveShadow>
-              <boxGeometry args={[post, h, postT]} />
+            <mesh position={[0, (h + 0.28) / 2, 0]} castShadow receiveShadow>
+              <boxGeometry args={[post, h + 0.28, postT]} />
               <AnthraciteSteel roughness={0.42} />
             </mesh>
-            <mesh position={[0, h + 0.012, 0]} castShadow>
-              <boxGeometry args={[post * 1.18, 0.024, postT * 1.18]} />
-              <AnthraciteSteel roughness={0.28} />
-            </mesh>
-            <mesh position={[0, h + 0.028, 0]} castShadow>
-              <boxGeometry args={[post * 0.85, 0.012, postT * 0.85]} />
+            <mesh position={[0, h + 0.3, 0]} castShadow>
+              <boxGeometry args={[post * 1.15, 0.03, postT * 1.15]} />
               <FrameSteel />
             </mesh>
+            {geo.mode === 'sliding' && i === 0 && (
+              <mesh position={[post * 0.55, h - 0.06, 0]} castShadow>
+                <boxGeometry args={[0.14, 0.09, 0.11]} />
+                <AnthraciteSteel roughness={0.35} />
+              </mesh>
+            )}
           </group>
         ))}
 
-      {showLayers &&
-        leaves.map((leaf, li) => {
-          const innerW = Math.max(0, leaf.w - 2 * fp)
-          const innerH = Math.max(0.02, h - 2 * fp)
-          const slats: Array<{ x: number; y: number; w: number; hh: number }> = []
-          if (geo.slatOrientation === 'vertical') {
-            let x = -innerW / 2 + slatW / 2
-            for (let s = 0; s < geo.slatsPerLeaf; s++) {
-              slats.push({ x, y: h / 2, w: slatW * 0.96, hh: innerH })
-              x += slatW + gap
-            }
-          } else {
-            let y = fp + slatW / 2
-            for (let s = 0; s < geo.slatsPerLeaf; s++) {
-              slats.push({ x: 0, y, w: innerW, hh: slatW * 0.96 })
-              y += slatW + gap
-            }
-          }
+      {showGate && geo.mode === 'sliding' && (
+        <group ref={slidingRef} position={[-opening / 2 + leafW / 2, 0, 0]}>
+          {renderFrame(leafW)}
+          {renderFill(leafW)}
+          {showWheels &&
+            Array.from({ length: geo.wheelCount }, (_, i) => {
+              const t = geo.wheelCount === 1 ? 0.5 : i / (geo.wheelCount - 1)
+              const x = -leafW / 2 + 0.25 + t * (leafW - 0.5)
+              return (
+                <group key={`wheel-${i}`} position={[x, 0.085, 0.14]}>
+                  <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+                    <cylinderGeometry args={[0.05, 0.05, 0.038, 16]} />
+                    <AnthraciteSteel roughness={0.22} />
+                  </mesh>
+                  <mesh position={[0, 0.055, 0]}>
+                    <boxGeometry args={[0.07, 0.035, 0.05]} />
+                    <FrameSteel />
+                  </mesh>
+                </group>
+              )
+            })}
+        </group>
+      )}
 
+      {showGate &&
+        hingedLeaves.map((leaf, li) => {
           const hingeSide = li === 0 ? -1 : 1
           return (
             <group key={`leaf-anchor-${li}`} position={[leaf.x + leaf.hingeX, 0, 0]}>
@@ -132,30 +261,8 @@ export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
                 }}
                 position={[-leaf.hingeX, 0, 0]}
               >
-                <mesh position={[0, fp / 2, 0]} castShadow receiveShadow>
-                  <boxGeometry args={[leaf.w, fp, frameT]} />
-                  <FrameSteel />
-                </mesh>
-                <mesh position={[0, h - fp / 2, 0]} castShadow receiveShadow>
-                  <boxGeometry args={[leaf.w, fp, frameT]} />
-                  <FrameSteel />
-                </mesh>
-                <mesh position={[-leaf.w / 2 + fp / 2, h / 2, 0]} castShadow receiveShadow>
-                  <boxGeometry args={[fp, h, frameT]} />
-                  <FrameSteel />
-                </mesh>
-                <mesh position={[leaf.w / 2 - fp / 2, h / 2, 0]} castShadow receiveShadow>
-                  <boxGeometry args={[fp, h, frameT]} />
-                  <FrameSteel />
-                </mesh>
-
-                {slats.map((s, si) => (
-                  <mesh key={`slat-${li}-${si}`} position={[s.x, s.y, 0]} castShadow>
-                    <boxGeometry args={[Math.max(0.008, s.w), Math.max(0.008, s.hh), slatT]} />
-                    <WoodSlat />
-                  </mesh>
-                ))}
-
+                {renderFrame(leaf.w)}
+                {renderFill(leaf.w)}
                 {geo.mode !== 'fence' &&
                   [0.22, 0.5, 0.78].map((t, hi) => (
                     <mesh
@@ -173,10 +280,10 @@ export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
         })}
 
       <DimensionGuides
-        width={geo.widthCm}
+        width={geo.mode === 'sliding' ? geo.openingWidthCm : geo.widthCm}
         height={geo.heightCm}
         depth={Math.max(geo.postThicknessCm, geo.frameThicknessCm)}
-        visible={showDimensions}
+        visible={showDims}
         extras={extras}
       />
     </group>
