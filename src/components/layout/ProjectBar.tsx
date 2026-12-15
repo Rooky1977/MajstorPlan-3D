@@ -106,7 +106,16 @@ export function ProjectBar({ sceneRef }: Props) {
                 <button
                   type="button"
                   className="btn accent"
-                  onClick={() => openProjectPlanPdf(project, result)}
+                  onClick={() => {
+                    const status = openProjectPlanPdf(project, result)
+                    if (status === 'printed' || status === 'opened') {
+                      flash('PDF: odaberi „Sačuvaj kao PDF” u dijalogu štampe')
+                    } else if (status === 'downloaded') {
+                      flash('Print HTML preuzet — otvori i sačuvaj kao PDF')
+                    } else {
+                      flash('PDF export nije uspio')
+                    }
+                  }}
                 >
                   PDF plan
                 </button>

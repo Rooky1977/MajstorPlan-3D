@@ -19,7 +19,7 @@ export function PlanPanel({ spacious = false }: Props) {
 
   const svg = useMemo(() => {
     const plan = buildProjectPlan(project, result)
-    return renderPlanSvgClean(plan)
+    return renderPlanSvgClean(plan).replace(/^\s*<\?xml[^?]*\?>\s*/i, '')
   }, [project, result])
 
   function note(msg: string) {
@@ -41,7 +41,16 @@ export function PlanPanel({ spacious = false }: Props) {
         <button
           type="button"
           className="btn accent"
-          onClick={() => openProjectPlanPdf(project, result)}
+          onClick={() => {
+            const status = openProjectPlanPdf(project, result)
+            if (status === 'printed' || status === 'opened') {
+              note('PDF: odaberi „Sačuvaj kao PDF” u dijalogu štampe')
+            } else if (status === 'downloaded') {
+              note('Print HTML preuzet — otvori i sačuvaj kao PDF')
+            } else {
+              note('PDF export nije uspio')
+            }
+          }}
         >
           PDF plan
         </button>

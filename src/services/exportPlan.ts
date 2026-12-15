@@ -8,13 +8,24 @@ function sanitize(name: string): string {
   return name.replace(/[^\w\-čćžšđČĆŽŠĐ ]+/gi, '').trim().replace(/\s+/g, '-') || 'projekat'
 }
 
+function esc(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
 function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
   a.download = filename
+  a.rel = 'noopener'
+  document.body.appendChild(a)
   a.click()
-  URL.revokeObjectURL(url)
+  a.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
 
 export function getProjectPlan(project: ProjectState, result: ModuleResult): ProjectPlan {
@@ -73,12 +84,10 @@ export async function downloadPlanPng(
   })
 }
 
-/** Kompletan PDF plan: nacrt sa kotama + specifikacija + krojna lista. */
-export function openProjectPlanPdf(project: ProjectState, result: ModuleResult): void {
+function buildPlanPrintHtml(project: ProjectState, result: ModuleResult): string {
   const plan = buildProjectPlan(project, result)
-  const svg = renderPlanSvgClean(plan)
-  const w = window.open('', '_blank', 'noopener,noreferrer,width=1100,height=1200')
-  if (!w) return
+  // XML prolog lomi inline SVG u HTML dokumentu
+  const svg = renderPlanSvgClean(plan).replace(/^\s*<\?xml[^?]*\?>\s*/i, '')
 
   const rows = plan.materials
     .map(
@@ -110,29 +119,34 @@ export function openProjectPlanPdf(project: ProjectState, result: ModuleResult):
   const summary = plan.summary.map((s) => `<li>${esc(s)}</li>`).join('')
   const date = new Date(plan.generatedAt).toLocaleString('bs-BA')
 
-  w.document.write(`<!doctype html>
+  return `<!doctype html>
 <html lang="bs">
 <head>
   <meta charset="utf-8"/>
   <title>${esc(plan.projectName)} — plan projekta</title>
   <style>
-    @page { size: A4; margin: 12mm; }
-    body { font-family: "Segoe UI", system-ui, sans-serif; margin: 0; color: #1a1a1a; background: #fff; }
-    .page { padding: 16px 20px 28px; }
+    @page { size: A4; margin: 10mm; }
+    html, body { margin: 0; padding: 0; background: #fff; color: #1a1a1a; }
+    body { font-family: "Segoe UI", system-ui, sans-serif; }
+    .page { padding: 12px 16px 24px; }
     .brand { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #666; }
-    h1 { font-size: 22px; margin: 4px 0 2px; }
-    .meta { color: #555; font-size: 12px; margin-bottom: 12px; }
-    .drawing { border: 1px solid #ccc; border-radius: 8px; overflow: hidden; background: #f4f6f7; }
-    .drawing svg { width: 100%; height: auto; display: block; }
-    h2 { font-size: 14px; margin: 22px 0 8px; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
-    table { width: 100%; border-collapse: collapse; font-size: 11px; }
-    th, td { border: 1px solid #ccc; padding: 5px 6px; text-align: left; vertical-align: top; }
+    h1 { font-size: 20px; margin: 4px 0 2px; }
+    .meta { color: #555; font-size: 12px; margin-bottom: 10px; }
+    .drawing { border: 1px solid #ccc; border-radius: 6px; overflow: hidden; background: #f4f6f7; }
+    .drawing svg { width: 100%; height: auto; display: block; max-width: 100%; }
+    h2 { font-size: 13px; margin: 18px 0 8px; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+    th, td { border: 1px solid #ccc; padding: 4px 6px; text-align: left; vertical-align: top; }
     th { background: #f0f0f0; }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
     ul { margin: 0; padding-left: 18px; font-size: 12px; }
-    .actions { margin: 12px 0; }
-    button { padding: 8px 14px; cursor: pointer; }
-    @media print { .actions { display: none; } body { background: #fff; } }
+    .actions { margin: 10px 0 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+    button { padding: 8px 14px; cursor: pointer; font: inherit; }
+    @media print {
+      .actions { display: none !important; }
+      body { background: #fff; }
+      .drawing { border: none; border-radius: 0; }
+    }
   </style>
 </head>
 <body>
@@ -140,7 +154,9 @@ export function openProjectPlanPdf(project: ProjectState, result: ModuleResult):
     <div class="brand">MajstorPlan 3D — plan projekta sa dimenzijama</div>
     <h1>${esc(plan.projectName)}</h1>
     <div class="meta">${esc(moduleLabel(project.moduleId))} · ${esc(date)}</div>
-    <div class="actions"><button onclick="window.print()">Štampaj / sačuvaj PDF</button></div>
+    <div class="actions">
+      <button type="button" onclick="window.print()">Štampaj / sačuvaj PDF</button>
+    </div>
     <div class="drawing">${svg}</div>
     <h2>Sažetak</h2>
     <ul>${summary}</ul>
@@ -160,17 +176,85 @@ export function openProjectPlanPdf(project: ProjectState, result: ModuleResult):
     </table>
     <p style="margin-top:16px;font-size:10px;color:#777">${esc(plan.scaleNote)} Proračun je deterministički.</p>
   </div>
+  <script>
+    window.addEventListener('load', function () {
+      setTimeout(function () {
+        try { window.focus(); window.print(); } catch (e) {}
+      }, 350);
+    });
+  </script>
 </body>
-</html>`)
-  w.document.close()
+</html>`
 }
 
-function esc(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
+export type PlanPdfResult = 'printed' | 'opened' | 'downloaded' | 'failed'
+
+/**
+ * PDF plan: otvara print dijalog (Sačuvaj kao PDF).
+ * Ne koristi window.open(..., noopener) — to u Chromeu vraća null i tiho pada.
+ */
+export function openProjectPlanPdf(project: ProjectState, result: ModuleResult): PlanPdfResult {
+  const html = buildPlanPrintHtml(project, result)
+  const filename = `${sanitize(project.name)}-plan.html`
+
+  try {
+    const iframe = document.createElement('iframe')
+    iframe.title = 'MajstorPlan PDF'
+    iframe.setAttribute('aria-hidden', 'true')
+    iframe.style.cssText =
+      'position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none'
+    document.body.appendChild(iframe)
+
+    const doc = iframe.contentDocument
+    const win = iframe.contentWindow
+    if (!doc || !win) {
+      iframe.remove()
+      downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), filename)
+      return 'downloaded'
+    }
+
+    doc.open()
+    doc.write(html)
+    doc.close()
+
+    const cleanup = () => {
+      window.setTimeout(() => {
+        try {
+          iframe.remove()
+        } catch {
+          /* ignore */
+        }
+      }, 1500)
+    }
+
+    const runPrint = () => {
+      try {
+        win.focus()
+        win.print()
+        cleanup()
+      } catch {
+        iframe.remove()
+        downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), filename)
+      }
+    }
+
+    // Ako load već prošao (srcdoc/write sinkrono), print nakon kratkog delay-a za layout SVG-a
+    window.setTimeout(runPrint, 400)
+    return 'printed'
+  } catch {
+    try {
+      downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), filename)
+      return 'downloaded'
+    } catch {
+      return 'failed'
+    }
+  }
+}
+
+/** Preuzmi printable HTML (rezerva / ručni print). */
+export function downloadPlanPrintHtml(project: ProjectState, result: ModuleResult): void {
+  const html = buildPlanPrintHtml(project, result)
+  downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `${sanitize(project.name)}-plan.html`)
 }
 
 export { renderPlanSvg, renderPlanSvgClean }
