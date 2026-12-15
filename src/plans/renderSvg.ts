@@ -15,7 +15,7 @@ function formatCm(v: number): string {
 
 /** Skala: cm → px (prilagodi da stane u viewport). */
 export function viewScale(view: PlanView, maxW: number, maxH: number): number {
-  const pad = 118
+  const pad = 132
   const sx = (maxW - pad * 2) / Math.max(1, view.contentWidthCm)
   const sy = (maxH - pad * 2) / Math.max(1, view.contentHeightCm)
   return Math.min(sx, sy, 5)
@@ -92,7 +92,7 @@ function renderDimension(d: PlanDimension): string {
 }
 
 function renderView(view: PlanView, originX: number, originY: number, scale: number): string {
-  const pad = 108
+  const pad = 124
   const gw = view.contentWidthCm * scale + pad * 2
   const gh = view.contentHeightCm * scale + pad * 2
   const tx = originX + pad
@@ -212,34 +212,55 @@ function specTableSvg(
   w: number,
   h: number,
 ): string {
-  const rows = plan.materials.slice(0, 8)
-  const titleH = 26
-  const headH = 20
-  const rowH = 18
-  const colClean = x + w * 0.64
-  const colWaste = x + w * 0.78
+  const mats = plan.materials.slice(0, 7)
+  const cuts = plan.cutList.slice(0, 6)
+  const titleH = 22
+  const headH = 18
+  const rowH = 16
+  const specH = titleH + headH + mats.length * rowH + 8
+  const colClean = x + w * 0.62
+  const colWaste = x + w * 0.76
   const colTotal = x + w - 10
   let body = ''
-  rows.forEach((m, i) => {
+  mats.forEach((m, i) => {
     const yy = y + titleH + headH + i * rowH
     const bg = i % 2 === 0 ? '#f7f7f7' : '#ffffff'
     body += `<rect x="${x + 1}" y="${yy}" width="${w - 2}" height="${rowH}" fill="${bg}"/>
-      <text x="${x + 10}" y="${yy + 13}" font-size="10" fill="#111">${esc(m.name.slice(0, 54))}</text>
-      <text x="${colClean}" y="${yy + 13}" font-size="10" fill="#111" text-anchor="end">${fmtQty(m.cleanQty)}</text>
-      <text x="${colWaste}" y="${yy + 13}" font-size="10" fill="#111" text-anchor="end">${fmtQty(m.wasteQty)}</text>
-      <text x="${colTotal}" y="${yy + 13}" font-size="10" font-weight="700" fill="#111" text-anchor="end">${fmtQty(m.totalQty)} ${esc(m.unit)}</text>`
+      <text x="${x + 10}" y="${yy + 12}" font-size="9.5" fill="#111">${esc(m.name.slice(0, 52))}</text>
+      <text x="${colClean}" y="${yy + 12}" font-size="9.5" fill="#111" text-anchor="end">${fmtQty(m.cleanQty)}</text>
+      <text x="${colWaste}" y="${yy + 12}" font-size="9.5" fill="#111" text-anchor="end">${fmtQty(m.wasteQty)}</text>
+      <text x="${colTotal}" y="${yy + 12}" font-size="9.5" font-weight="700" fill="#111" text-anchor="end">${fmtQty(m.totalQty)} ${esc(m.unit)}</text>`
+  })
+
+  const cutY = y + specH + 6
+  const cutLen = x + w * 0.72
+  const cutCount = x + w - 10
+  let cutBody = ''
+  cuts.forEach((c, i) => {
+    const yy = cutY + titleH + headH + i * rowH
+    const bg = i % 2 === 0 ? '#f7f7f7' : '#ffffff'
+    cutBody += `<rect x="${x + 1}" y="${yy}" width="${w - 2}" height="${rowH}" fill="${bg}"/>
+      <text x="${x + 10}" y="${yy + 12}" font-size="9.5" fill="#111">${esc(c.label.slice(0, 52))}</text>
+      <text x="${cutLen}" y="${yy + 12}" font-size="9.5" fill="#111" text-anchor="end">${fmtQty(c.lengthCm)} cm</text>
+      <text x="${cutCount}" y="${yy + 12}" font-size="9.5" font-weight="700" fill="#111" text-anchor="end">${c.count} kom</text>`
   })
 
   return `
   <g>
     <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="#111" stroke-width="1.2"/>
-    <text x="${x + 10}" y="${y + 18}" font-size="12" font-weight="700" fill="#111">Specifikacija — čisto, otpad i nabavka (ukupno je zaokruženo na cijeli komad)</text>
+    <text x="${x + 10}" y="${y + 16}" font-size="12" font-weight="700" fill="#111">Specifikacija — čisto, otpad i nabavka (ukupno zaokruženo na komad)</text>
     <rect x="${x + 1}" y="${y + titleH}" width="${w - 2}" height="${headH}" fill="#eee" stroke="#111" stroke-width="0.6"/>
-    <text x="${x + 10}" y="${y + titleH + 14}" font-size="10" font-weight="700" fill="#111">Profil / stavka</text>
-    <text x="${colClean}" y="${y + titleH + 14}" font-size="10" font-weight="700" fill="#111" text-anchor="end">Čisto</text>
-    <text x="${colWaste}" y="${y + titleH + 14}" font-size="10" font-weight="700" fill="#111" text-anchor="end">Otpad</text>
-    <text x="${colTotal}" y="${y + titleH + 14}" font-size="10" font-weight="700" fill="#111" text-anchor="end">Ukupno</text>
+    <text x="${x + 10}" y="${y + titleH + 13}" font-size="10" font-weight="700" fill="#111">Profil / stavka</text>
+    <text x="${colClean}" y="${y + titleH + 13}" font-size="10" font-weight="700" fill="#111" text-anchor="end">Čisto</text>
+    <text x="${colWaste}" y="${y + titleH + 13}" font-size="10" font-weight="700" fill="#111" text-anchor="end">Otpad</text>
+    <text x="${colTotal}" y="${y + titleH + 13}" font-size="10" font-weight="700" fill="#111" text-anchor="end">Ukupno</text>
     ${body}
+    <text x="${x + 10}" y="${cutY + 16}" font-size="12" font-weight="700" fill="#111">Krojna lista</text>
+    <rect x="${x + 1}" y="${cutY + titleH}" width="${w - 2}" height="${headH}" fill="#eee" stroke="#111" stroke-width="0.6"/>
+    <text x="${x + 10}" y="${cutY + titleH + 13}" font-size="10" font-weight="700" fill="#111">Stavka / profil</text>
+    <text x="${cutLen}" y="${cutY + titleH + 13}" font-size="10" font-weight="700" fill="#111" text-anchor="end">Dužina</text>
+    <text x="${cutCount}" y="${cutY + titleH + 13}" font-size="10" font-weight="700" fill="#111" text-anchor="end">Kom.</text>
+    ${cutBody}
   </g>`
 }
 
@@ -249,7 +270,7 @@ export function renderPlanSvg(plan: ProjectPlan, options?: { width?: number; hei
 
 /** Samo vektorski nacrt — čistiji SVG za CAD/print/PNG. */
 export function renderPlanSvgClean(plan: ProjectPlan): string {
-  return renderCatalogSvg(plan, 1600, 1100, true)
+  return renderCatalogSvg(plan, 1600, 1240, true)
 }
 
 function renderCatalogSvg(
@@ -260,7 +281,7 @@ function renderCatalogSvg(
 ): string {
   const headerH = 80
   const gap = 18
-  const footerH = withSpec ? 230 : 24
+  const footerH = withSpec ? 320 : 24
   const cols = plan.views.length >= 3 ? 2 : plan.views.length > 1 ? 2 : 1
   const cellW = (pageW - gap * (cols + 1)) / cols
   const rows = Math.ceil(plan.views.length / cols)

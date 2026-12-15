@@ -11,6 +11,7 @@ export {
   ceilPieces,
   clampPercent,
   exactBars,
+  roundPurchase,
   roundTo,
   stockBarsNeeded,
   withPurchase,

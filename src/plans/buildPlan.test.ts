@@ -105,6 +105,13 @@ describe('project plan builder', () => {
     expect(svg).toContain('<circle')
     expect(svg).toContain('smjer otvaranja')
     expect(svg).toContain('Profil / stavka')
+    expect(svg).toContain('Krojna lista')
     expect(svg).toContain('Zona klizanja')
+    const front = plan.views.find((v) => v.id === 'front')!
+    expect(front.dimensions.find((d) => d.id === 'h-total')!.offset).toBeLessThan(-40)
+    const side = plan.views.find((v) => v.id === 'side')!
+    const detailWheel = plan.views.find((v) => v.id === 'detail')!.dimensions.find((d) => d.id === 'det-wheel')!
+    const sideWheel = side.dimensions.find((d) => d.id === 'side-wheel')!
+    expect(detailWheel.valueCm).toBe(sideWheel.valueCm)
   })
 })

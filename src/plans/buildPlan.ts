@@ -149,16 +149,16 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
   }
 
   const dims: PlanDimension[] = [
-    dimH('w-open', post, post + opening, 0, -34, opening, 'Otvor'),
-    dimV('h-total', 0, H, 0, -42, H, 'Visina'),
-    dimH('post-w', 0, post, H, 18, roundTo(post), 'Stub'),
+    dimH('w-open', post, post + opening, 0, -38, opening, 'Otvor'),
+    dimV('h-total', 0, H, 0, -56, H, 'Visina'),
+    dimH('post-w', 0, post, 0, -18, roundTo(post), 'Stub'),
   ]
   if (p.mode !== 'fence') {
-    dims.push(dimH('leaf', post, post + Math.min(leafW, opening), H, 40, roundTo(leafW), 'Krilo'))
+    dims.push(dimH('leaf', post, post + Math.min(leafW, opening), H, 38, roundTo(leafW), 'Krilo'))
   }
   if (slats > 0 && pitch > 0) {
-    const pitchTop = H - fp
-    dims.push(dimV('pitch', pitchTop - pitch, pitchTop, W, 36, roundTo(pitch), 'Korak'))
+    const firstSlatX = (isSliding ? post : post + clearance) + fp
+    dims.push(dimV('pitch', H - fp - pitch, H - fp, firstSlatX, -22, roundTo(pitch), 'Korak'))
   }
 
   const front: PlanView = {
@@ -195,7 +195,24 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
       stroke: INK,
       strokeWidth: 1.2,
     },
-    {
+  ]
+  if (!isSliding) {
+    for (let i = 0; i < leaves; i++) {
+      const x0 = post + clearance + i * (leafW + midGap)
+      topShapes.push({
+        kind: 'rect',
+        id: `top-leaf-${i}`,
+        x: x0,
+        y: (depth - p.frameThicknessCm) / 2,
+        w: leafW,
+        h: p.frameThicknessCm,
+        fill: FILL_STEEL,
+        stroke: INK,
+        strokeWidth: 1.2,
+      })
+    }
+  } else {
+    topShapes.push({
       kind: 'rect',
       id: 'top-leaf',
       x: post,
@@ -205,8 +222,8 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
       fill: FILL_STEEL,
       stroke: INK,
       strokeWidth: 1.2,
-    },
-  ]
+    })
+  }
   const leafDrawW = Math.min(leafW, opening)
   const slideStart = post + leafDrawW
   const slideEnd = Math.max(slideStart, rail)
@@ -409,9 +426,9 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
       contentHeightCm: stackTop + 8,
       shapes: sideShapes,
       dimensions: [
-        dimH('side-rail', railX, railX + railOuter, railY, -16, railOuter, 'Šina'),
-        dimH('side-wheel', wheelCx - wheelR, wheelCx + wheelR, wheelCy + wheelR, 14, wheelD, 'Točkić'),
-        dimV('side-stack', 0, stackTop, railX + railOuter, 18, roundTo(stackTop), 'Sklop'),
+        dimH('side-rail', railX, railX + railOuter, railY, -16, railOuter, 'Šina Ø'),
+        dimH('side-wheel', wheelCx - wheelR, wheelCx + wheelR, wheelCy + wheelR, 16, wheelD, 'Točkić Ø'),
+        dimV('side-stack', 0, stackTop, railX + railOuter, 20, roundTo(stackTop), 'Sklop'),
       ],
     }
 
@@ -422,8 +439,8 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
     const axle0 = beamX + inset
     const axle1 = beamX + beamW - inset
     const axleSpan = roundTo(axle1 - axle0)
-    const detWheelR = 4.5
-    const detWheelD = detWheelR * 2
+    const detWheelR = wheelR
+    const detWheelD = wheelD
     const detRailY = 8
     const detWheelCy = detRailY + 2 + detWheelR
     const detBeamY = detWheelCy + detWheelR
@@ -509,8 +526,7 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
       shapes: detailShapes,
       dimensions: [
         dimH('det-span', axle0, axle1, detBeamY + detBeamH, 16, axleSpan, 'Osovine'),
-        dimH('det-wheel', axle0 - detWheelR, axle0 + detWheelR, detWheelCy, -14, detWheelD, 'Točkić'),
-        dimH('det-rail', beamX - 4, beamX - 4 + railW, 0, -16, railW, 'Šina'),
+        dimH('det-wheel', axle0 - detWheelR, axle0 + detWheelR, detWheelCy, -14, detWheelD, 'Točkić Ø'),
         dimV('det-stack', 0, detTop, beamX - 4 + railW, 16, roundTo(detTop), 'Sklop'),
       ],
     }

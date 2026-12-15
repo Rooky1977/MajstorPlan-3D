@@ -47,8 +47,20 @@ export function roundTo(value: number, decimals = 2): number {
 }
 
 /**
+ * Nabavka cijelih komada: zaokruži tačan zbir na najbliži cijeli broj,
+ * ali nikad ispod 1 kad postoji čista količina, i nikad ispod čistog cijelog broja.
+ * 1 + 8% = 1.08 → 1 kom; 1.65 šipke → 2 šipke.
+ */
+export function roundPurchase(exactTotal: number, cleanQty = 0): number {
+  if (!Number.isFinite(exactTotal) || exactTotal <= 0) return 0
+  const nearest = Math.round(exactTotal - 1e-9)
+  const floorClean = Math.floor(cleanQty + 1e-9)
+  return Math.max(nearest, floorClean, exactTotal > 0 ? 1 : 0)
+}
+
+/**
  * Tačna čista količina + decimalni otpad, i nabavka zaokružena na cijeli komad.
- * clean + waste = tačan zbir; totalQty je ⌈zbir⌉ i nikad ne skače ako je otpad 0.
+ * Čisto + otpad = tačan zbir; Ukupno je zaokružen nabavni broj.
  */
 export function withPurchase(
   cleanQty: number,
@@ -67,7 +79,7 @@ export function withPurchase(
     cleanQty: clean,
     wasteQty,
     exactTotal,
-    totalQty: ceilPieces(w.totalQty),
+    totalQty: roundPurchase(w.totalQty, w.cleanQty),
   }
 }
 

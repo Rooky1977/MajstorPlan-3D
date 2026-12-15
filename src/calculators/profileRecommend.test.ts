@@ -103,8 +103,8 @@ describe('calcGateFence + waste sa auto profilima', () => {
     expect(frame.cleanQty + frame.wasteQty).toBeLessThanOrEqual(frame.totalQty + 0.001)
     const rail = result.materials.find((m) => m.id === 'rail')!
     expect(rail.cleanQty).toBe(1)
-    expect(rail.wasteQty).toBeGreaterThan(0)
-    expect(rail.totalQty).toBe(Math.ceil(rail.cleanQty + rail.wasteQty - 1e-9))
+    expect(rail.wasteQty).toBeCloseTo(0.08, 2)
+    expect(rail.totalQty).toBe(1)
     expect(rail.wasteQty).not.toBe(0)
   })
 
