@@ -1,4 +1,5 @@
 import type { CutListItem, GateFenceParams, MaterialLine, ModuleResult } from '../types/project'
+import { appendConcreteBagsNote } from './concreteBags'
 import { pipeLabel, piecesPerStock, slatLabel, stocksForPieces } from './labels'
 import { roundTo, withPurchase, withWaste } from './waste'
 
@@ -284,15 +285,16 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
   const concreteClean = concreteVolumeM3(p, posts)
   if (concreteClean > 0) {
     const concrete = withWaste(concreteClean, p.wastePercent)
+    const totalM3 = roundTo(concrete.totalQty, 3)
     materials.push({
       id: 'concrete',
       name: 'Beton — traka šine i temelji stubova',
       unit: 'm³',
       cleanQty: roundTo(concrete.cleanQty, 3),
       wasteQty: roundTo(concrete.wasteQty, 3),
-      totalQty: roundTo(concrete.totalQty, 3),
+      totalQty: totalM3,
       wastePercent: p.wastePercent,
-      note: concreteFoundationNote(p, posts),
+      note: appendConcreteBagsNote(concreteFoundationNote(p, posts), totalM3),
     })
   }
 

@@ -1,5 +1,6 @@
 import type { CutListItem, FireplaceParams, MaterialLine, ModuleResult } from '../types/project'
 import { LAMB_GRILL_PRESET } from '../types/project'
+import { appendConcreteBagsNote } from './concreteBags'
 import { brickLabel } from './labels'
 import { ceilPieces, roundTo, withWaste } from './waste'
 
@@ -223,15 +224,19 @@ export function calcFireplace(p: FireplaceParams): ModuleResult {
       (layout.slabWidthCm / 100) *
       (layout.slabThicknessCm / 100)
     const slabWaste = withWaste(slabM3Clean, p.wastePercent)
+    const slabTotalM3 = roundTo(slabWaste.totalQty, 3)
     materials.push({
       id: 'slab-concrete',
       name: 'Beton — donja ploča',
       unit: 'm³',
       cleanQty: roundTo(slabWaste.cleanQty, 3),
       wasteQty: roundTo(slabWaste.wasteQty, 3),
-      totalQty: roundTo(slabWaste.totalQty, 3),
+      totalQty: slabTotalM3,
       wastePercent: p.wastePercent,
-      note: `Ploča ${roundTo(layout.slabLengthCm)}×${roundTo(layout.slabWidthCm)}×${roundTo(layout.slabThicknessCm)} cm`,
+      note: appendConcreteBagsNote(
+        `Ploča ${roundTo(layout.slabLengthCm)}×${roundTo(layout.slabWidthCm)}×${roundTo(layout.slabThicknessCm)} cm`,
+        slabTotalM3,
+      ),
     })
 
     const meshM2Clean = (layout.slabLengthCm / 100) * (layout.slabWidthCm / 100)

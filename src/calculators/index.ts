@@ -23,6 +23,11 @@ export {
   withPurchase,
   withWaste,
 } from './waste'
+export {
+  appendConcreteBagsNote,
+  concreteBagsNote,
+  estimateConcreteBags,
+} from './concreteBags'
 export { brickLabel, pipeLabel, piecesPerStock, slatLabel, stocksForPieces } from './labels'
 export {
   applyProfileRecommendation,
