@@ -1,7 +1,23 @@
+import { useMemo, useState } from 'react'
+import {
+  groupShoppingItems,
+  SHOP_GROUP_LABELS,
+  USABLE_REMNANT_MIN_CM,
+} from '../../calculators'
+import type { ShopGroupId } from '../../calculators/shoppingList'
 import { downloadCsv } from '../../services/exportCsv'
 import { downloadProjectJson } from '../../services/exportJson'
 import { openProjectPlanPdf } from '../../services/exportPlan'
 import { formatQty } from '../../services/formatQty'
+import {
+  loadBoughtFlags,
+  loadShopCurrency,
+  loadShopPrices,
+  saveBoughtFlags,
+  saveShopCurrency,
+  saveShopPrices,
+  type ShopCurrency,
+} from '../../services/shoppingStorage'
 import { useProjectStore } from '../../store/projectStore'
 
 interface Props {
@@ -12,6 +28,50 @@ interface Props {
 export function SpecPanel({ compact = false, spacious = false }: Props) {
   const project = useProjectStore((s) => s.project)
   const result = useProjectStore((s) => s.result)
+
+  const [prices, setPrices] = useState<Record<string, number>>(() => loadShopPrices())
+  const [bought, setBought] = useState<Record<string, boolean>>(() => loadBoughtFlags())
+  const [currency, setCurrency] = useState<ShopCurrency>(() => loadShopCurrency())
+
+  const shopping = result.shoppingList ?? []
+  const grouped = useMemo(() => groupShoppingItems(shopping), [shopping])
+  const stockPlans = result.stockPlans ?? []
+  const warnings = result.warnings ?? []
+
+  const totalEstimate = useMemo(() => {
+    let sum = 0
+    for (const it of shopping) {
+      const p = prices[it.id]
+      if (typeof p === 'number' && Number.isFinite(p)) sum += p * it.qty
+    }
+    return sum
+  }, [shopping, prices])
+
+  function setPrice(id: string, raw: string) {
+    const n = raw.trim() === '' ? NaN : Number(raw.replace(',', '.'))
+    setPrices((prev) => {
+      const next = { ...prev }
+      if (!Number.isFinite(n) || n < 0) delete next[id]
+      else next[id] = n
+      saveShopPrices(next)
+      return next
+    })
+  }
+
+  function toggleBought(id: string) {
+    setBought((prev) => {
+      const next = { ...prev, [id]: !prev[id] }
+      saveBoughtFlags(next)
+      return next
+    })
+  }
+
+  function onCurrency(c: ShopCurrency) {
+    setCurrency(c)
+    saveShopCurrency(c)
+  }
+
+  const groupOrder: ShopGroupId[] = ['metal', 'building', 'fire', 'consumables']
 
   return (
     <aside
@@ -24,8 +84,8 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
 
       {spacious && (
         <p className="view-lead">
-          Detaljan pregled materijala sa oznakama profila/cijevi, otpadom/rezervom i krojnom listom.
-          Izvoz dijeli isti SSOT proračun.
+          Detaljan pregled materijala, plana rezanja šipki, kupovine i majstorskih upozorenja. Izvoz
+          dijeli isti SSOT proračun.
         </p>
       )}
 
@@ -45,6 +105,19 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
             PDF plan
           </button>
         </div>
+      )}
+
+      {warnings.length > 0 && (
+        <section className="master-warnings" aria-label="Majstorska provjera">
+          <h3>Majstorska provjera / upozorenja</h3>
+          <ul>
+            {warnings.map((w) => (
+              <li key={w.id} className={w.severity === 'warn' ? 'warn' : 'info'}>
+                {w.message}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <ul className="summary-list">
@@ -118,6 +191,150 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
           </div>
         </div>
       </div>
+
+      {stockPlans.length > 0 && (
+        <section className="stock-pack-section" aria-label="Plan rezanja šipki">
+          <h3>Plan rezanja šipki (1D optimizacija)</h3>
+          <p className="mat-note">
+            First-Fit Decreasing · iskoristivi ostaci ≥ {USABLE_REMNANT_MIN_CM} cm · broj šipki =
+            nabavka u specifikaciji
+          </p>
+          {stockPlans.map((g) => (
+            <div key={g.key} className="stock-pack-group">
+              <h4>
+                {g.profileLabel} · šipka {formatQty(g.stockCm)} cm · {g.bars.length}×
+              </h4>
+              <div className="table-wrap">
+                <table className="spec-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Šipka</th>
+                      <th scope="col">Komadi</th>
+                      <th scope="col">Iskorišteno</th>
+                      <th scope="col">Ostatak</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {g.bars.map((b) => (
+                      <tr key={b.barIndex}>
+                        <td className="strong">Šipka {b.barIndex}</td>
+                        <td>
+                          {b.pieces
+                            .map((p) => `${formatQty(p.lengthCm)} cm`)
+                            .join(' + ')}
+                        </td>
+                        <td className="num">{formatQty(b.usedCm)} cm</td>
+                        <td className="num">
+                          {formatQty(b.remnantCm)} cm
+                          {b.remnantCm >= USABLE_REMNANT_MIN_CM ? ' · iskoristivo' : ''}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {g.usableRemnants.length > 0 && (
+                <p className="usable-remnants">
+                  Iskoristivi ostaci za naredne radove:{' '}
+                  {g.usableRemnants
+                    .map((r) => `Šipka ${r.barIndex}: ${formatQty(r.remnantCm)} cm`)
+                    .join(' · ')}
+                </p>
+              )}
+              {g.scrapCm > 0 && (
+                <p className="mat-note">Sitni škart (zbir): {formatQty(g.scrapCm)} cm</p>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
+
+      {shopping.length > 0 && (
+        <section className="shopping-section" aria-label="Kupovina i troškovnik">
+          <div className="panel-head shopping-head">
+            <h3>Kupovina i troškovnik</h3>
+            <div className="currency-toggle">
+              <button
+                type="button"
+                className={`btn ${currency === 'KM' ? 'accent' : ''}`}
+                onClick={() => onCurrency('KM')}
+              >
+                KM
+              </button>
+              <button
+                type="button"
+                className={`btn ${currency === 'EUR' ? 'accent' : ''}`}
+                onClick={() => onCurrency('EUR')}
+              >
+                €
+              </button>
+            </div>
+          </div>
+          {groupOrder.map((gid) => {
+            const rows = grouped[gid]
+            if (!rows.length) return null
+            return (
+              <div key={gid} className="shop-group">
+                <h4>{SHOP_GROUP_LABELS[gid]}</h4>
+                <div className="table-wrap">
+                  <table className="spec-table shop-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">✓</th>
+                        <th scope="col">Stavka</th>
+                        <th scope="col">Kol.</th>
+                        <th scope="col">Cijena/{currency === 'EUR' ? '€' : 'KM'}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((it) => (
+                        <tr key={it.id} className={bought[it.id] ? 'bought' : undefined}>
+                          <td>
+                            <input
+                              type="checkbox"
+                              checked={!!bought[it.id]}
+                              onChange={() => toggleBought(it.id)}
+                              aria-label={`Kupljeno: ${it.name}`}
+                            />
+                          </td>
+                          <td>
+                            <div className="mat-name">
+                              {it.name}
+                              {it.recommended ? ' · preporučeno' : ''}
+                            </div>
+                            {it.note ? <div className="mat-note">{it.note}</div> : null}
+                          </td>
+                          <td className="num">
+                            {formatQty(it.qty)} {it.unit}
+                          </td>
+                          <td>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              className="price-input"
+                              placeholder="0"
+                              value={prices[it.id] != null ? String(prices[it.id]) : ''}
+                              onChange={(e) => setPrice(it.id, e.target.value)}
+                              aria-label={`Cijena: ${it.name}`}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )
+          })}
+          <p className="shop-total">
+            Procijenjeni ukupni trošak:{' '}
+            <strong>
+              {formatQty(totalEstimate)} {currency === 'EUR' ? '€' : 'KM'}
+            </strong>
+            <span className="mat-note"> (cijene se čuvaju lokalno)</span>
+          </p>
+        </section>
+      )}
     </aside>
   )
 }

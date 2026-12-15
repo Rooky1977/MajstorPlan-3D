@@ -1,7 +1,9 @@
 import type { ModuleId, ModuleResult, ProjectState } from '../types/project'
 import { calcFireplace, fireplaceGeometry } from './fireplace'
 import { calcGateFence, gateFenceGeometry } from './gateFence'
+import { buildMasterWarnings } from './masterWarnings'
 import { calcPainting, paintingGeometry } from './painting'
+import { buildShoppingList } from './shoppingList'
 import { normalizeModuleResult } from './validateResult'
 
 export {
@@ -39,6 +41,18 @@ export {
   mortarBagsNote,
   ORDINARY_MORTAR_BAGS_PER_M3,
 } from './concreteBags'
+export {
+  barsByProfileFromPlans,
+  buildStockPackPlans,
+  packFirstFitDecreasing,
+  USABLE_REMNANT_MIN_CM,
+} from './binPack'
+export { buildMasterWarnings } from './masterWarnings'
+export {
+  buildShoppingList,
+  groupShoppingItems,
+  SHOP_GROUP_LABELS,
+} from './shoppingList'
 export { brickLabel, pipeLabel, piecesPerStock, slatLabel, stocksForPieces } from './labels'
 export {
   applyProfileRecommendation,
@@ -75,7 +89,14 @@ export function computeModuleResult(state: ProjectState): ModuleResult {
       return _exhaustive
     }
   }
-  return normalizeModuleResult(raw)
+  const normalized = normalizeModuleResult(raw)
+  const warnings = buildMasterWarnings(state)
+  const shoppingList = buildShoppingList(state.moduleId, normalized)
+  return {
+    ...normalized,
+    warnings,
+    shoppingList,
+  }
 }
 
 export function computeGeometry(state: ProjectState) {

@@ -76,6 +76,61 @@ export function buildCsv(project: ProjectState, result: ModuleResult): string {
       ].join(';'),
     )
   }
+
+  if (result.stockPlans && result.stockPlans.length > 0) {
+    lines.push('')
+    lines.push(
+      ['Plan rezanja', 'Šipka #', 'Profil', 'Šipka cm', 'Komadi', 'Iskorišteno cm', 'Ostatak cm']
+        .map(escapeCsv)
+        .join(';'),
+    )
+    for (const g of result.stockPlans) {
+      for (const b of g.bars) {
+        const pieces = b.pieces.map((p) => `${p.lengthCm}`).join('+')
+        lines.push(
+          [
+            escapeCsv('FFD'),
+            formatCsvNumber(b.barIndex),
+            escapeCsv(g.profileLabel),
+            formatCsvNumber(b.stockCm),
+            escapeCsv(pieces),
+            formatCsvNumber(b.usedCm),
+            formatCsvNumber(b.remnantCm),
+          ].join(';'),
+        )
+      }
+    }
+  }
+
+  if (result.warnings && result.warnings.length > 0) {
+    lines.push('')
+    lines.push(['Majstorska upozorenja', 'Nivo', 'Poruka'].map(escapeCsv).join(';'))
+    for (const w of result.warnings) {
+      lines.push([escapeCsv(w.id), escapeCsv(w.severity), escapeCsv(w.message)].join(';'))
+    }
+  }
+
+  if (result.shoppingList && result.shoppingList.length > 0) {
+    lines.push('')
+    lines.push(
+      ['Kupovina', 'Grupa', 'Stavka', 'Jedinica', 'Količina', 'Napomena']
+        .map(escapeCsv)
+        .join(';'),
+    )
+    for (const s of result.shoppingList) {
+      lines.push(
+        [
+          escapeCsv(s.recommended ? 'preporučeno' : 'nabavka'),
+          escapeCsv(s.group),
+          escapeCsv(s.name),
+          escapeCsv(s.unit),
+          formatCsvNumber(s.qty),
+          escapeCsv(s.note ?? ''),
+        ].join(';'),
+      )
+    }
+  }
+
   return lines.join('\n')
 }
 

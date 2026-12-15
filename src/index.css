@@ -1087,6 +1087,86 @@ textarea {
   overflow-wrap: break-word;
 }
 
+.master-warnings {
+  margin: 12px 0 16px;
+  padding: 12px 14px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  border-radius: 8px;
+}
+
+.master-warnings h3 {
+  margin: 0 0 8px;
+  color: #991b1b;
+}
+
+.master-warnings ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.master-warnings li.warn {
+  color: #7f1d1d;
+  margin-bottom: 6px;
+  line-height: 1.4;
+}
+
+.stock-pack-section,
+.shopping-section {
+  margin-top: 22px;
+  min-width: 0;
+}
+
+.stock-pack-group,
+.shop-group {
+  margin-top: 12px;
+}
+
+.stock-pack-group h4,
+.shop-group h4 {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+}
+
+.usable-remnants {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  color: #166534;
+  font-weight: 600;
+}
+
+.shopping-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.currency-toggle {
+  display: flex;
+  gap: 6px;
+}
+
+.price-input {
+  width: 5.5rem;
+  padding: 6px 8px;
+  border: 1px solid var(--border, #d4d4d4);
+  border-radius: 6px;
+  font: inherit;
+  text-align: right;
+}
+
+.shop-table tr.bought {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.shop-total {
+  margin-top: 12px;
+  font-size: 0.95rem;
+}
+
 .spec-panel.compact .spec-table th,
 .spec-panel.compact .spec-table td {
   padding: 10px 12px;

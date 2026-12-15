@@ -124,11 +124,59 @@ export interface CutListItem {
   note?: string
 }
 
+/** Jedan komad u planu rezanja šipke. */
+export interface StockPackPiece {
+  id: string
+  label: string
+  lengthCm: number
+}
+
+/** Jedna šipka nakon 1D FFD packinga. */
+export interface StockPackedBar {
+  barIndex: number
+  stockCm: number
+  usedCm: number
+  remnantCm: number
+  pieces: StockPackPiece[]
+}
+
+/** Plan rezanja za jedan profil / dužinu šipke. */
+export interface StockPackPlan {
+  key: string
+  profileLabel: string
+  stockCm: number
+  bars: StockPackedBar[]
+  usableRemnants: { barIndex: number; remnantCm: number }[]
+  scrapCm: number
+}
+
+export interface MasterWarning {
+  id: string
+  severity: 'warn' | 'info'
+  message: string
+}
+
+export interface ShoppingLine {
+  id: string
+  name: string
+  unit: string
+  qty: number
+  note?: string
+  group: 'metal' | 'building' | 'fire' | 'consumables'
+  recommended?: boolean
+}
+
 export interface ModuleResult {
   materials: MaterialLine[]
   cutList: CutListItem[]
   summary: string[]
   extras: Record<string, number | string>
+  /** 1D FFD plan rezanja po profilima. */
+  stockPlans?: StockPackPlan[]
+  /** Majstorska upozorenja (provjera realnosti). */
+  warnings?: MasterWarning[]
+  /** Kupovna lista grupisana po radnjama (+ preporučeni potrošni). */
+  shoppingList?: ShoppingLine[]
 }
 
 export interface ProjectState {

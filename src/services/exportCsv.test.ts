@@ -54,16 +54,22 @@ describe('buildCsv', () => {
     expect(csv).toMatch(/80×80×2,0/)
     expect(csv).not.toMatch(/80×80×2\.0/)
     expect(csv).toContain('nabavka 9')
-    // Numeričke kolone: zarez, u navodnicima (ne 1.68 kao datum)
+    // Numeričke kolone materijala: zarez, u navodnicima (ne 1.68 kao datum)
     for (const line of csv.split('\n')) {
-      if (!line.includes(';šipka;') && !line.includes(';kom;') && !line.includes(';m;')) continue
+      // Samo redovi specifikacije: Naziv;Jedinica;Čisto;Otpad;Ukupno;...
+      if (!/;šipka;|;kom;|;m³;|;m²;|;komplet;/.test(line)) continue
+      if (line.startsWith('nabavka;') || line.startsWith('preporučeno;') || line.startsWith('FFD;')) {
+        continue
+      }
       const cols = line.split(';')
-      // Čisto, Otpad, Ukupno
       for (const col of cols.slice(2, 5)) {
         expect(col.startsWith('"')).toBe(true)
         expect(col).not.toMatch(/^"\d+\.\d+"$/)
       }
     }
+    expect(csv).toContain('Plan rezanja')
+    expect(csv).toContain('Kupovina')
+    expect(csv).toMatch(/Majstorska upozorenja/)
     expect(csv.split('\n').some((l) => l.includes('šipka') && /80×80|Cijev/.test(l))).toBe(true)
     // Samo šipka red za stub profil, ne i kom u nabavci
     expect(result.materials.filter((m) => /80×80/.test(m.name) && m.unit === 'kom')).toHaveLength(0)

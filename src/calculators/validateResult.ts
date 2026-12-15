@@ -1,4 +1,5 @@
-import type { CutListItem, MaterialLine, ModuleResult } from '../types/project'
+import type { CutListItem, MaterialLine, ModuleResult, StockPackPlan } from '../types/project'
+import { barsByProfileFromPlans, buildStockPackPlans, packProfileBase } from './binPack'
 import { piecesPerStock, stocksForPieces } from './labels'
 import { roundPurchase, roundTo } from './waste'
 
@@ -259,23 +260,30 @@ export function dedupePurchaseMaterials(materials: MaterialLine[]): MaterialLine
 }
 
 /**
- * Uskladi nabavne šipke sa krojnom listom: cleanQty = zbir stocksForPieces po profilu.
+ * Uskladi nabavne šipke sa FFD planom rezanja (ili fallback stocksForPieces).
+ * Broj šipki u specifikaciji = broj binova iz packinga.
  */
 export function syncStockMaterialsFromCutList(
   materials: MaterialLine[],
   cutList: CutListItem[],
+  stockPlans?: StockPackPlan[],
 ): MaterialLine[] {
-  const barsByProfile = new Map<string, number>()
+  const plans = stockPlans ?? buildStockPackPlans(cutList)
+  const fromPack = barsByProfileFromPlans(plans)
+
+  // Fallback zbir po cut stavci ako profil nije u pack planu
+  const barsByProfile = new Map<string, number>(fromPack)
   for (const c of cutList) {
     const base = purchaseProfileBase(c.label)
     if (!base) continue
+    if (barsByProfile.has(base)) continue
     const bars = purchaseBarsFromCut(c)
     barsByProfile.set(base, (barsByProfile.get(base) ?? 0) + bars)
   }
 
   return materials.map((m) => {
     if (!isStockUnit(m.unit, m.name)) return m
-    const base = purchaseProfileBase(m.name)
+    const base = purchaseProfileBase(m.name) || packProfileBase(m.name)
     const fromCut = barsByProfile.get(base)
     if (fromCut === undefined || fromCut <= 0) return m
     const wastePercent = m.wastePercent ?? 0
@@ -428,8 +436,9 @@ export function normalizeModuleResult(result: ModuleResult): ModuleResult {
     materials,
     result.cutList.map(normalizeCutListItem).filter((c) => c.count > 0 || c.lengthCm > 0),
   )
+  const stockPlans = buildStockPackPlans(cutList)
   materials = dedupePurchaseMaterials(materials)
-  materials = syncStockMaterialsFromCutList(materials, cutList).map(normalizeMaterialLine)
+  materials = syncStockMaterialsFromCutList(materials, cutList, stockPlans).map(normalizeMaterialLine)
   materials = alignPurchaseNotesWithTotals(materials, cutList)
   materials = dedupePurchaseMaterials(materials)
 
@@ -440,5 +449,8 @@ export function normalizeModuleResult(result: ModuleResult): ModuleResult {
     cutList,
     summary,
     extras: sanitizeExtras(result.extras ?? {}),
+    stockPlans,
+    warnings: result.warnings,
+    shoppingList: result.shoppingList,
   }
 }

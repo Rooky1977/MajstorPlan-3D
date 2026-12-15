@@ -23,6 +23,14 @@ Primjenjuj ih pri svakoj izmjeni proračuna, specifikacije, krojne liste, nacrta
 - Specifikacija i krojna lista dijele iste dimenzije/jedinice iz aktivnog stanja projekta.
 - Bez AI poziva u runtime proračunu.
 
+## 2a. Plan rezanja šipki (1D FFD), kupovina, majstorska upozorenja
+
+- **1D bin-packing (First-Fit Decreasing)** po profilu + dužini šipke (`binPack.ts`): plan „Šipka 1…N” s komadima, iskorištenom dužinom i ostatkom; iskoristivi ostaci ≥ 45 cm odvojeno od sitnog škarta.
+- Broj šipki iz FFD **=** nabavka `šipka` u specifikaciji (`syncStockMaterialsFromCutList` + `stockPlans` u `ModuleResult`); bez duplih redova i bez `NaN`.
+- **Kupovina i troškovnik**: grupisanje po radnjama (metal / stovarište / šamot / potrošni) + predloženi potrošni materijal; opcione cijene i štikliranje u `localStorage` (`shoppingStorage.ts`).
+- **Majstorska upozorenja** (`masterWarnings.ts`): kapija — plitka traka (&lt;40 cm) / ukop stuba (&lt;60 cm) / pretanak ram; kamin — usko ložište za janje (&lt;110 cm), mali oslonac nadvratnika, bez šamota.
+- Izvoz CSV/PDF uključuje plan rezanja, kupovinu i upozorenja.
+
 ## 2b. Automatski preračun u vreće 25 kg (svi moduli s m³)
 
 Za stavke u **m³** (beton, obični malter, vatrostalni malter) u **napomeni** ispiši orijentacioni broj vreća od 25 kg za Ukupno (sa rezervom) — **bez** novog nabavnog reda:

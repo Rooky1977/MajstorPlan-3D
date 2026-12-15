@@ -120,6 +120,49 @@ function buildPlanPrintHtml(project: ProjectState, result: ModuleResult): string
   const summary = plan.summary.map((s) => `<li>${esc(s)}</li>`).join('')
   const date = new Date(plan.generatedAt).toLocaleString('bs-BA')
 
+  const warnHtml = (result.warnings ?? [])
+    .map((w) => `<li class="${w.severity}">${esc(w.message)}</li>`)
+    .join('')
+
+  const packHtml = (result.stockPlans ?? [])
+    .map((g) => {
+      const rows = g.bars
+        .map(
+          (b) =>
+            `<tr>
+              <td>Šipka ${b.barIndex}</td>
+              <td>${esc(b.pieces.map((p) => `${formatQty(p.lengthCm)} cm`).join(' + '))}</td>
+              <td class="num">${esc(formatQty(b.usedCm))}</td>
+              <td class="num">${esc(formatQty(b.remnantCm))}</td>
+            </tr>`,
+        )
+        .join('')
+      const usable =
+        g.usableRemnants.length > 0
+          ? `<p style="font-size:11px">Iskoristivi ostaci: ${esc(
+              g.usableRemnants
+                .map((r) => `Šipka ${r.barIndex}: ${formatQty(r.remnantCm)} cm`)
+                .join(' · '),
+            )}</p>`
+          : ''
+      return `<h3 style="font-size:12px;margin:12px 0 6px">${esc(g.profileLabel)} · ${g.bars.length}× šipka ${esc(formatQty(g.stockCm))} cm</h3>
+        <table><thead><tr><th>Šipka</th><th>Komadi</th><th>Iskorišteno</th><th>Ostatak</th></tr></thead>
+        <tbody>${rows}</tbody></table>${usable}`
+    })
+    .join('')
+
+  const shopHtml = (result.shoppingList ?? [])
+    .map(
+      (s) =>
+        `<tr>
+          <td>${esc(s.group)}</td>
+          <td>${esc(s.name)}${s.recommended ? ' · preporučeno' : ''}</td>
+          <td class="num">${esc(formatQty(s.qty))} ${esc(s.unit)}</td>
+          <td>${esc(s.note ?? '')}</td>
+        </tr>`,
+    )
+    .join('')
+
   return `<!doctype html>
 <html lang="bs">
 <head>
@@ -161,6 +204,11 @@ function buildPlanPrintHtml(project: ProjectState, result: ModuleResult): string
     <div class="drawing">${svg}</div>
     <h2>Sažetak</h2>
     <ul>${summary}</ul>
+    ${
+      warnHtml
+        ? `<h2>Majstorska provjera / upozorenja</h2><ul>${warnHtml}</ul>`
+        : ''
+    }
     <h2>Specifikacija materijala (čisto · otpad · nabavka)</h2>
     <table>
       <thead>
@@ -175,6 +223,20 @@ function buildPlanPrintHtml(project: ProjectState, result: ModuleResult): string
       </thead>
       <tbody>${cuts}</tbody>
     </table>
+    ${
+      packHtml
+        ? `<h2>Plan rezanja šipki (1D FFD)</h2>${packHtml}`
+        : ''
+    }
+    ${
+      shopHtml
+        ? `<h2>Kupovina po radnjama</h2>
+      <table>
+        <thead><tr><th>Grupa</th><th>Stavka</th><th>Količina</th><th>Napomena</th></tr></thead>
+        <tbody>${shopHtml}</tbody>
+      </table>`
+        : ''
+    }
     <p style="margin-top:16px;font-size:10px;color:#777">${esc(plan.scaleNote)} Proračun je deterministički.</p>
   </div>
   <script>
