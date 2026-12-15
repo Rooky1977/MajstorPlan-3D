@@ -34,12 +34,16 @@ Primjenjuj ih pri svakoj izmjeni proračuna, specifikacije, krojne liste, nacrta
 - Plutajuće dimenzije prate SSOT kao plan/spec.
 - Sloj „Mjere i dimenzije” uključuje/isključuje kote; bez AI u runtimeu.
 
-## 5. Testovi pri izmjenama
+## 5. Testovi i deploy pri izmjenama
+
+Na kraju **svake** izmjene obavezno:
 
 ```bash
 npm test -- --run
 npx tsc --noEmit
 npm run build
+git add -A && git commit && git push origin HEAD
+npm run firebase:deploy
 ```
 
 Obavezni slučajevi: stubovi 2×170 cm / šipka 600 cm → 1 šipka; šina 700 cm → 1 kom; bez duplog reda stub+šipka.

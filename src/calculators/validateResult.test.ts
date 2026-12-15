@@ -135,7 +135,7 @@ describe('purchase packing and dedupe', () => {
     const deduped = dedupePurchaseMaterials([
       {
         id: 'posts',
-        name: 'Cijev 100×100×3.0 mm',
+        name: 'Cijev 80×80×2.0 mm',
         unit: 'kom',
         cleanQty: 2,
         wasteQty: 0,
@@ -143,7 +143,7 @@ describe('purchase packing and dedupe', () => {
       },
       {
         id: 'post-stock',
-        name: 'Cijev 100×100×3.0 mm — šipke 600 cm',
+        name: 'Cijev 80×80×2.0 mm — šipke 600 cm',
         unit: 'šipka',
         cleanQty: 1,
         wasteQty: 0.08,
@@ -153,6 +153,7 @@ describe('purchase packing and dedupe', () => {
     ])
     expect(deduped).toHaveLength(1)
     expect(deduped[0].id).toBe('post-stock')
+    expect(deduped[0].unit).toBe('šipka')
     expect(validateNoDuplicatePurchases(deduped)).toEqual([])
   })
 

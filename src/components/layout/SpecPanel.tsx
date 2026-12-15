@@ -1,6 +1,7 @@
 import { downloadCsv } from '../../services/exportCsv'
 import { downloadProjectJson } from '../../services/exportJson'
 import { openProjectPlanPdf } from '../../services/exportPlan'
+import { formatQty } from '../../services/formatQty'
 import { useProjectStore } from '../../store/projectStore'
 
 interface Props {
@@ -78,9 +79,9 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
                         {m.note ? ` · ${m.note}` : ''}
                       </div>
                     </td>
-                    <td className="num">{m.cleanQty}</td>
-                    <td className="num">{m.wasteQty}</td>
-                    <td className="num strong">{m.totalQty}</td>
+                    <td className="num">{formatQty(m.cleanQty)}</td>
+                    <td className="num">{formatQty(m.wasteQty)}</td>
+                    <td className="num strong">{formatQty(m.totalQty)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -107,9 +108,9 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
                       <div className="mat-name">{c.label}</div>
                       {c.note ? <div className="mat-note">{c.note}</div> : null}
                     </td>
-                    <td className="num">{c.lengthCm}</td>
-                    <td className="num">{c.count}</td>
-                    <td className="num">{c.perStock ?? '—'}</td>
+                    <td className="num">{formatQty(c.lengthCm)}</td>
+                    <td className="num">{formatQty(c.count)}</td>
+                    <td className="num">{c.perStock != null ? formatQty(c.perStock) : '—'}</td>
                   </tr>
                 ))}
               </tbody>

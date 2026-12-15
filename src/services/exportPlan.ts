@@ -3,6 +3,7 @@ import { renderPlanSvg, renderPlanSvgClean } from '../plans/renderSvg'
 import type { ProjectPlan } from '../plans/types'
 import { moduleLabel } from '../calculators'
 import type { ModuleResult, ProjectState } from '../types/project'
+import { formatQty } from './formatQty'
 
 function sanitize(name: string): string {
   return name.replace(/[^\w\-čćžšđČĆŽŠĐ ]+/gi, '').trim().replace(/\s+/g, '-') || 'projekat'
@@ -95,9 +96,9 @@ function buildPlanPrintHtml(project: ProjectState, result: ModuleResult): string
         `<tr>
           <td>${esc(m.name)}</td>
           <td>${esc(m.unit)}</td>
-          <td class="num">${m.cleanQty}</td>
-          <td class="num">${m.wasteQty}</td>
-          <td class="num"><strong>${m.totalQty}</strong></td>
+          <td class="num">${esc(formatQty(m.cleanQty))}</td>
+          <td class="num">${esc(formatQty(m.wasteQty))}</td>
+          <td class="num"><strong>${esc(formatQty(m.totalQty))}</strong></td>
           <td>${esc(m.note ?? '')}</td>
         </tr>`,
     )
@@ -108,9 +109,9 @@ function buildPlanPrintHtml(project: ProjectState, result: ModuleResult): string
       (c) =>
         `<tr>
           <td>${esc(c.label)}</td>
-          <td class="num">${c.lengthCm}</td>
-          <td class="num">${c.count}</td>
-          <td class="num">${c.fromStockCm || '—'}</td>
+          <td class="num">${esc(formatQty(c.lengthCm))}</td>
+          <td class="num">${esc(formatQty(c.count))}</td>
+          <td class="num">${c.fromStockCm ? esc(formatQty(c.fromStockCm)) : '—'}</td>
           <td>${esc(c.note ?? '')}</td>
         </tr>`,
     )

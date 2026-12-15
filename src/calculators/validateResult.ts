@@ -35,6 +35,20 @@ export function purchaseProfileBase(name: string): string {
     .toLowerCase()
 }
 
+/** Izvuci ključ cijevi npr. cijev-80-80-2.0 iz naziva. */
+export function extractPipeKey(name: string): string | null {
+  const m = name
+    .normalize('NFC')
+    .match(/cijev\s*([\d.,]+)\s*[×xX]\s*([\d.,]+)\s*[×xX]\s*([\d.,]+)\s*mm/i)
+  if (!m) return null
+  return `cijev-${m[1]}-${m[2]}-${m[3]}`.toLowerCase().replace(/,/g, '.')
+}
+
+function isFinishedAccessory(m: MaterialLine): boolean {
+  const blob = `${m.id} ${m.name} ${m.note ?? ''}`
+  return /vodilic|prihvat|točki|tocki|šark|hinge|elektro|vijak|spoj|komplet/i.test(blob)
+}
+
 /**
  * Normalizira jednu liniju materijala:
  * - bez NaN/Infinity/negativa
@@ -175,14 +189,22 @@ export function dedupePurchaseMaterials(materials: MaterialLine[]): MaterialLine
   const stockBases = new Set(
     materials.filter((m) => isStockUnit(m.unit, m.name)).map((m) => purchaseProfileBase(m.name)),
   )
+  const stockPipes = new Set(
+    materials
+      .filter((m) => isStockUnit(m.unit, m.name))
+      .map((m) => extractPipeKey(m.name))
+      .filter((k): k is string => !!k),
+  )
 
   const withoutPieceDupes = materials.filter((m) => {
-    const base = purchaseProfileBase(m.name)
-    if (!base) return true
     if (isStockUnit(m.unit, m.name)) return true
-    // Drop bare piece line when stock bars exist for same profile
-    if (/^kom$/i.test(m.unit) && stockBases.has(base) && !/šipke/i.test(m.name)) {
-      return false
+    if (isFinishedAccessory(m)) return true
+    const base = purchaseProfileBase(m.name)
+    const pipe = extractPipeKey(m.name)
+    // Npr. "Cijev 80×80×2.0 mm" (kom) uz "Cijev 80×80×2.0 mm — šipke 600 cm"
+    if (/^kom$/i.test(m.unit) && !/šipke/i.test(m.name)) {
+      if (base && stockBases.has(base)) return false
+      if (pipe && stockPipes.has(pipe)) return false
     }
     return true
   })
@@ -194,13 +216,15 @@ export function dedupePurchaseMaterials(materials: MaterialLine[]): MaterialLine
 
   const byKey = new Map<string, MaterialLine>()
   for (const m of byId.values()) {
-    const key = `${purchaseProfileBase(m.name)}|${m.unit.toLowerCase()}`
+    const pipe = extractPipeKey(m.name)
+    const key = pipe
+      ? `${pipe}|${m.unit.toLowerCase()}`
+      : `${purchaseProfileBase(m.name)}|${m.unit.toLowerCase()}`
     const prev = byKey.get(key)
     if (!prev) {
       byKey.set(key, m)
       continue
     }
-    // Isti ključ: zadrži jedan red (veći total / sa otpadom)
     const prefer =
       m.totalQty > prev.totalQty ||
       ((m.wastePercent ?? 0) > 0 && (prev.wastePercent ?? 0) === 0)

@@ -5,3 +5,4 @@ Slijedi `AGENTS.md` za sve module:
 - `normalizeModuleResult` prije spec/kroj/nacrt/export
 - kote van geometrije; Ø samo za okrugle elemente
 - bez AI u runtime proračunu
+- Na kraju SVAKE izmjene: testovi + tsc + build, zatim git commit/push na GitHub i `npm run firebase:deploy`
