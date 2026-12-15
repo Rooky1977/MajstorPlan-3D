@@ -1,45 +1,48 @@
 import type { CutListItem, GateFenceParams, MaterialLine, ModuleResult } from '../types/project'
-import { ceilPieces, roundTo, stockBarsNeeded, withWaste } from './waste'
+import { pipeLabel, piecesPerStock, slatLabel, stocksForPieces } from './labels'
+import { ceilPieces, roundTo, withWaste } from './waste'
+
+const CLEARANCE_CM = 1.5 // zazor stub ↔ krilo (po strani)
+const MID_GAP_CM = 1.5 // razmak između krila
 
 function leafCount(mode: GateFenceParams['mode']): number {
-  if (mode === 'double') return 2
-  return 1
+  return mode === 'double' ? 2 : 1
 }
 
-function openingWidth(p: GateFenceParams): number {
-  // Dvije bočne stube uvijek; širina otvora = ukupna širina − stubovi
+export function openingWidth(p: GateFenceParams): number {
   return Math.max(0, p.widthCm - 2 * p.postSizeCm)
 }
 
-function leafWidth(p: GateFenceParams): number {
-  const leaves = leafCount(p.mode)
+export function leafWidth(p: GateFenceParams): number {
   const opening = openingWidth(p)
   if (p.mode === 'fence') return opening
-  // Mali razmak između krila (1 cm) kod dvokrilne
-  const midGap = p.mode === 'double' ? 1 : 0
-  return Math.max(0, (opening - midGap) / leaves)
-}
-
-function framePerimeterPerLeaf(p: GateFenceParams): number {
-  const w = leafWidth(p)
-  const h = p.heightCm
-  // Vanjski okvir: 2×(širina + visina)
-  return 2 * (w + h)
+  const leaves = leafCount(p.mode)
+  const mid = p.mode === 'double' ? MID_GAP_CM : 0
+  const usable = Math.max(0, opening - CLEARANCE_CM * 2 - mid)
+  return usable / leaves
 }
 
 function innerSlatCount(p: GateFenceParams): number {
-  const innerW = Math.max(0, leafWidth(p) - 2 * p.frameProfileCm)
+  const lw = leafWidth(p)
+  if (p.slatOrientation === 'vertical') {
+    const innerW = Math.max(0, lw - 2 * p.frameProfileCm)
+    const pitch = p.slatWidthCm + p.slatGapCm
+    if (pitch <= 0 || innerW <= 0) return 0
+    return Math.max(0, Math.floor((innerW + p.slatGapCm) / pitch))
+  }
+  const innerH = Math.max(0, p.heightCm - 2 * p.frameProfileCm)
   const pitch = p.slatWidthCm + p.slatGapCm
-  if (pitch <= 0 || innerW <= 0) return 0
-  // Koliko letvi staje u unutrašnji prostor (bez preklapanja sa okvirom)
-  return Math.max(0, Math.floor((innerW + p.slatGapCm) / pitch))
+  if (pitch <= 0 || innerH <= 0) return 0
+  return Math.max(0, Math.floor((innerH + p.slatGapCm) / pitch))
 }
 
 function slatLength(p: GateFenceParams): number {
-  return Math.max(0, p.heightCm - 2 * p.frameProfileCm)
+  if (p.slatOrientation === 'vertical') {
+    return Math.max(0, p.heightCm - 2 * p.frameProfileCm)
+  }
+  return Math.max(0, leafWidth(p) - 2 * p.frameProfileCm)
 }
 
-/** Broj stubova: 2 bočna + međustubovi kod ograde (~svakih 250 cm otvora). */
 export function postCount(p: GateFenceParams): number {
   if (p.mode !== 'fence') return 2
   const opening = openingWidth(p)
@@ -48,138 +51,171 @@ export function postCount(p: GateFenceParams): number {
   return 2 + intermediate
 }
 
+/**
+ * Spojevi: 4 ugla okvira × 2 vijka + 2 vijka po letvi + 4 vijka po šarki.
+ * Deterministički, bez “okvirne” naduvane procjene.
+ */
+export function jointCount(p: GateFenceParams, slatsPerLeaf: number, hinges: number): number {
+  const leaves = leafCount(p.mode)
+  const frameJoints = leaves * 4 * 2
+  const slatJoints = leaves * slatsPerLeaf * 2
+  const hingeFasteners = hinges * 4
+  return frameJoints + slatJoints + hingeFasteners
+}
+
 export function calcGateFence(p: GateFenceParams): ModuleResult {
   const leaves = leafCount(p.mode)
   const posts = postCount(p)
-  const postLength = p.heightCm
-  const frameTotal = framePerimeterPerLeaf(p) * leaves
+  const postLen = p.heightCm
+  const lw = leafWidth(p)
   const slatsPerLeaf = innerSlatCount(p)
-  const slatTotalLength = slatsPerLeaf * slatLength(p) * leaves
+  const slatLen = slatLength(p)
+  const slatPieces = slatsPerLeaf * leaves
+  const frameH = 2 * leaves // horizontalni
+  const frameV = 2 * leaves // vertikalni
   const hinges = p.mode === 'fence' ? 0 : p.hingeCountPerLeaf * leaves
-  // Gruba procjena tiplova/spojeva: 4 ugla okvira + 2 po letvi
-  const joints = leaves * (4 + slatsPerLeaf * 2)
+  const joints = jointCount(p, slatsPerLeaf, hinges)
 
+  const wall = Math.max(0.5, p.wallThicknessMm)
+  const postName = pipeLabel(p.postSizeCm, p.postThicknessCm, wall)
+  const frameName = pipeLabel(p.frameProfileCm, p.frameThicknessCm, wall)
+  const slatName = slatLabel(p.slatWidthCm, p.slatThicknessCm)
+
+  const postStocksClean = stocksForPieces(posts, postLen, p.stockLengthCm)
+  const postStocksWaste = withWaste(postStocksClean, p.wastePercent)
+  const postStocksTotal = ceilPieces(postStocksWaste.totalQty)
+
+  const frameHStocksClean = stocksForPieces(frameH, lw, p.stockLengthCm)
+  const frameVStocksClean = stocksForPieces(frameV, p.heightCm, p.stockLengthCm)
+  const frameStocksClean = frameHStocksClean + frameVStocksClean
+  const frameStocksWaste = withWaste(frameStocksClean, p.wastePercent)
+  const frameStocksTotal = ceilPieces(frameStocksWaste.totalQty)
+
+  const slatStocksClean = stocksForPieces(slatPieces, slatLen, p.stockLengthCm)
+  const slatStocksWaste = withWaste(slatStocksClean, p.wastePercent)
+  const slatStocksTotal = ceilPieces(slatStocksWaste.totalQty)
+
+  // Površina zaštite: stubovi 4 strane + okvir 4 strane + letve 2 lica
   const paintAreaM2 =
-    // stubovi (4 strane)
-    (posts * 4 * (p.postSizeCm / 100) * (postLength / 100)) +
-    // okviri (približno 4 strane profila)
-    (frameTotal / 100) * 4 * (p.frameProfileCm / 100) +
-    // letve (2 lica)
-    (slatsPerLeaf * leaves * (slatLength(p) / 100) * (p.slatWidthCm / 100) * 2)
-
-  const frameWithWaste = withWaste(frameTotal, p.wastePercent)
-  const slatWithWaste = withWaste(slatTotalLength, p.wastePercent)
-  const postWithWaste = withWaste(posts * postLength, p.wastePercent)
-
-  const frameBars = stockBarsNeeded(frameWithWaste.totalQty, p.stockLengthCm)
-  const slatBars = stockBarsNeeded(slatWithWaste.totalQty, p.stockLengthCm)
-  const postBars = stockBarsNeeded(postWithWaste.totalQty, p.stockLengthCm)
+    posts * 4 * (p.postSizeCm / 100) * (postLen / 100) +
+    (frameH * lw + frameV * p.heightCm) / 100 * 4 * (p.frameProfileCm / 100) +
+    slatPieces * (slatLen / 100) * (p.slatWidthCm / 100) * 2
+  const paint = withWaste(paintAreaM2, p.wastePercent)
 
   const materials: MaterialLine[] = [
     {
       id: 'posts',
-      name: `Stubovi ${p.postSizeCm}×${p.postThicknessCm} cm`,
+      name: postName,
       unit: 'kom',
       cleanQty: posts,
       wasteQty: 0,
       totalQty: posts,
-      note: `Dužina ${roundTo(postLength)} cm`,
-    },
-    {
-      id: 'frame-bars',
-      name: `Profil okvira ${p.frameProfileCm}×${p.frameThicknessCm} cm`,
-      unit: 'šipka',
-      ...(() => {
-        const clean = stockBarsNeeded(frameTotal, p.stockLengthCm)
-        const total = frameBars
-        return { cleanQty: clean, wasteQty: Math.max(0, total - clean), totalQty: total }
-      })(),
-      note: `Čista dužina ${roundTo(frameTotal)} cm · sa otpadom ${roundTo(frameWithWaste.totalQty)} cm · šipka ${p.stockLengthCm} cm`,
-    },
-    {
-      id: 'slats',
-      name: `Ispuna / letve ${p.slatWidthCm}×${p.slatThicknessCm} cm`,
-      unit: 'šipka',
-      ...(() => {
-        const clean = stockBarsNeeded(slatTotalLength, p.stockLengthCm)
-        const total = slatBars
-        return { cleanQty: clean, wasteQty: Math.max(0, total - clean), totalQty: total }
-      })(),
-      note: `${slatsPerLeaf * leaves} letvi · čista dužina ${roundTo(slatTotalLength)} cm`,
+      wastePercent: 0,
+      note: `Stubovi · L=${roundTo(postLen)} cm · nabavka šipki ispod`,
     },
     {
       id: 'post-stock',
-      name: 'Materijal stubova (šipke)',
+      name: `${postName} — šipke ${p.stockLengthCm} cm`,
       unit: 'šipka',
-      cleanQty: stockBarsNeeded(posts * postLength, p.stockLengthCm),
-      wasteQty: Math.max(0, postBars - stockBarsNeeded(posts * postLength, p.stockLengthCm)),
-      totalQty: postBars,
-      note: `Šipka ${p.stockLengthCm} cm`,
+      cleanQty: postStocksClean,
+      wasteQty: Math.max(0, postStocksTotal - postStocksClean),
+      totalQty: postStocksTotal,
+      wastePercent: p.wastePercent,
+      note: `${piecesPerStock(postLen, p.stockLengthCm)} kom/šipka`,
+    },
+    {
+      id: 'frame-bars',
+      name: `${frameName} — šipke ${p.stockLengthCm} cm`,
+      unit: 'šipka',
+      cleanQty: frameStocksClean,
+      wasteQty: Math.max(0, frameStocksTotal - frameStocksClean),
+      totalQty: frameStocksTotal,
+      wastePercent: p.wastePercent,
+      note: `Okvir krila · čisto ${frameStocksClean} šipki`,
+    },
+    {
+      id: 'slats',
+      name: `${slatName} — šipke ${p.stockLengthCm} cm`,
+      unit: 'šipka',
+      cleanQty: slatStocksClean,
+      wasteQty: Math.max(0, slatStocksTotal - slatStocksClean),
+      totalQty: slatStocksTotal,
+      wastePercent: p.wastePercent,
+      note: `${slatPieces} letvi (${p.slatOrientation === 'vertical' ? 'vertikalno' : 'horizontalno'})`,
     },
   ]
 
   if (hinges > 0) {
     materials.push({
       id: 'hinges',
-      name: 'Šarke',
+      name: 'Šarke (teške)',
       unit: 'kom',
       cleanQty: hinges,
       wasteQty: 0,
       totalQty: hinges,
+      wastePercent: 0,
       note: `${p.hingeCountPerLeaf} po krilu`,
     })
   }
 
+  const jointWaste = ceilPieces(joints * (p.wastePercent / 100))
   materials.push({
     id: 'joints',
-    name: 'Spojevi / tiplovi (okvirno)',
+    name: 'Vijci / spojevi',
     unit: 'kom',
     cleanQty: joints,
-    wasteQty: ceilPieces(joints * (p.wastePercent / 100)),
-    totalQty: joints + ceilPieces(joints * (p.wastePercent / 100)),
+    wasteQty: jointWaste,
+    totalQty: joints + jointWaste,
+    wastePercent: p.wastePercent,
+    note: 'Uglovi okvira + letve + šarke',
   })
 
-  const paint = withWaste(paintAreaM2, p.wastePercent)
   materials.push({
     id: 'paint-area',
-    name: 'Površina za farbanje / zaštitu',
+    name: 'Površina za farbanje / antikorozivnu zaštitu',
     unit: 'm²',
     cleanQty: roundTo(paint.cleanQty, 2),
     wasteQty: roundTo(paint.wasteQty, 2),
     totalQty: roundTo(paint.totalQty, 2),
+    wastePercent: p.wastePercent,
   })
 
   const cutList: CutListItem[] = [
     {
       id: 'cut-posts',
-      label: 'Stub',
-      lengthCm: roundTo(postLength),
+      label: `${postName} — stub`,
+      lengthCm: roundTo(postLen),
       count: posts,
       fromStockCm: p.stockLengthCm,
+      perStock: piecesPerStock(postLen, p.stockLengthCm),
     },
     {
       id: 'cut-frame-h',
-      label: 'Okvir — horizontalni',
-      lengthCm: roundTo(leafWidth(p)),
-      count: 2 * leaves,
+      label: `${frameName} — horizontalni`,
+      lengthCm: roundTo(lw),
+      count: frameH,
       fromStockCm: p.stockLengthCm,
+      perStock: piecesPerStock(lw, p.stockLengthCm),
     },
     {
       id: 'cut-frame-v',
-      label: 'Okvir — vertikalni',
+      label: `${frameName} — vertikalni`,
       lengthCm: roundTo(p.heightCm),
-      count: 2 * leaves,
+      count: frameV,
       fromStockCm: p.stockLengthCm,
+      perStock: piecesPerStock(p.heightCm, p.stockLengthCm),
     },
   ]
 
-  if (slatsPerLeaf > 0) {
+  if (slatPieces > 0) {
     cutList.push({
       id: 'cut-slats',
-      label: 'Letva / ispuna',
-      lengthCm: roundTo(slatLength(p)),
-      count: slatsPerLeaf * leaves,
+      label: `${slatName} — ispuna`,
+      lengthCm: roundTo(slatLen),
+      count: slatPieces,
       fromStockCm: p.stockLengthCm,
+      perStock: piecesPerStock(slatLen, p.stockLengthCm),
+      note: p.slatOrientation === 'vertical' ? 'Vertikalne letve' : 'Horizontalne letve',
     })
   }
 
@@ -191,43 +227,49 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
     cutList,
     summary: [
       `${modeLabel}: ${roundTo(p.widthCm)} × ${roundTo(p.heightCm)} cm`,
-      `Otvor: ${roundTo(openingWidth(p))} cm · širina krila: ${roundTo(leafWidth(p))} cm`,
-      `Letvi po krilu/sekciji: ${slatsPerLeaf} · ukupno letvi: ${slatsPerLeaf * leaves}`,
-      `Stubovi: ${posts} · otpad/rezerva: ${p.wastePercent}%`,
+      `Otvor ${roundTo(openingWidth(p))} cm · krilo ${roundTo(lw)} cm · zazor ${CLEARANCE_CM} cm`,
+      `Letvi: ${slatPieces} (${slatsPerLeaf}/krilo) · stubovi: ${posts}`,
+      `Otpad/rezerva: ${p.wastePercent}% · stijenka profila: ${wall} mm`,
     ],
     extras: {
-      leafWidthCm: roundTo(leafWidth(p)),
+      leafWidthCm: roundTo(lw),
       openingWidthCm: roundTo(openingWidth(p)),
       slatsPerLeaf,
       leaves,
       posts,
+      clearanceCm: CLEARANCE_CM,
+      midGapCm: p.mode === 'double' ? MID_GAP_CM : 0,
       paintAreaM2: roundTo(paintAreaM2, 2),
       hinges,
       joints,
+      wallThicknessMm: wall,
     },
   }
 }
 
-/** Geometrija za 3D — isti parametri kao kalkulator. */
 export function gateFenceGeometry(p: GateFenceParams) {
   const leaves = leafCount(p.mode)
   const opening = openingWidth(p)
   const lw = leafWidth(p)
-  const midGap = p.mode === 'double' ? 1 : 0
-  const posts = postCount(p)
   return {
     widthCm: p.widthCm,
     heightCm: p.heightCm,
     postSizeCm: p.postSizeCm,
+    postThicknessCm: p.postThicknessCm,
     frameProfileCm: p.frameProfileCm,
+    frameThicknessCm: p.frameThicknessCm,
     slatWidthCm: p.slatWidthCm,
+    slatThicknessCm: p.slatThicknessCm,
     slatGapCm: p.slatGapCm,
+    slatOrientation: p.slatOrientation,
+    wallThicknessMm: p.wallThicknessMm,
     mode: p.mode,
     leaves,
-    posts,
+    posts: postCount(p),
     openingWidthCm: opening,
     leafWidthCm: lw,
-    midGapCm: midGap,
+    midGapCm: p.mode === 'double' ? MID_GAP_CM : 0,
+    clearanceCm: CLEARANCE_CM,
     slatsPerLeaf: innerSlatCount(p),
     slatLengthCm: slatLength(p),
   }

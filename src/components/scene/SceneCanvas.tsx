@@ -1,45 +1,121 @@
-import { Canvas, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, Environment, OrbitControls } from '@react-three/drei'
-import { Suspense, useEffect, type RefObject } from 'react'
-import type { Group } from 'three'
+import { Suspense, useEffect, useMemo, useRef, type RefObject } from 'react'
+import type { Group, PerspectiveCamera } from 'three'
 import { useProjectStore, type CameraPreset } from '../../store/projectStore'
 import { GateFenceScene } from './GateFenceScene'
 import { FireplaceScene } from './FireplaceScene'
 import { PaintingScene } from './PaintingScene'
 
-const PRESET_POS: Record<Exclude<CameraPreset, 'reset'>, [number, number, number]> = {
-  iso: [3.6, 2.6, 3.6],
-  front: [0, 1.7, 5.2],
-  side: [5.2, 1.7, 0],
-  top: [0.01, 7.5, 0.01],
+function modelBounds(geometry: ReturnType<typeof useProjectStore.getState>['geometry']) {
+  const S = 0.01
+  if (geometry.moduleId === 'gateFence') {
+    const w = geometry.widthCm * S
+    const h = geometry.heightCm * S
+    const d = Math.max(0.1, geometry.postThicknessCm * S)
+    return { cx: 0, cy: h / 2, cz: 0, sx: w, sy: h, sz: d }
+  }
+  if (geometry.moduleId === 'fireplace') {
+    const w = geometry.widthCm * S * 1.35
+    const h = (geometry.heightCm + geometry.chimneyHeightCm * 0.45) * S + 0.35
+    const d = geometry.depthCm * S
+    return { cx: w * 0.08, cy: h / 2, cz: 0, sx: w, sy: h, sz: d }
+  }
+  return {
+    cx: 0,
+    cy: geometry.heightM / 2,
+    cz: 0,
+    sx: geometry.lengthM,
+    sy: geometry.heightM,
+    sz: geometry.widthM,
+  }
 }
 
 function CameraRig() {
   const preset = useProjectStore((s) => s.cameraPreset)
-  const camera = useThree((s) => s.camera)
+  const geometry = useProjectStore((s) => s.geometry)
+  const playing = useProjectStore((s) => s.project.animationPlaying)
+  const setAnimationPlaying = useProjectStore((s) => s.setAnimationPlaying)
+  const camera = useThree((s) => s.camera) as PerspectiveCamera
   const controls = useThree((s) => s.controls) as {
-    target: { set: (x: number, y: number, z: number) => void }
+    target: { set: (x: number, y: number, z: number) => void; x: number; y: number; z: number }
     update: () => void
+    addEventListener?: (type: string, fn: () => void) => void
+    removeEventListener?: (type: string, fn: () => void) => void
   } | null
+  const angle = useRef(0.7)
+  const bounds = useMemo(() => modelBounds(geometry), [geometry])
 
   useEffect(() => {
-    const key = preset === 'reset' ? 'iso' : preset
-    const [x, y, z] = PRESET_POS[key]
+    if (playing) return
+    const key: Exclude<CameraPreset, 'reset'> = preset === 'reset' ? 'iso' : preset
+    const maxDim = Math.max(bounds.sx, bounds.sy, bounds.sz, 1)
+    const dist = Math.max(2.4, maxDim * 1.85)
+    const { cx, cy, cz } = bounds
+    let x = cx
+    let y = cy
+    let z = cz
+    if (key === 'iso') {
+      x = cx + dist * 0.72
+      y = cy + dist * 0.48
+      z = cz + dist * 0.72
+      angle.current = Math.atan2(z - cz, x - cx)
+    } else if (key === 'front') {
+      y = cy
+      z = cz + dist * 1.15
+      angle.current = Math.PI / 2
+    } else if (key === 'side') {
+      x = cx + dist * 1.15
+      y = cy
+      angle.current = 0
+    } else {
+      x = cx + 0.01
+      y = cy + dist * 1.35
+      z = cz + 0.01
+    }
     camera.position.set(x, y, z)
+    camera.near = 0.05
+    camera.far = Math.max(40, dist * 8)
+    camera.updateProjectionMatrix()
     if (controls) {
-      controls.target.set(0, 1.05, 0)
+      controls.target.set(cx, cy * 0.85, cz)
       controls.update()
     }
-  }, [preset, camera, controls])
+  }, [preset, bounds, camera, controls, playing])
+
+  useEffect(() => {
+    if (!controls?.addEventListener) return
+    const onStart = () => {
+      if (useProjectStore.getState().project.animationPlaying) {
+        setAnimationPlaying(false)
+      }
+    }
+    controls.addEventListener('start', onStart)
+    return () => controls.removeEventListener?.('start', onStart)
+  }, [controls, setAnimationPlaying])
+
+  useFrame((_, dt) => {
+    if (!playing || !controls) return
+    const maxDim = Math.max(bounds.sx, bounds.sy, bounds.sz, 1)
+    const dist = Math.max(2.6, maxDim * 1.9)
+    angle.current += dt * 0.28
+    const { cx, cy, cz } = bounds
+    camera.position.set(
+      cx + Math.cos(angle.current) * dist * 0.85,
+      cy + dist * 0.42,
+      cz + Math.sin(angle.current) * dist * 0.85,
+    )
+    controls.target.set(cx, cy * 0.85, cz)
+    controls.update()
+  })
 
   return (
     <OrbitControls
       makeDefault
       enableDamping
       dampingFactor={0.08}
-      target={[0, 1.05, 0]}
-      minDistance={1.2}
-      maxDistance={22}
+      minDistance={1.1}
+      maxDistance={28}
       maxPolarAngle={Math.PI * 0.49}
     />
   )
@@ -72,28 +148,28 @@ export function SceneCanvas({ exportRef }: { exportRef: RefObject<Group | null> 
         shadows
         camera={{ position: [3.6, 2.6, 3.6], fov: 42 }}
         dpr={[1, 2]}
-        gl={{ antialias: true, toneMappingExposure: 1.05 }}
+        gl={{ antialias: true, toneMappingExposure: 1.08 }}
       >
         <color attach="background" args={['#10181e']} />
-        <fog attach="fog" args={['#10181e', 10, 28]} />
-        <hemisphereLight args={['#cfe3ea', '#1b2a33', 0.55]} />
-        <ambientLight intensity={0.28} />
+        <fog attach="fog" args={['#10181e', 12, 32]} />
+        <hemisphereLight args={['#d7e7ee', '#1b2a33', 0.5]} />
+        <ambientLight intensity={0.25} />
         <directionalLight
           castShadow
-          position={[6, 9, 5]}
-          intensity={1.35}
+          position={[6, 10, 5]}
+          intensity={1.4}
           shadow-mapSize={[2048, 2048]}
-          shadow-camera-far={30}
-          shadow-camera-left={-8}
-          shadow-camera-right={8}
-          shadow-camera-top={8}
-          shadow-camera-bottom={-8}
-          shadow-bias={-0.0002}
+          shadow-camera-far={40}
+          shadow-camera-left={-12}
+          shadow-camera-right={12}
+          shadow-camera-top={12}
+          shadow-camera-bottom={-12}
+          shadow-bias={-0.00025}
         />
-        <directionalLight position={[-4, 3, -2]} intensity={0.35} color="#7eb8c9" />
+        <directionalLight position={[-5, 4, -3]} intensity={0.32} color="#7eb8c9" />
         <Suspense fallback={null}>
           <SceneContent exportRef={exportRef} />
-          <ContactShadows opacity={0.42} scale={16} blur={2.8} far={10} color="#0a1014" />
+          <ContactShadows opacity={0.4} scale={18} blur={2.6} far={12} color="#080d10" />
           <Environment preset="warehouse" />
         </Suspense>
         <CameraRig />

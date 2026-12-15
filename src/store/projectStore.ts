@@ -1,8 +1,5 @@
 import { create } from 'zustand'
-import {
-  computeGeometry,
-  computeModuleResult,
-} from '../calculators'
+import { computeGeometry, computeModuleResult } from '../calculators'
 import type {
   FireplaceParams,
   GateFenceParams,
@@ -32,6 +29,7 @@ interface ProjectStore {
   patchPainting: (patch: Partial<PaintingParams>) => void
   setShowDimensions: (v: boolean) => void
   setShowLayers: (v: boolean) => void
+  setAnimationPlaying: (v: boolean) => void
   setCameraPreset: (preset: CameraPreset) => void
   persistLocal: () => void
   loadLocal: () => boolean
@@ -48,6 +46,7 @@ function buildDefaults(): ProjectState {
     painting: { ...DEFAULT_PAINTING },
     showDimensions: true,
     showLayers: true,
+    animationPlaying: false,
   }
 }
 
@@ -106,16 +105,23 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   },
 
   setShowDimensions: (v) => {
-    const project = touch({ ...get().project, showDimensions: v })
-    set({ project })
+    set({ project: touch({ ...get().project, showDimensions: v }) })
   },
 
   setShowLayers: (v) => {
-    const project = touch({ ...get().project, showLayers: v })
-    set({ project })
+    set({ project: touch({ ...get().project, showLayers: v }) })
   },
 
-  setCameraPreset: (preset) => set({ cameraPreset: preset }),
+  setAnimationPlaying: (v) => {
+    set({ project: { ...get().project, animationPlaying: v } })
+  },
+
+  setCameraPreset: (preset) => {
+    set({
+      cameraPreset: preset,
+      project: { ...get().project, animationPlaying: false },
+    })
+  },
 
   persistLocal: () => {
     saveProject(get().project)
@@ -129,7 +135,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   },
 
   replaceProject: (project) => {
-    const next = touch(project)
+    const next = touch({ ...project, animationPlaying: false })
     set({ project: next, ...derive(next) })
   },
 }))

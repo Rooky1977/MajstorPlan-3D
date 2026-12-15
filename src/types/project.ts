@@ -1,6 +1,7 @@
 export type ModuleId = 'gateFence' | 'fireplace' | 'painting'
 
 export type GateLeafMode = 'single' | 'double' | 'fence'
+export type SlatOrientation = 'vertical' | 'horizontal'
 
 export interface GateFenceParams {
   mode: GateLeafMode
@@ -8,11 +9,14 @@ export interface GateFenceParams {
   heightCm: number
   postSizeCm: number
   postThicknessCm: number
+  /** Debljina stijenke cijevi/profila (mm) — za PRO oznaku npr. Cijev 80×80×2.0 mm */
+  wallThicknessMm: number
   frameProfileCm: number
   frameThicknessCm: number
   slatWidthCm: number
   slatThicknessCm: number
   slatGapCm: number
+  slatOrientation: SlatOrientation
   stockLengthCm: number
   hingeCountPerLeaf: number
   wastePercent: number
@@ -66,6 +70,7 @@ export interface MaterialLine {
   cleanQty: number
   wasteQty: number
   totalQty: number
+  wastePercent?: number
   note?: string
 }
 
@@ -75,6 +80,8 @@ export interface CutListItem {
   lengthCm: number
   count: number
   fromStockCm: number
+  /** Koliko komada staje iz jedne šipke (ako je primjenjivo). */
+  perStock?: number
   note?: string
 }
 
@@ -94,6 +101,7 @@ export interface ProjectState {
   painting: PaintingParams
   showDimensions: boolean
   showLayers: boolean
+  animationPlaying: boolean
 }
 
 export const DEFAULT_GATE_FENCE: GateFenceParams = {
@@ -102,11 +110,13 @@ export const DEFAULT_GATE_FENCE: GateFenceParams = {
   heightCm: 180,
   postSizeCm: 8,
   postThicknessCm: 8,
+  wallThicknessMm: 2,
   frameProfileCm: 4,
   frameThicknessCm: 4,
   slatWidthCm: 8,
   slatThicknessCm: 2,
   slatGapCm: 4,
+  slatOrientation: 'vertical',
   stockLengthCm: 600,
   hingeCountPerLeaf: 3,
   wastePercent: 8,

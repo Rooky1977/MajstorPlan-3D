@@ -1,4 +1,5 @@
 import { moduleLabel, roundTo } from '../calculators'
+import { gateFenceGeometry } from '../calculators/gateFence'
 import type { ModuleResult, ProjectState } from '../types/project'
 import type { PlanDimension, PlanShape, PlanView, ProjectPlan } from './types'
 
@@ -28,21 +29,20 @@ function dimV(
 
 function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
   const p = state.gateFence
-  const W = p.widthCm
-  const H = p.heightCm
-  const post = p.postSizeCm
-  const opening = Math.max(0, W - 2 * post)
-  const midGap = p.mode === 'double' ? 1 : 0
-  const leaves = p.mode === 'double' ? 2 : 1
-  const leafW = p.mode === 'fence' ? opening : Math.max(0, (opening - midGap) / leaves)
-  const fp = p.frameProfileCm
-  const pitch = p.slatWidthCm + p.slatGapCm
-  const innerW = Math.max(0, leafW - 2 * fp)
-  const slats =
-    pitch > 0 && innerW > 0 ? Math.max(0, Math.floor((innerW + p.slatGapCm) / pitch)) : 0
+  const geo = gateFenceGeometry(p)
+  const W = geo.widthCm
+  const H = geo.heightCm
+  const post = geo.postSizeCm
+  const opening = geo.openingWidthCm
+  const midGap = geo.midGapCm
+  const leaves = geo.leaves
+  const leafW = geo.leafWidthCm
+  const clearance = geo.clearanceCm
+  const fp = geo.frameProfileCm
+  const pitch = geo.slatWidthCm + geo.slatGapCm
+  const slats = geo.slatsPerLeaf
 
   const shapes: PlanShape[] = []
-  // stubovi
   shapes.push({
     kind: 'rect',
     id: 'post-l',
@@ -66,8 +66,7 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
   })
 
   for (let i = 0; i < leaves; i++) {
-    const x0 = post + i * (leafW + midGap)
-    // okvir
+    const x0 = post + clearance + i * (leafW + midGap)
     shapes.push({
       kind: 'rect',
       id: `frame-${i}`,
@@ -90,41 +89,46 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
       stroke: 'none',
     })
     for (let s = 0; s < slats; s++) {
-      const sx = x0 + fp + s * pitch
-      shapes.push({
-        kind: 'rect',
-        id: `slat-${i}-${s}`,
-        x: sx,
-        y: fp,
-        w: p.slatWidthCm,
-        h: Math.max(0, H - 2 * fp),
-        fill: '#c4a35a',
-        stroke: '#8a7040',
-      })
+      if (p.slatOrientation === 'vertical') {
+        const sx = x0 + fp + s * pitch
+        shapes.push({
+          kind: 'rect',
+          id: `slat-${i}-${s}`,
+          x: sx,
+          y: fp,
+          w: p.slatWidthCm,
+          h: Math.max(0, H - 2 * fp),
+          fill: '#c4a35a',
+          stroke: '#8a7040',
+        })
+      } else {
+        const sy = fp + s * pitch
+        shapes.push({
+          kind: 'rect',
+          id: `slat-${i}-${s}`,
+          x: x0 + fp,
+          y: sy,
+          w: Math.max(0, leafW - 2 * fp),
+          h: p.slatWidthCm,
+          fill: '#c4a35a',
+          stroke: '#8a7040',
+        })
+      }
     }
   }
 
+  // Kote na različitim stranama — bez preklapanja
   const dims: PlanDimension[] = [
-    dimH('w-total', 0, W, 0, -28, W, 'Ukupna širina'),
-    dimV('h-total', 0, H, 0, -28, H, 'Visina'),
+    dimH('w-total', 0, W, 0, -42, W, 'Ukupna širina'),
+    dimV('h-total', 0, H, 0, -42, H, 'Visina'),
   ]
   if (p.mode !== 'fence') {
-    dims.push(dimH('leaf', post, post + leafW, H, 22, roundTo(leafW), 'Širina krila'))
+    dims.push(dimH('leaf', post + clearance, post + clearance + leafW, H, 36, roundTo(leafW), 'Širina krila'))
   } else {
-    dims.push(dimH('opening', post, W - post, H, 22, roundTo(opening), 'Otvor / sekcija'))
+    dims.push(dimH('opening', post, W - post, H, 36, roundTo(opening), 'Otvor / sekcija'))
   }
   if (slats > 0 && pitch > 0) {
-    dims.push(
-      dimH(
-        'pitch',
-        post + fp,
-        post + fp + pitch,
-        H / 2,
-        18,
-        roundTo(pitch),
-        'Korak letve',
-      ),
-    )
+    dims.push(dimV('pitch', fp, fp + pitch, W, 36, roundTo(pitch), 'Korak letve'))
   }
 
   const front: PlanView = {
@@ -476,6 +480,6 @@ export function buildProjectPlan(state: ProjectState, result: ModuleResult): Pro
     materials: result.materials,
     cutList: result.cutList,
     views,
-    scaleNote: 'Nacrt je shematski (bez mjerila papira). Sve kote su u cm (prostorija u cm iz metara).',
+    scaleNote: 'kote u cm · shematski tehnički nacrt (SSOT parametri)',
   }
 }

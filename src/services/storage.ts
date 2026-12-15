@@ -10,7 +10,7 @@ import {
   DEFAULT_PAINTING,
 } from '../types/project'
 
-const STORAGE_KEY = 'majstorplan3d.project.v1'
+const STORAGE_KEY = 'majstorplan3d.project.v2'
 
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null
@@ -21,7 +21,7 @@ export function saveProject(project: ProjectState): void {
 }
 
 export function loadProject(): ProjectState | null {
-  const raw = localStorage.getItem(STORAGE_KEY)
+  const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem('majstorplan3d.project.v1')
   if (!raw) return null
   try {
     const parsed: unknown = JSON.parse(raw)
@@ -48,7 +48,6 @@ function mergePainting(raw: unknown): PaintingParams {
   return { ...DEFAULT_PAINTING, ...(isObject(raw) ? (raw as Partial<PaintingParams>) : {}) }
 }
 
-/** Tolerantan normalizer — stariji snimci dobiju default vrijednosti. */
 export function normalizeProject(raw: Record<string, unknown>): ProjectState {
   const moduleId =
     raw.moduleId === 'fireplace' || raw.moduleId === 'painting' || raw.moduleId === 'gateFence'
@@ -64,5 +63,6 @@ export function normalizeProject(raw: Record<string, unknown>): ProjectState {
     painting: mergePainting(raw.painting),
     showDimensions: typeof raw.showDimensions === 'boolean' ? raw.showDimensions : true,
     showLayers: typeof raw.showLayers === 'boolean' ? raw.showLayers : true,
+    animationPlaying: typeof raw.animationPlaying === 'boolean' ? raw.animationPlaying : false,
   }
 }

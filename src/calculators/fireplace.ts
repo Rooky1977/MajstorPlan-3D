@@ -1,4 +1,5 @@
 import type { CutListItem, FireplaceParams, MaterialLine, ModuleResult } from '../types/project'
+import { brickLabel } from './labels'
 import { ceilPieces, roundTo, withWaste } from './waste'
 
 function bricksPerLayerFace(lengthCm: number, brickFaceCm: number, jointCm: number): number {
@@ -74,39 +75,43 @@ export function calcFireplace(p: FireplaceParams): ModuleResult {
   const materials: MaterialLine[] = [
     {
       id: 'bricks',
-      name: `Cigle / blokovi ${p.brickLengthCm}×${p.brickWidthCm}×${p.brickHeightCm} cm`,
+      name: brickLabel(p.brickLengthCm, p.brickWidthCm, p.brickHeightCm),
       unit: 'kom',
       cleanQty: ceilPieces(bodyWaste.cleanQty),
       wasteQty: ceilPieces(bodyWaste.wasteQty),
       totalQty: ceilPieces(bodyWaste.totalQty),
-      note: `Tijelo + dimnjak${p.includeHood ? ' + napa' : ''} + nadvratnik`,
+      wastePercent: p.wastePercent,
+      note: `Tijelo + dimnjak${p.includeHood ? ' + napa' : ''} + nadvratnik · lom ${p.wastePercent}%`,
     },
     {
       id: 'chamotte-bricks',
-      name: 'Šamotne cigle (obloga ložišta)',
+      name: `Šamotna cigla (obloga ${p.chamotteThicknessCm} cm)`,
       unit: 'kom',
       cleanQty: ceilPieces(chamotteWaste.cleanQty),
       wasteQty: ceilPieces(chamotteWaste.wasteQty),
       totalQty: ceilPieces(chamotteWaste.totalQty),
-      note: `Debljina obloge ≈ ${p.chamotteThicknessCm} cm`,
+      wastePercent: p.wastePercent,
+      note: 'Pod + bokovi + leđa ložišta',
     },
     {
       id: 'chamotte-plates',
-      name: 'Šamotne ploče 40×20 cm (alternativa)',
+      name: 'Šamotna ploča 40×20 cm (alternativa)',
       unit: 'kom',
       cleanQty: platesClean,
       wasteQty: ceilPieces(platesWaste.wasteQty),
       totalQty: ceilPieces(platesWaste.totalQty),
-      note: 'Ako se koriste ploče umjesto cigli za oblogu',
+      wastePercent: p.wastePercent,
+      note: 'Umjesto šamotnih cigli za oblogu',
     },
     {
       id: 'mortar',
-      name: 'Malter / fuga',
+      name: `Malter / fuga (${p.jointCm} cm)`,
       unit: 'm³',
       cleanQty: roundTo(mortarWaste.cleanQty, 3),
       wasteQty: roundTo(mortarWaste.wasteQty, 3),
       totalQty: roundTo(mortarWaste.totalQty, 3),
-      note: `Fuga ${p.jointCm} cm`,
+      wastePercent: p.wastePercent,
+      note: '0.018 m³ / 1000 cigli + 0.012 m³ / 1000 šamota',
     },
     {
       id: 'lintel',
@@ -115,6 +120,7 @@ export function calcFireplace(p: FireplaceParams): ModuleResult {
       cleanQty: 1,
       wasteQty: 0,
       totalQty: 1,
+      wastePercent: 0,
       note: `Dužina ≈ ${roundTo(p.fireboxWidthCm + 2 * p.brickLengthCm)} cm`,
     },
   ]

@@ -20,8 +20,8 @@ export default function App() {
         <div className="brand-block">
           <p className="brand">MajstorPlan 3D</p>
           <p className="tagline">
-            Profesionalni alat za 3D skicu, proračun materijala sa otpadom i tehnički plan sa
-            dimenzijama — bez zavisnosti od AI-ja.
+            PRO alat za 3D skicu, specifikaciju materijala sa otpadom i tehnički plan sa kotama —
+            deterministički, bez zavisnosti od AI-ja.
           </p>
         </div>
         <ModuleNav />

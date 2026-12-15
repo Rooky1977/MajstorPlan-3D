@@ -47,12 +47,13 @@ export function calcPainting(p: PaintingParams): ModuleResult {
   const materials: MaterialLine[] = [
     {
       id: 'paint',
-      name: 'Boja / kreč',
+      name: 'Boja / kreč (unutrašnja)',
       unit: 'l',
       cleanQty: ceilLiters(paintWaste.cleanQty),
       wasteQty: ceilLiters(paintWaste.wasteQty),
       totalQty: ceilLiters(paintWaste.totalQty),
-      note: `${coats} ruku · pokrivnost ${paintCoverage} m²/l · neto ${roundTo(area.netM2, 2)} m²`,
+      wastePercent: p.wastePercent,
+      note: `${coats} ruku · ${paintCoverage} m²/l · neto ${roundTo(area.netM2, 2)} m² · rezerva ${p.wastePercent}%`,
     },
   ]
 
@@ -64,18 +65,20 @@ export function calcPainting(p: PaintingParams): ModuleResult {
       cleanQty: ceilLiters(primerWaste.cleanQty),
       wasteQty: ceilLiters(primerWaste.wasteQty),
       totalQty: ceilLiters(primerWaste.totalQty),
-      note: `Pokrivnost ${primerCoverage} m²/l`,
+      wastePercent: p.wastePercent,
+      note: `${primerCoverage} m²/l · 1 sloj`,
     })
   }
 
   materials.push(
     {
       id: 'tape',
-      name: 'Zaštitne trake',
+      name: 'Zaštitna traka (rola)',
       unit: 'rola',
       cleanQty: tapeRolls,
       wasteQty: 0,
       totalQty: tapeRolls,
+      wastePercent: 0,
     },
     {
       id: 'foil',
@@ -84,6 +87,8 @@ export function calcPainting(p: PaintingParams): ModuleResult {
       cleanQty: roundTo(foilM2.cleanQty, 1),
       wasteQty: roundTo(foilM2.wasteQty, 1),
       totalQty: roundTo(foilM2.totalQty, 1),
+      wastePercent: 5,
+      note: '≈ 35% neto površine + 5% rezerve',
     },
   )
 

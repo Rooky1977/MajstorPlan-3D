@@ -19,6 +19,7 @@ function baseProject(partial: Partial<ProjectState> = {}): ProjectState {
     painting: { ...DEFAULT_PAINTING },
     showDimensions: true,
     showLayers: true,
+    animationPlaying: false,
     ...partial,
   }
 }

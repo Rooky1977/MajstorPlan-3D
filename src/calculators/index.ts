@@ -14,6 +14,7 @@ export {
   stockBarsNeeded,
   withWaste,
 } from './waste'
+export { brickLabel, pipeLabel, piecesPerStock, slatLabel, stocksForPieces } from './labels'
 
 export function computeModuleResult(state: ProjectState): ModuleResult {
   switch (state.moduleId) {

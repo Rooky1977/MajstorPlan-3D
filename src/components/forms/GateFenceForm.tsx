@@ -38,21 +38,46 @@ export function GateFenceForm() {
       </fieldset>
 
       <fieldset className="fieldset">
-        <legend>Stubovi i profili</legend>
+        <legend>Stubovi i profili (PRO oznaka)</legend>
         <div className="fields-2">
           <NumberField label="Stub — širina" unit="cm" value={p.postSizeCm} onChange={(v) => patch({ postSizeCm: v })} step={0.5} />
           <NumberField label="Stub — debljina" unit="cm" value={p.postThicknessCm} onChange={(v) => patch({ postThicknessCm: v })} step={0.5} />
           <NumberField label="Okvir — profil" unit="cm" value={p.frameProfileCm} onChange={(v) => patch({ frameProfileCm: v })} step={0.5} />
           <NumberField label="Okvir — debljina" unit="cm" value={p.frameThicknessCm} onChange={(v) => patch({ frameThicknessCm: v })} step={0.5} />
+          <NumberField
+            label="Debljina stijenke"
+            unit="mm"
+            value={p.wallThicknessMm}
+            onChange={(v) => patch({ wallThicknessMm: v })}
+            step={0.1}
+            min={0.5}
+            hint="npr. 1.5 / 2.0 / 3.0 — ulazi u oznaku Cijev …×…×2.0 mm"
+          />
         </div>
       </fieldset>
 
       <fieldset className="fieldset">
         <legend>Ispuna / letve</legend>
+        <div className="seg" style={{ marginBottom: 8 }}>
+          <button
+            type="button"
+            className={p.slatOrientation === 'vertical' ? 'seg-btn active' : 'seg-btn'}
+            onClick={() => patch({ slatOrientation: 'vertical' })}
+          >
+            Vertikalne
+          </button>
+          <button
+            type="button"
+            className={p.slatOrientation === 'horizontal' ? 'seg-btn active' : 'seg-btn'}
+            onClick={() => patch({ slatOrientation: 'horizontal' })}
+          >
+            Horizontalne
+          </button>
+        </div>
         <div className="fields-2">
           <NumberField label="Širina letve" unit="cm" value={p.slatWidthCm} onChange={(v) => patch({ slatWidthCm: v })} step={0.5} />
           <NumberField label="Debljina letve" unit="cm" value={p.slatThicknessCm} onChange={(v) => patch({ slatThicknessCm: v })} step={0.5} />
-          <NumberField label="Razmak" unit="cm" value={p.slatGapCm} onChange={(v) => patch({ slatGapCm: v })} step={0.5} />
+          <NumberField label="Razmak / korak" unit="cm" value={p.slatGapCm} onChange={(v) => patch({ slatGapCm: v })} step={0.5} />
           <NumberField
             label="Šipka u prodaji"
             unit="cm"

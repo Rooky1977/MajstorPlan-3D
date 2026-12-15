@@ -5,7 +5,7 @@ export function SpecPanel() {
 
   return (
     <aside className="spec-panel">
-      <h2>Specifikacija</h2>
+      <h2>PRO specifikacija</h2>
       <ul className="summary-list">
         {result.summary.map((s) => (
           <li key={s}>{s}</li>
@@ -17,7 +17,7 @@ export function SpecPanel() {
         <table className="spec-table">
           <thead>
             <tr>
-              <th>Stavka</th>
+              <th>Oznaka / stavka</th>
               <th>Čisto</th>
               <th>Otpad</th>
               <th>Ukupno</th>
@@ -30,6 +30,9 @@ export function SpecPanel() {
                   <div className="mat-name">{m.name}</div>
                   <div className="mat-note">
                     {m.totalQty} {m.unit}
+                    {typeof m.wastePercent === 'number' && m.wastePercent > 0
+                      ? ` · rezerva ${m.wastePercent}%`
+                      : ''}
                     {m.note ? ` · ${m.note}` : ''}
                   </div>
                 </td>
@@ -48,8 +51,9 @@ export function SpecPanel() {
           <thead>
             <tr>
               <th>Stavka</th>
-              <th>Duž./vr.</th>
+              <th>Duž. cm</th>
               <th>Kom.</th>
+              <th>/šipka</th>
             </tr>
           </thead>
           <tbody>
@@ -61,6 +65,7 @@ export function SpecPanel() {
                 </td>
                 <td className="num">{c.lengthCm}</td>
                 <td className="num">{c.count}</td>
+                <td className="num">{c.perStock ?? '—'}</td>
               </tr>
             ))}
           </tbody>

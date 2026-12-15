@@ -9,6 +9,7 @@ import {
   openProjectPlanPdf,
 } from '../../services/exportPlan'
 import { parseProjectHintLocally } from '../../services/optionalTextParser'
+import { pickUpNewVersion } from '../../services/versionUpdate'
 import { useProjectStore } from '../../store/projectStore'
 
 interface Props {
@@ -24,6 +25,7 @@ export function Toolbar({ sceneRef }: Props) {
   const replaceProject = useProjectStore((s) => s.replaceProject)
   const setShowDimensions = useProjectStore((s) => s.setShowDimensions)
   const setShowLayers = useProjectStore((s) => s.setShowLayers)
+  const setAnimationPlaying = useProjectStore((s) => s.setAnimationPlaying)
   const setCameraPreset = useProjectStore((s) => s.setCameraPreset)
   const setModule = useProjectStore((s) => s.setModule)
   const patchGateFence = useProjectStore((s) => s.patchGateFence)
@@ -36,7 +38,7 @@ export function Toolbar({ sceneRef }: Props) {
 
   function flash(msg: string) {
     setToast(msg)
-    window.setTimeout(() => setToast(''), 2400)
+    window.setTimeout(() => setToast(''), 2800)
   }
 
   return (
@@ -51,6 +53,15 @@ export function Toolbar({ sceneRef }: Props) {
           />
         </label>
         <div className="btn-row">
+          <button
+            type="button"
+            className="btn accent"
+            onClick={() => {
+              void pickUpNewVersion((_s, message) => flash(message))
+            }}
+          >
+            Pokupi novu verziju
+          </button>
           <button
             type="button"
             className="btn"
@@ -152,6 +163,13 @@ export function Toolbar({ sceneRef }: Props) {
               {label}
             </button>
           ))}
+          <button
+            type="button"
+            className={project.animationPlaying ? 'btn accent' : 'btn'}
+            onClick={() => setAnimationPlaying(!project.animationPlaying)}
+          >
+            {project.animationPlaying ? 'Pauza' : 'Play'}
+          </button>
         </div>
         <div className="btn-row">
           <label className="check compact">
@@ -179,7 +197,7 @@ export function Toolbar({ sceneRef }: Props) {
           <textarea
             value={hint}
             onChange={(e) => setHint(e.target.value)}
-            placeholder='npr. "dvokrilna kapija širina 320 cm visina 180 cm" ili "kamin 140x70x160 cm" ili "krečenje soba 5x4x2.7 m 2 ruke"'
+            placeholder='npr. "dvokrilna kapija širina 320 cm visina 180 cm"'
             rows={2}
           />
           <button
