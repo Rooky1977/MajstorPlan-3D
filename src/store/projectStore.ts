@@ -72,6 +72,8 @@ interface ProjectStore {
   persistLocal: () => void
   loadLocal: () => boolean
   replaceProject: (project: ProjectState) => void
+  /** Vizuelni CTA „Novi projekat” — isti SSOT defaulti. */
+  newProject: () => void
 }
 
 function buildDefaults(): ProjectState {
@@ -254,6 +256,21 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     )
     set({ project: loaded, ...derive(loaded), lastProfileReason: rec.reason })
     return true
+  },
+
+  newProject: () => {
+    const next = buildDefaults()
+    const rec = recommendGateProfiles(
+      next.gateFence.mode,
+      next.gateFence.widthCm,
+      next.gateFence.heightCm,
+    )
+    set({
+      project: next,
+      ...derive(next),
+      cameraPreset: 'iso',
+      lastProfileReason: rec.reason,
+    })
   },
 
   replaceProject: (project) => {

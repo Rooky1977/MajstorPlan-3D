@@ -4,6 +4,7 @@ import { GateFenceForm } from './components/forms/GateFenceForm'
 import { FireplaceForm } from './components/forms/FireplaceForm'
 import { PaintingForm } from './components/forms/PaintingForm'
 import { InstallAppBanner } from './components/layout/InstallAppBanner'
+import { InstallQrCard } from './components/layout/InstallQrCard'
 import { ModuleNav } from './components/layout/ModuleNav'
 import { PlanPanel } from './components/layout/PlanPanel'
 import { ProjectBar } from './components/layout/ProjectBar'
@@ -16,6 +17,8 @@ import { useUiStore } from './store/uiStore'
 
 export default function App() {
   const moduleId = useProjectStore((s) => s.project.moduleId)
+  const newProject = useProjectStore((s) => s.newProject)
+  const projectName = useProjectStore((s) => s.project.name)
   const sceneRef = useRef<Group>(null)
   const theme = useUiStore((s) => s.theme)
   const toggleTheme = useUiStore((s) => s.toggleTheme)
@@ -40,16 +43,75 @@ export default function App() {
   return (
     <div className={`app app-view-${view}`}>
       <InstallAppBanner />
-      <header className="hero-bar">
-        <div className="hero-top">
-          <div className="brand-block min-w-0">
-            <p className="brand">MajstorPlan 3D</p>
-            <p className="tagline">
-              PRO radni prostor — proračun, 3D, nacrt i specifikacija. Web + instalacija na telefon /
-              računar.
-            </p>
+
+      <header className="app-chrome">
+        <div className="chrome-top">
+          <div className="brand-flag">
+            <div className="brand-flag-mark" aria-hidden>
+              <svg viewBox="0 0 48 48" width="36" height="36">
+                <path
+                  fill="currentColor"
+                  d="M8 22 L24 10 L40 22 V40 H30 V28 H18 V40 H8 Z"
+                />
+              </svg>
+            </div>
+            <div className="brand-flag-text">
+              <p className="brand">MajstorPlan 3D</p>
+              <p className="tagline">Planiraj. Projektuj. Izgradi.</p>
+            </div>
           </div>
-          <div className="hero-actions">
+
+          <nav className="chrome-nav" aria-label="Glavna navigacija">
+            <button
+              type="button"
+              className={view === 'overview' ? 'chrome-nav-btn active' : 'chrome-nav-btn'}
+              onClick={() => setView('overview')}
+            >
+              <span className="chrome-nav-ico" aria-hidden>
+                ⌂
+              </span>
+              Početna
+            </button>
+            <button
+              type="button"
+              className={view === 'studio' ? 'chrome-nav-btn active' : 'chrome-nav-btn'}
+              onClick={() => setView('studio')}
+            >
+              <span className="chrome-nav-ico" aria-hidden>
+                ▦
+              </span>
+              Projekti
+            </button>
+            <button
+              type="button"
+              className={view === 'specs' ? 'chrome-nav-btn active' : 'chrome-nav-btn'}
+              onClick={() => setView('specs')}
+            >
+              <span className="chrome-nav-ico" aria-hidden>
+                ▤
+              </span>
+              Izvještaji
+            </button>
+            <button
+              type="button"
+              className={view === 'plan' ? 'chrome-nav-btn active' : 'chrome-nav-btn'}
+              onClick={() => setView('plan')}
+            >
+              <span className="chrome-nav-ico" aria-hidden>
+                ⚙
+              </span>
+              Nacrt
+            </button>
+          </nav>
+
+          <div className="chrome-user">
+            <div className="chrome-avatar" aria-hidden>
+              EU
+            </div>
+            <div className="chrome-user-meta">
+              <strong>MajstorPlan</strong>
+              <span>Radni prostor · {projectName}</span>
+            </div>
             <button
               type="button"
               className="btn theme-toggle shrink-0"
@@ -57,22 +119,71 @@ export default function App() {
               aria-label={theme === 'dark' ? 'Uključi svijetlu temu' : 'Uključi tamnu temu'}
               title="Prekidač teme"
             >
-              {theme === 'dark' ? 'Svijetla tema' : 'Tamna tema'}
-            </button>
-            <button
-              type="button"
-              className="btn accent shrink-0"
-              onClick={() => {
-                void pickUpNewVersion((_s, message) => flash(message))
-              }}
-            >
-              Pokupi novu verziju
+              {theme === 'dark' ? '☀' : '☾'}
             </button>
           </div>
         </div>
-        <ModuleNav />
-        <WorkspaceNav />
+
+        <div className="chrome-actions-row">
+          <button
+            type="button"
+            className="btn accent new-project-btn"
+            onClick={() => {
+              newProject()
+              setView('overview')
+              flash('Novi projekat spreman')
+            }}
+          >
+            + Novi projekat
+          </button>
+          <button
+            type="button"
+            className="btn ghost shrink-0"
+            onClick={() => {
+              void pickUpNewVersion((_s, message) => flash(message))
+            }}
+          >
+            Pokupi novu verziju
+          </button>
+          <InstallQrCard />
+        </div>
+
+        <div className="shortcut-cards" aria-label="Brzi prečaci">
+          <button type="button" className="shortcut-card" onClick={() => setView('overview')}>
+            <span className="shortcut-ico" aria-hidden>
+              ▣
+            </span>
+            <span>
+              <strong>Moji projekti</strong>
+              <em>Parametri i moduli</em>
+            </span>
+          </button>
+          <button type="button" className="shortcut-card" onClick={() => setView('specs')}>
+            <span className="shortcut-ico" aria-hidden>
+              ▤
+            </span>
+            <span>
+              <strong>Izvještaji</strong>
+              <em>Specifikacija i kupovina</em>
+            </span>
+          </button>
+          <button type="button" className="shortcut-card" onClick={() => setView('studio')}>
+            <span className="shortcut-ico" aria-hidden>
+              ◈
+            </span>
+            <span>
+              <strong>3D studio</strong>
+              <em>Scena i animacija</em>
+            </span>
+          </button>
+        </div>
       </header>
+
+      <section className="filters-bar" aria-label="Brzi filteri">
+        <div className="filters-label">Brzi filteri</div>
+        <WorkspaceNav />
+        <ModuleNav />
+      </section>
 
       <ProjectBar sceneRef={sceneRef} />
 
@@ -91,7 +202,7 @@ export default function App() {
               <div className="panel-head">
                 <h2>3D pregled</h2>
                 <button type="button" className="btn ghost shrink-0" onClick={() => setView('studio')}>
-                  Otvori 3D studio
+                  Puni ekran
                 </button>
               </div>
               <SceneStudio sceneRef={sceneRef} />
