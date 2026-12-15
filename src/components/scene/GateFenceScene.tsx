@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import type { Group } from 'three'
 import type { gateFenceGeometry } from '../../calculators/gateFence'
+import { pipeLabel } from '../../calculators/labels'
 import { useProjectStore } from '../../store/projectStore'
 import { DimensionGuides } from './DimensionGuides'
 import { Ground } from './Ground'
@@ -22,6 +23,7 @@ export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
   const openPct = useProjectStore((s) => s.project.gateOpenPercent)
   const setGateOpenPercent = useProjectStore((s) => s.setGateOpenPercent)
   const layers = useProjectStore((s) => s.project.layers)
+  const gate = useProjectStore((s) => s.project.gateFence)
   const leafGroupRefs = useRef<Array<Group | null>>([])
   const slidingRef = useRef<Group>(null)
   const phase = useRef(0)
@@ -165,34 +167,49 @@ export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
     if (geo.mode !== 'sliding') return []
     return [
       {
-        label: `Šina i beton · ${Math.round(geo.railLengthCm)} cm`,
+        label: `Šina i beton ~${Math.round(geo.railLengthCm)} cm`,
         from: [railCenterX - railLen / 2, 0.02, 0.48] as [number, number, number],
         to: [railCenterX + railLen / 2, 0.02, 0.48] as [number, number, number],
-        color: '#9ad0b0',
+        color: '#e8c35a',
       },
     ]
   }, [geo.mode, geo.railLengthCm, railCenterX, railLen])
 
   const floatLabels = useMemo(() => {
     if (!showDims) return []
+    const frameTxt = pipeLabel(gate.frameProfileCm, gate.frameThicknessCm, gate.wallThicknessMm)
+      .replace(/^Cijev /, '')
+    const fillTxt = pipeLabel(
+      gate.slatWidthCm,
+      gate.slatThicknessCm,
+      gate.fillWallThicknessMm || 1.5,
+    ).replace(/^Cijev /, '')
+    const slatCount = geo.slatsPerLeaf * Math.max(1, geo.leaves)
     const labels = [
       {
-        text: 'Ram / ispuna',
+        text: `Ram ${frameTxt} / Ispuna ${fillTxt} ${slatCount} kom`,
         position: [0, h * 0.55, 0.22] as [number, number, number],
         tone: 'part' as const,
       },
     ]
     if (showPosts && posts[0]) {
       labels.push({
-        text: 'Stubovi',
+        text: 'Stub lijevi',
         position: [posts[0].x, h + 0.22, 0] as [number, number, number],
+        tone: 'part',
+      })
+    }
+    if (showPosts && posts[1]) {
+      labels.push({
+        text: 'Stub desni',
+        position: [posts[1].x, h + 0.22, 0] as [number, number, number],
         tone: 'part',
       })
     }
     if (geo.mode === 'sliding') {
       if (showWheels) {
         labels.push({
-          text: 'Točkić na ležaju',
+          text: `Točkić na ležaju ${geo.wheelCount} kom`,
           position: [-opening / 2 + leafW * 0.28, 0.22, 0.28] as [number, number, number],
           tone: 'part',
         })
@@ -204,26 +221,18 @@ export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
           tone: 'part',
         })
       }
-      if (showConcrete) {
-        labels.push({
-          text: 'Beton / staza',
-          position: [railCenterX, -0.02, 0.42] as [number, number, number],
-          tone: 'part',
-        })
-      }
     }
     return labels
   }, [
     showDims,
     showPosts,
     showWheels,
-    showConcrete,
     posts,
-    geo.mode,
+    geo,
+    gate,
     h,
     opening,
     leafW,
-    railCenterX,
     post,
   ])
 
@@ -241,7 +250,7 @@ export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
       {showWheels && geo.mode === 'sliding' && (
         <mesh position={[railCenterX, 0.095, 0.14]} castShadow>
           <boxGeometry args={[railLen, 0.022, 0.055]} />
-          <AnthraciteSteel roughness={0.28} />
+          <meshStandardMaterial color="#d4a84b" metalness={0.55} roughness={0.38} />
         </mesh>
       )}
 

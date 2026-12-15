@@ -174,6 +174,27 @@ function CameraRig() {
   )
 }
 
+function ResizeFix() {
+  const gl = useThree((s) => s.gl)
+  const setSize = useThree((s) => s.setSize)
+
+  useEffect(() => {
+    const parent = gl.domElement.parentElement
+    if (!parent || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0]
+      if (!entry) return
+      const w = Math.max(0, Math.floor(entry.contentRect.width))
+      const h = Math.max(0, Math.floor(entry.contentRect.height))
+      if (w > 1 && h > 1) setSize(w, h)
+    })
+    ro.observe(parent)
+    return () => ro.disconnect()
+  }, [gl, setSize])
+
+  return null
+}
+
 function SceneContent({ exportRef }: { exportRef: RefObject<Group | null> }) {
   const geometry = useProjectStore((s) => s.geometry)
   const showDimensions = useProjectStore((s) => s.project.showDimensions)
@@ -254,6 +275,7 @@ export function SceneCanvas({ exportRef }: { exportRef: RefObject<Group | null> 
               color="#080d10"
             />
           </Suspense>
+          <ResizeFix />
           <CameraRig />
         </Canvas>
       </SceneErrorBoundary>

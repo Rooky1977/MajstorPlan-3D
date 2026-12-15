@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { Group } from 'three'
+import { pipeLabel } from '../../calculators/labels'
 import { SceneCanvas } from '../scene/SceneCanvas'
 import { useProjectStore, type CameraPreset } from '../../store/projectStore'
 import { useUiStore } from '../../store/uiStore'
@@ -18,12 +19,12 @@ const CAMERA_BTNS: Array<{ id: CameraPreset; label: string }> = [
   { id: 'wheels', label: 'Točkić i šina' },
 ]
 
-const LAYER_ROWS: Array<{ key: keyof SceneLayers; label: string }> = [
-  { key: 'gate', label: 'Kapija (ram i ispuna)' },
-  { key: 'wheelsRail', label: 'Točkići i šina' },
-  { key: 'postsGuides', label: 'Stubovi i vodilice' },
-  { key: 'concrete', label: 'Beton / staza' },
-  { key: 'dimensions', label: 'Mjere i dimenzije' },
+const LAYER_ROWS: Array<{ key: keyof SceneLayers; label: string; tone: string }> = [
+  { key: 'gate', label: 'Kapija (ram i ispuna)', tone: 'tone-gate' },
+  { key: 'wheelsRail', label: 'Točkići i šina', tone: 'tone-wheels' },
+  { key: 'postsGuides', label: 'Stubovi i vodilice', tone: 'tone-posts' },
+  { key: 'concrete', label: 'Beton / staza', tone: 'tone-concrete' },
+  { key: 'dimensions', label: 'Mjere i dimenzije', tone: 'tone-dims' },
 ]
 
 export function SceneStudio({ sceneRef, tall = false }: Props) {
@@ -33,6 +34,7 @@ export function SceneStudio({ sceneRef, tall = false }: Props) {
   const [nativeFs, setNativeFs] = useState(false)
   const [fsFailed, setFsFailed] = useState(false)
   const wasNative = useRef(false)
+  const cameraPreset = useProjectStore((s) => s.cameraPreset)
 
   const project = useProjectStore((s) => s.project)
   const geometry = useProjectStore((s) => s.geometry)
@@ -41,6 +43,7 @@ export function SceneStudio({ sceneRef, tall = false }: Props) {
   const setAnimationPlaying = useProjectStore((s) => s.setAnimationPlaying)
   const setGateOpenPercent = useProjectStore((s) => s.setGateOpenPercent)
 
+  const gate = project.gateFence
   const travelCm = useMemo(() => {
     if (geometry.moduleId !== 'gateFence') return 0
     return Math.max(0, geometry.openingWidthCm)
@@ -49,15 +52,15 @@ export function SceneStudio({ sceneRef, tall = false }: Props) {
   const openCm = Math.round((project.gateOpenPercent / 100) * travelCm)
 
   const modelTitle = useMemo(() => {
-    if (project.moduleId === 'fireplace') return 'Kamin / peć'
-    if (project.moduleId === 'painting') return 'Farbanje'
+    if (project.moduleId === 'fireplace') return 'Zidani kamin — 3D skica'
+    if (project.moduleId === 'painting') return 'Prostorija — 3D skica'
     if (geometry.moduleId === 'gateFence') {
-      if (geometry.mode === 'sliding') return 'Klizna kapija'
-      if (geometry.mode === 'double') return 'Dvokrilna kapija'
-      if (geometry.mode === 'fence') return 'Ograda'
-      return 'Jednokrilna kapija'
+      if (geometry.mode === 'sliding') return 'Klasična klizna kapija na šini — 3D skica'
+      if (geometry.mode === 'double') return 'Dvokrilna kapija — 3D skica'
+      if (geometry.mode === 'fence') return 'Ograda — 3D skica'
+      return 'Jednokrilna kapija — 3D skica'
     }
-    return 'Model'
+    return '3D skica'
   }, [project.moduleId, geometry])
 
   const dims = useMemo(() => {
@@ -66,6 +69,10 @@ export function SceneStudio({ sceneRef, tall = false }: Props) {
         opening: Math.round(geometry.openingWidthCm),
         height: Math.round(geometry.heightCm),
         rail: geometry.mode === 'sliding' ? Math.round(geometry.railLengthCm) : null,
+        frame: pipeLabel(gate.frameProfileCm, gate.frameThicknessCm, gate.wallThicknessMm),
+        fill: pipeLabel(gate.slatWidthCm, gate.slatThicknessCm, gate.fillWallThicknessMm || 1.5),
+        slats: geometry.slatsPerLeaf * Math.max(1, geometry.leaves),
+        wheels: geometry.wheelCount,
       }
     }
     if (geometry.moduleId === 'fireplace') {
@@ -73,14 +80,22 @@ export function SceneStudio({ sceneRef, tall = false }: Props) {
         opening: Math.round(geometry.widthCm),
         height: Math.round(geometry.heightCm),
         rail: null as number | null,
+        frame: '',
+        fill: '',
+        slats: 0,
+        wheels: 0,
       }
     }
     return {
       opening: Math.round(geometry.lengthM * 100),
       height: Math.round(geometry.heightM * 100),
       rail: null as number | null,
+      frame: '',
+      fill: '',
+      slats: 0,
+      wheels: 0,
     }
-  }, [geometry])
+  }, [geometry, gate])
 
   const exitImmersive = useCallback(async () => {
     setImmersive(false)
@@ -142,6 +157,7 @@ export function SceneStudio({ sceneRef, tall = false }: Props) {
   }, [immersive, exitImmersive, setImmersive])
 
   const overlayMode = immersive && fsFailed && !nativeFs
+  const activeCam = cameraPreset === 'reset' ? 'iso' : cameraPreset
 
   return (
     <div
@@ -160,25 +176,35 @@ export function SceneStudio({ sceneRef, tall = false }: Props) {
 
         <aside className="scene-hud scene-hud-info" aria-label="Info modela">
           <div className="scene-hud-title">{modelTitle}</div>
-          <dl className="scene-hud-dims">
-            <div>
-              <dt>Otvor</dt>
-              <dd>{dims.opening} cm</dd>
-            </div>
-            <div>
-              <dt>Visina</dt>
-              <dd>{dims.height} cm</dd>
-            </div>
+          <p className="scene-hud-dims-line">
+            Otvor <strong>{dims.opening} cm</strong>
+            {' · '}
+            Visina <strong>{dims.height} cm</strong>
             {dims.rail != null && (
-              <div>
-                <dt>Šina / beton</dt>
-                <dd>{dims.rail} cm</dd>
-              </div>
+              <>
+                {' · '}
+                Šina i beton ~<strong>{dims.rail} cm</strong>
+              </>
             )}
-          </dl>
-          <p className="scene-hud-hint">
-            Miš / dodir: lijevo = rotacija · desno / dva prsta = pomjeranje · točkić = zum
           </p>
+          {dims.frame && (
+            <p className="scene-hud-meta">
+              {dims.frame}
+              {dims.fill ? ` · Ispuna ${dims.fill.replace(/^Cijev /, '')}` : ''}
+              {dims.slats > 0 ? ` · ${dims.slats} kom` : ''}
+            </p>
+          )}
+          <ul className="scene-hud-hint-list">
+            <li>
+              1 prst / lijevi klik: <strong>rotacija</strong>
+            </li>
+            <li>
+              2 prsta / desni klik: <strong>pomjeranje</strong>
+            </li>
+            <li>
+              Scroll / štipanje: <strong>zum</strong>
+            </li>
+          </ul>
         </aside>
 
         <aside className="scene-hud scene-hud-right" aria-label="Kamera i slojevi">
@@ -189,7 +215,7 @@ export function SceneStudio({ sceneRef, tall = false }: Props) {
                 <button
                   key={b.id}
                   type="button"
-                  className="btn ghost scene-hud-cam-btn"
+                  className={`btn ghost scene-hud-cam-btn${activeCam === b.id ? ' active' : ''}`}
                   onClick={() => setCameraPreset(b.id)}
                 >
                   {b.label}
@@ -201,19 +227,23 @@ export function SceneStudio({ sceneRef, tall = false }: Props) {
           <div className="scene-hud-block">
             <div className="scene-hud-label">Prikaz slojeva</div>
             <div className="scene-hud-layers">
-              {LAYER_ROWS.map(({ key, label }) => (
-                <label key={key} className="check compact scene-hud-layer">
+              {LAYER_ROWS.map(({ key, label, tone }) => (
+                <label key={key} className={`check compact scene-hud-layer ${tone}`}>
                   <input
                     type="checkbox"
                     checked={project.layers[key]}
                     onChange={(e) => setLayer(key, e.target.checked)}
                   />
+                  <span className="scene-hud-swatch" aria-hidden />
                   {label}
                 </label>
               ))}
             </div>
-            <p className="scene-hud-note">
-              Točkići leže na šini; gornja vodilica drži krilo uspravno pri otvaranju.
+            <p className="scene-hud-note note-wheels">
+              Točkići na ležajevima nose krilo i kotrljaju se po šini.
+            </p>
+            <p className="scene-hud-note note-guide">
+              Gornja vodilica drži krilo uspravno pri otvaranju.
             </p>
           </div>
 
@@ -229,9 +259,9 @@ export function SceneStudio({ sceneRef, tall = false }: Props) {
         <div className="scene-hud scene-hud-open" role="toolbar" aria-label="Otvaranje kapije">
           <div className="scene-hud-open-meta">
             <span className="scene-hud-label">Otvaranje / zatvaranje kapije</span>
-            <strong>
-              {Math.round(project.gateOpenPercent)}% · {openCm} cm
-            </strong>
+            <span className="scene-hud-open-pill">
+              {Math.round(project.gateOpenPercent)}% ({openCm} cm)
+            </span>
           </div>
           <button
             type="button"
@@ -240,18 +270,22 @@ export function SceneStudio({ sceneRef, tall = false }: Props) {
           >
             {project.animationPlaying ? 'Zaustavi' : 'Pokreni'}
           </button>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={project.gateOpenPercent}
-            onChange={(e) => {
-              setAnimationPlaying(false)
-              setGateOpenPercent(Number(e.target.value))
-            }}
-            aria-label="Klizač otvaranja kapije"
-            className="open-slider scene-hud-slider"
-          />
+          <div className="scene-hud-slider-wrap">
+            <span>Zatvoreno</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={project.gateOpenPercent}
+              onChange={(e) => {
+                setAnimationPlaying(false)
+                setGateOpenPercent(Number(e.target.value))
+              }}
+              aria-label="Klizač otvaranja kapije"
+              className="open-slider scene-hud-slider"
+            />
+            <span>Otvoreno ({travelCm} cm)</span>
+          </div>
         </div>
       </div>
     </div>

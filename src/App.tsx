@@ -74,7 +74,7 @@ export default function App() {
 
       <ProjectBar sceneRef={sceneRef} />
 
-      <main className={`workspace-view view-${view} min-w-0`}>
+      <main className="workspace-view min-w-0">
         {view === 'overview' && (
           <div className="view-overview">
             <section className="panel params-panel min-w-0">
