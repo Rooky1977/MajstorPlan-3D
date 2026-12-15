@@ -65,7 +65,9 @@ body {
   font-family: var(--font);
   color: var(--text);
   line-height: 1.55;
-  letter-spacing: 0.01em;
+  letter-spacing: normal;
+  word-break: normal;
+  overflow-wrap: normal;
   overflow-x: hidden;
   background:
     radial-gradient(1000px 480px at 6% -6%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 55%),
@@ -81,7 +83,7 @@ input,
 textarea {
   font: inherit;
   color: inherit;
-  letter-spacing: inherit;
+  letter-spacing: normal;
 }
 
 /* —— Layout shell —— */
@@ -138,10 +140,11 @@ textarea {
   font-family: var(--display);
   font-size: clamp(1.7rem, 3.2vw, 2.35rem);
   font-weight: 700;
-  letter-spacing: 0;
+  letter-spacing: normal;
   line-height: 1.15;
-  overflow-wrap: anywhere;
-  word-break: normal;
+  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: normal;
 }
 
 .tagline {
@@ -165,17 +168,15 @@ textarea {
 /* —— Module + workspace nav —— */
 .module-nav,
 .workspace-nav {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   min-width: 0;
 }
 
-.module-nav {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.workspace-nav {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+.module-card,
+.workspace-tab {
+  flex: 1 1 220px;
 }
 
 .module-card,
@@ -187,8 +188,9 @@ textarea {
   padding: 12px 14px;
   cursor: pointer;
   transition: border-color 0.2s, background 0.2s, transform 0.2s;
-  overflow-wrap: break-word;
   white-space: normal;
+  word-break: normal;
+  overflow-wrap: normal;
 }
 
 .module-card:hover,
@@ -212,9 +214,10 @@ textarea {
   font-family: var(--display);
   font-weight: 600;
   line-height: 1.35;
-  letter-spacing: 0;
-  white-space: normal;
-  overflow-wrap: break-word;
+  letter-spacing: normal;
+  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: normal;
 }
 
 .module-card-desc,
@@ -357,7 +360,7 @@ textarea {
 
 .view-overview {
   display: grid;
-  grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+  grid-template-columns: 360px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -368,7 +371,7 @@ textarea {
 
 .view-studio {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 360px;
   gap: 16px;
   align-items: start;
 }
@@ -409,9 +412,10 @@ textarea {
   font-family: var(--display);
   font-size: 1.08rem;
   line-height: 1.3;
-  letter-spacing: 0;
-  overflow-wrap: break-word;
-  white-space: normal;
+  letter-spacing: normal;
+  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: normal;
 }
 
 .spec-panel h3 {
@@ -439,17 +443,16 @@ textarea {
 .badge {
   flex-shrink: 0;
   font-size: 0.7rem;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--accent-text);
   border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
   border-radius: 999px;
   padding: 5px 10px;
   line-height: 1.3;
-  white-space: normal;
-  max-width: 100%;
-  overflow-wrap: break-word;
-  text-align: center;
+  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: normal;
 }
 
 /* —— 3D studio —— */
@@ -782,8 +785,8 @@ textarea {
   vertical-align: top;
   line-height: 1.55;
   white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .spec-table th {
@@ -987,6 +990,26 @@ textarea {
   overflow: visible;
 }
 
+/* Naslovi i dugmad nikad se ne lome slovo po slovo. */
+.brand,
+.panel h2,
+.spec-panel h2,
+.spec-panel h3,
+.panel-head h2,
+.badge,
+.btn,
+.seg-btn,
+.module-card-title,
+.workspace-tab-label,
+.tool-group-label,
+.fieldset legend,
+.toolbar-label {
+  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  letter-spacing: normal;
+}
+
 @keyframes rise {
   from {
     opacity: 0;
@@ -998,22 +1021,15 @@ textarea {
   }
 }
 
-@media (max-width: 1200px) {
+@media (max-width: 1100px) {
   .view-overview,
+  .view-studio,
   .spec-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .view-overview .spec-panel {
     grid-column: auto;
-  }
-
-  .workspace-nav {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .module-nav {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .scene-shell,
@@ -1032,10 +1048,6 @@ textarea {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .workspace-nav {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .hero-top,
   .project-bar-row {
     flex-direction: column;
@@ -1044,11 +1056,5 @@ textarea {
 
   .name-field {
     max-width: none;
-  }
-
-  .btn,
-  .seg-btn {
-    white-space: normal;
-    text-align: center;
   }
 }
