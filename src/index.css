@@ -1111,6 +1111,12 @@ textarea {
   line-height: 1.4;
 }
 
+.master-warnings li.info {
+  color: #424242;
+  margin-bottom: 6px;
+  line-height: 1.4;
+}
+
 .stock-pack-section,
 .shopping-section {
   margin-top: 22px;

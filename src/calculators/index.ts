@@ -19,6 +19,16 @@ export {
 export { calcGateFence, gateFenceGeometry } from './gateFence'
 export { calcPainting, paintingGeometry } from './painting'
 export {
+  applyDrywallDefaults,
+  calcDrywall,
+  detectDrywallIntent,
+  drywallBoardAreaM2,
+  drywallCdCount,
+  drywallOpeningAreaM2,
+  UD_PROFILE_LABEL,
+  CD_PROFILE_LABEL,
+} from './drywall'
+export {
   ceilLiters,
   ceilPieces,
   clampPercent,

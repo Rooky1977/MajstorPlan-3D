@@ -21,7 +21,7 @@ function classifyMaterial(m: MaterialLine, moduleId: ModuleId): ShopGroupId {
     return 'fire'
   }
   if (
-    /cijev|letva|šina|sina|točk|tock|vodilic|šark|sark|vijak|anker|nosač|nosac|rešet|reset|okov|elektro|ram|stub|ispuna|spoj/i.test(
+    /cijev|letva|šina|sina|točk|tock|vodilic|šark|sark|vijak|anker|nosač|nosac|rešet|reset|okov|elektro|ram|stub|ispuna|spoj|\bud\b|\bcd\b|profil/i.test(
       t,
     ) ||
     /šipka|sipka/i.test(m.unit)
@@ -29,15 +29,16 @@ function classifyMaterial(m: MaterialLine, moduleId: ModuleId): ShopGroupId {
     return 'metal'
   }
   if (
-    /beton|malter|cigla|blok|armatur|mrež|mrez|nadvrat|dimnjak|kapa|ploča|ploca|cement|šljun|sljun|stolić|stolic|folij|oplat/i.test(
+    /beton|malter|cigla|blok|armatur|mrež|mrez|nadvrat|dimnjak|kapa|ploča|ploca|cement|šljun|sljun|stolić|stolic|folij|oplat|gips|rigips|gkp|glet|tipl/i.test(
       t,
     ) ||
     m.unit === 'm³' ||
-    m.unit === 'm²'
+    m.unit === 'm²' ||
+    m.unit === 'kg'
   ) {
     return 'building'
   }
-  if (/boja|farb|primer|traka|litar|m²|m2/i.test(t)) return 'consumables'
+  if (/boja|farb|primer|traka|litar|bandaž|bandaz|zaptiv/i.test(t)) return 'consumables'
   if (moduleId === 'painting') return 'consumables'
   return 'building'
 }
@@ -145,6 +146,29 @@ function recommendedConsumables(moduleId: ModuleId): ShoppingItem[] {
   ]
 }
 
+function drywallConsumables(): ShoppingItem[] {
+  return [
+    {
+      id: 'rec-dw-knife',
+      name: 'Gletarice / nož za GKP',
+      unit: 'komplet',
+      qty: 1,
+      note: 'Preporučeni potrošni materijal — suva gradnja',
+      group: 'consumables',
+      recommended: true,
+    },
+    {
+      id: 'rec-dw-sand',
+      name: 'Brusni papir / mrežica za glet',
+      unit: 'komplet',
+      qty: 1,
+      note: 'Preporučeni potrošni materijal — suva gradnja',
+      group: 'consumables',
+      recommended: true,
+    },
+  ]
+}
+
 /**
  * Kupovna lista: SSOT materijali grupisani po radnji + predloženi potrošni.
  * Beton dobija i pomoćni red vreća (nije dupla nabavka m³).
@@ -180,6 +204,9 @@ export function buildShoppingList(moduleId: ModuleId, result: ModuleResult): Sho
   }
 
   items.push(...recommendedConsumables(moduleId))
+  if (result.materials.some((m) => m.id === 'gkp-boards')) {
+    items.push(...drywallConsumables())
+  }
   return items
 }
 

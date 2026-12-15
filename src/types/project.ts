@@ -101,6 +101,22 @@ export interface PaintingParams {
   usePrimer: boolean
   tapeRollsEstimate: number
   wastePercent: number
+  /** Suva gradnja — zatvaranje otvora / pregradni zid rigipsom. */
+  drywallEnabled: boolean
+  /** 1 = jednostrano, 2 = obostrano. */
+  drywallSides: 1 | 2
+  /** Širina otvora / pregrade (cm). */
+  drywallWidthCm: number
+  /** Visina otvora / pregrade (cm). */
+  drywallHeightCm: number
+  /** Standardna GKP ploča — širina cm (npr. 120). */
+  drywallBoardWidthCm: number
+  /** Standardna GKP ploča — visina cm (npr. 200 → 2,4 m²). */
+  drywallBoardHeightCm: number
+  /** Razmak CD profila (cm), standard 40. */
+  drywallCdSpacingCm: number
+  /** Dužina nabavne šipke UD/CD (cm), tipično 300. */
+  drywallStockCm: number
 }
 
 export interface MaterialLine {
@@ -360,5 +376,26 @@ export const DEFAULT_PAINTING: PaintingParams = {
   primerCoverageM2PerLiter: 12,
   usePrimer: true,
   tapeRollsEstimate: 2,
+  wastePercent: 10,
+  drywallEnabled: false,
+  drywallSides: 1,
+  drywallWidthCm: 90,
+  drywallHeightCm: 210,
+  drywallBoardWidthCm: 120,
+  drywallBoardHeightCm: 200,
+  drywallCdSpacingCm: 40,
+  drywallStockCm: 300,
+}
+
+/** Preset: zatvaranje otvora vrata rigipsom (jednostrano). */
+export const DRYWALL_OPENING_PRESET: Partial<PaintingParams> = {
+  drywallEnabled: true,
+  drywallSides: 1,
+  drywallWidthCm: 90,
+  drywallHeightCm: 210,
+  drywallBoardWidthCm: 120,
+  drywallBoardHeightCm: 200,
+  drywallCdSpacingCm: 40,
+  drywallStockCm: 300,
   wastePercent: 10,
 }

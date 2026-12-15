@@ -76,6 +76,83 @@ export function PaintingForm() {
           Uključi podlogu / grund
         </label>
       </fieldset>
+
+      <fieldset className="fieldset">
+        <legend>Suva gradnja / rigips</legend>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={p.drywallEnabled}
+            onChange={(e) => patch({ drywallEnabled: e.target.checked })}
+          />
+          Zatvaranje otvora / pregradni zid (GKP + UD/CD)
+        </label>
+        {p.drywallEnabled && (
+          <>
+            <div className="seg" style={{ marginTop: 10 }}>
+              <button
+                type="button"
+                className={p.drywallSides === 1 ? 'seg-btn active' : 'seg-btn'}
+                onClick={() => patch({ drywallSides: 1 })}
+              >
+                Jednostrano
+              </button>
+              <button
+                type="button"
+                className={p.drywallSides === 2 ? 'seg-btn active' : 'seg-btn'}
+                onClick={() => patch({ drywallSides: 2 })}
+              >
+                Obostrano
+              </button>
+            </div>
+            <div className="fields-2">
+              <NumberField
+                label="Otvor — širina"
+                unit="cm"
+                value={p.drywallWidthCm}
+                onChange={(v) => patch({ drywallWidthCm: v })}
+                step={1}
+              />
+              <NumberField
+                label="Otvor — visina"
+                unit="cm"
+                value={p.drywallHeightCm}
+                onChange={(v) => patch({ drywallHeightCm: v })}
+                step={1}
+              />
+              <NumberField
+                label="Ploča Š"
+                unit="cm"
+                value={p.drywallBoardWidthCm}
+                onChange={(v) => patch({ drywallBoardWidthCm: v })}
+                step={1}
+              />
+              <NumberField
+                label="Ploča V"
+                unit="cm"
+                value={p.drywallBoardHeightCm}
+                onChange={(v) => patch({ drywallBoardHeightCm: v })}
+                step={1}
+              />
+              <NumberField
+                label="Razmak CD"
+                unit="cm"
+                value={p.drywallCdSpacingCm}
+                onChange={(v) => patch({ drywallCdSpacingCm: v })}
+                step={5}
+                hint="standard 40"
+              />
+              <NumberField
+                label="Šipka UD/CD"
+                unit="cm"
+                value={p.drywallStockCm}
+                onChange={(v) => patch({ drywallStockCm: v })}
+                step={10}
+              />
+            </div>
+          </>
+        )}
+      </fieldset>
     </div>
   )
 }

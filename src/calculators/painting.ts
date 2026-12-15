@@ -1,4 +1,5 @@
 import type { CutListItem, MaterialLine, ModuleResult, PaintingParams } from '../types/project'
+import { calcDrywall } from './drywall'
 import { ceilLiters, ceilPieces, roundTo, withWaste } from './waste'
 
 export function calcPaintingNetArea(p: PaintingParams): {
@@ -119,24 +120,35 @@ export function calcPainting(p: PaintingParams): ModuleResult {
     },
   ]
 
+  const summary = [
+    p.useDirectArea
+      ? `Direktna kvadratura: zidovi ${roundTo(area.wallsM2, 2)} m²`
+      : `Prostorija: ${roundTo(p.roomLengthM, 2)} × ${roundTo(p.roomWidthM, 2)} × ${roundTo(p.roomHeightM, 2)} m`,
+    `Neto: ${roundTo(area.netM2, 2)} m² (otvori −${roundTo(area.openingsM2, 2)} m²)${p.paintCeiling ? ` · plafon ${roundTo(area.ceilingM2, 2)} m²` : ''}`,
+    `Ruke: ${coats} · rezerva: ${p.wastePercent}%`,
+  ]
+  const extras: Record<string, number | string> = {
+    netM2: roundTo(area.netM2, 2),
+    wallsM2: roundTo(area.wallsM2, 2),
+    ceilingM2: roundTo(area.ceilingM2, 2),
+    openingsM2: roundTo(area.openingsM2, 2),
+    paintLiters: ceilLiters(paintWaste.totalQty),
+    primerLiters: ceilLiters(primerWaste.totalQty),
+  }
+
+  if (p.drywallEnabled) {
+    const dw = calcDrywall(p)
+    materials.push(...dw.materials)
+    cutList.push(...dw.cutList)
+    summary.push(...dw.summary)
+    Object.assign(extras, dw.extras)
+  }
+
   return {
     materials,
     cutList,
-    summary: [
-      p.useDirectArea
-        ? `Direktna kvadratura: zidovi ${roundTo(area.wallsM2, 2)} m²`
-        : `Prostorija: ${roundTo(p.roomLengthM, 2)} × ${roundTo(p.roomWidthM, 2)} × ${roundTo(p.roomHeightM, 2)} m`,
-      `Neto: ${roundTo(area.netM2, 2)} m² (otvori −${roundTo(area.openingsM2, 2)} m²)${p.paintCeiling ? ` · plafon ${roundTo(area.ceilingM2, 2)} m²` : ''}`,
-      `Ruke: ${coats} · rezerva: ${p.wastePercent}%`,
-    ],
-    extras: {
-      netM2: roundTo(area.netM2, 2),
-      wallsM2: roundTo(area.wallsM2, 2),
-      ceilingM2: roundTo(area.ceilingM2, 2),
-      openingsM2: roundTo(area.openingsM2, 2),
-      paintLiters: ceilLiters(paintWaste.totalQty),
-      primerLiters: ceilLiters(primerWaste.totalQty),
-    },
+    summary,
+    extras,
   }
 }
 

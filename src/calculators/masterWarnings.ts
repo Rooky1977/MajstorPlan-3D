@@ -20,7 +20,37 @@ const MIN_LINTEL_BEARING_CM = 15
 export function buildMasterWarnings(state: ProjectState): MasterWarning[] {
   if (state.moduleId === 'gateFence') return gateWarnings(state)
   if (state.moduleId === 'fireplace') return fireplaceWarnings(state)
+  if (state.moduleId === 'painting') return paintingWarnings(state)
   return []
+}
+
+function paintingWarnings(state: ProjectState): MasterWarning[] {
+  const p = state.painting
+  if (!p.drywallEnabled) return []
+  const out: MasterWarning[] = []
+  const spacing = p.drywallCdSpacingCm || 40
+  if (Math.abs(spacing - 40) > 1e-6) {
+    out.push({
+      id: 'drywall-cd-spacing',
+      severity: 'warn',
+      message: `Razmak CD profila je ${roundTo(spacing)} cm — preporuka za GKP je 40 cm (stabilnost i spojevi ploča).`,
+    })
+  }
+  out.push({
+    id: 'drywall-wall-joint',
+    severity: 'warn',
+    message:
+      'Spoj GKP sa starim zidom: zaptivna traka na UD + bandaž/mrežica i glet — spriječava pukotine na spoju. CD stubići na 40 cm razmaka.',
+  })
+  if (p.drywallSides === 1) {
+    out.push({
+      id: 'drywall-single-side',
+      severity: 'info',
+      message:
+        'Jednostrana obloga — druga strana ostaje otvorena ili postojeći zid; za pregradni zid uključi obostrano.',
+    })
+  }
+  return out
 }
 
 function gateWarnings(state: ProjectState): MasterWarning[] {

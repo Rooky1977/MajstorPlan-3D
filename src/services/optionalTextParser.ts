@@ -3,6 +3,10 @@
  */
 
 import {
+  applyDrywallDefaults,
+  detectDrywallIntent,
+} from '../calculators/drywall'
+import {
   applyFireplacePurpose,
   describeAutoFireplaceParams,
   detectFireplacePurpose,
@@ -15,7 +19,7 @@ import type {
   ModuleId,
   PaintingParams,
 } from '../types/project'
-import { DEFAULT_FIREPLACE } from '../types/project'
+import { DEFAULT_FIREPLACE, DEFAULT_PAINTING } from '../types/project'
 
 export interface ParseResult {
   moduleHint?: ModuleId
@@ -67,7 +71,9 @@ function detectModule(text: string): ModuleId | undefined {
   const t = text.toLowerCase()
   if (/kamin|ro[sš]tilj|lož|loziste|šamot|shamot|dimnjak|cigl|janj|ra[zž]anj|stoli[cć]/.test(t))
     return 'fireplace'
-  if (/kre[cč]|farb|boj|plafon|prostorij|zidov|grund|podlog/.test(t)) return 'painting'
+  if (detectDrywallIntent(t) || /kre[cč]|farb|boj|plafon|prostorij|zidov|grund|podlog/.test(t)) {
+    return 'painting'
+  }
   if (/klizn|kapij|ograd|kril|letv|stub|profil|šark|shark|šina|sina|točki|tocki/.test(t)) {
     return 'gateFence'
   }
@@ -301,8 +307,40 @@ export function parseProjectHintLocally(text: string): ParseResult {
     }
   }
 
-  if (moduleHint === 'painting' || /kre[cč]|farb|boj/i.test(raw)) {
+  const wantsDrywall = detectDrywallIntent(raw)
+  if (wantsDrywall || moduleHint === 'painting' || /kre[cč]|farb|boj/i.test(raw)) {
     moduleHint = 'painting'
+    if (wantsDrywall) {
+      const dwPair = parsePairCm(raw)
+      const dwW =
+        dwPair.w ??
+        matchNum(raw, [
+          /(?:otvor|rupa|vrata|pregrad)\w*\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*cm/i,
+        ])
+      const dwH =
+        dwPair.h ??
+        matchNum(raw, [/(?:visina)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*cm/i])
+      const bothSides = /obostran|dvostruk|sa\s+obe\s+stran/i.test(raw)
+      const applied = applyDrywallDefaults(DEFAULT_PAINTING, {
+        drywallWidthCm: dwW ?? 90,
+        drywallHeightCm: dwH ?? 210,
+        drywallSides: bothSides ? 2 : 1,
+      })
+      Object.assign(painting, {
+        drywallEnabled: true,
+        drywallSides: applied.drywallSides,
+        drywallWidthCm: applied.drywallWidthCm,
+        drywallHeightCm: applied.drywallHeightCm,
+        drywallBoardWidthCm: applied.drywallBoardWidthCm,
+        drywallBoardHeightCm: applied.drywallBoardHeightCm,
+        drywallCdSpacingCm: applied.drywallCdSpacingCm,
+        drywallStockCm: applied.drywallStockCm,
+      })
+      notes.push('Modul: Krečenje / Farbanje + suva gradnja (rigips)')
+      notes.push(
+        `Zatvaranje otvora: ${applied.drywallWidthCm}×${applied.drywallHeightCm} cm · ${applied.drywallSides === 2 ? 'obostrano' : 'jednostrano'} · UD/CD na ${applied.drywallCdSpacingCm} cm`,
+      )
+    }
     const lengthM = matchNum(raw, [/(?:dužina|duzina|duljina)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*m/i])
     const widthMRoom = matchNum(raw, [/(?:širina|sirina)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*m/i])
     const heightM = matchNum(raw, [/(?:visina)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*m/i])
@@ -312,11 +350,11 @@ export function parseProjectHintLocally(text: string): ParseResult {
       painting.useDirectArea = false
       notes.push(`Dužina: ${lengthM} m`)
     }
-    if (widthMRoom !== undefined) {
+    if (widthMRoom !== undefined && !wantsDrywall) {
       painting.roomWidthM = widthMRoom
       notes.push(`Širina prostorije: ${widthMRoom} m`)
     }
-    if (heightM !== undefined) {
+    if (heightM !== undefined && !wantsDrywall) {
       painting.roomHeightM = heightM
       notes.push(`Visina: ${heightM} m`)
     }

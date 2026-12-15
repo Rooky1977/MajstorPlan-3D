@@ -60,7 +60,15 @@ Za stavke u **m³** (beton, obični malter, vatrostalni malter) u **napomeni** i
 - Specifikacija: **jedan red** po stavci — beton ploče `m³` (+ `≈ N vreća (25 kg)`), armaturna mreža `m²`, cigla/blok, šamot (bez paralelne „alternativa”), obični + vatrostalni malter `m³` (+ vreće), nadvratnik (L = otvor + 2× oslonac), kapa dimnjaka (mm dimenzije), nosači ražnja / rešetka s realnim cm u nazivu i krojnoj listi.
 - 2D/3D: ploča, tijelo, stolić i dimnjak **povezani** (bez lebdećih elemenata); kote izvan geometrije, bez odsječenih rubnih kota.
 
-## 4c. Web + mobilna instalacija (PWA)
+## 4c. Suva gradnja / rigips (zatvaranje otvora)
+
+- Detekcija iz teksta: rigips, gips ploče, GKP, pregradni zid, zatvaranje otvora/rupe (`detectDrywallIntent` / `optionalTextParser`).
+- Defaulti: otvor **90×210 cm**, jednostrano, ploča **120×200 cm (2,4 m²)**, UD 28×27 / CD 60×27, razmak CD **40 cm**, šipka 300 cm (`DRYWALL_OPENING_PRESET`).
+- Spec **jedan red** po stavci: GKP kom (+ m² u napomeni), UD/CD šipke + kroj, zaptivna traka, bandaž, glet (kg + vreće 25 kg), tiple, vijci.
+- Majstorska upozorenja: razmak CD ≠ 40 cm; spoj sa starim zidom (traka + bandaž + glet).
+- Modul: Krečenje / Farbanje (`painting.drywallEnabled`) — boja i suva gradnja dijele isti SSOT rezultat.
+
+## 4d. Web + mobilna instalacija (PWA)
 
 - Aplikacija je **web** (Firebase Hosting) i **instalabilna** (PWA): `public/manifest.webmanifest`, ikone `public/icons/`, `public/sw.js`, banner `InstallAppBanner`.
 - Korisnik skida na telefon (Android: Instaliraj; iOS: Share → Početni ekran) ili računar (Chrome/Edge → instalacija).
