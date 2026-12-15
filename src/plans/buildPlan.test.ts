@@ -103,7 +103,7 @@ describe('project plan builder', () => {
     expect(svg).toContain('PREDNJI IZGLED')
     expect(svg).toContain('hatch-concrete')
     expect(svg).toContain('arrow-end')
-    expect(svg).toContain('3D PREGLED')
+    expect(svg).not.toContain('3D PREGLED')
     expect(svg).toContain('Katalog — KIT')
     // Detalji okova ne smiju ponavljati tlocrt — samo kartice / pravi detalj
     expect(svg).toContain('Detalji okova / hardver')

@@ -212,84 +212,7 @@ function titleBlock(plan: ProjectPlan, pageW: number, headerH: number): string {
   <text x="24" y="48" fill="#111" font-size="22" font-weight="700">${esc(plan.projectName)}</text>
   <text x="24" y="68" fill="#333" font-size="12">${esc(plan.moduleLabel)} · ${esc(date)}</text>
   <text x="${pageW - 24}" y="36" text-anchor="end" fill="#111" font-size="11" font-weight="600">${esc(plan.scaleNote)}</text>
-  <text x="${pageW - 24}" y="56" text-anchor="end" fill="#444" font-size="10">List 1 · katalog-list (3D · nacrt · tabela · detalji)</text>`
-}
-
-function moduleAccent(moduleId: ProjectPlan['moduleId']): string {
-  if (moduleId === 'gateFence') return '#b91c1c'
-  if (moduleId === 'fireplace') return '#9a3412'
-  return '#1e3a5f'
-}
-
-/** Hero 3D traka — čista izometrija (stubovi + ramovi, bez sitne ispune). */
-function renderHeroBand(
-  plan: ProjectPlan,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-): string {
-  const accent = moduleAccent(plan.moduleId)
-  const sideDark = plan.moduleId === 'fireplace' ? '#7c2d12' : plan.moduleId === 'painting' ? '#0f172a' : '#7f1d1d'
-  const topDark = plan.moduleId === 'fireplace' ? '#431407' : plan.moduleId === 'painting' ? '#020617' : '#450a0a'
-  const main =
-    plan.views.find((v) => v.id === 'front') ??
-    plan.views.find((v) => v.id === 'elevation') ??
-    plan.views[0]
-  const caption = plan.heroCaption ?? '3D PREGLED — shema proizvoda (katalog)'
-  let iso = ''
-  if (main) {
-    const rects = main.shapes.filter((s) => {
-      if (s.kind !== 'rect') return false
-      const id = s.id.toLowerCase()
-      if (id.includes('slat') || id.includes('inner')) return false
-      return (
-        id.includes('post') ||
-        id.includes('frame') ||
-        id.includes('body') ||
-        id.includes('slab') ||
-        id.includes('wall') ||
-        id.includes('table') ||
-        id.includes('chim') ||
-        id.includes('fire') ||
-        id.includes('lintel') ||
-        id.includes('floor')
-      )
-    })
-    const use = (rects.length >= 2 ? rects : main.shapes.filter((s) => s.kind === 'rect')).slice(0, 8)
-    const maxX = Math.max(1, ...use.map((s) => (s.kind === 'rect' ? s.x + s.w : 0)))
-    const maxY = Math.max(1, ...use.map((s) => (s.kind === 'rect' ? s.y + s.h : 0)))
-    const sc = Math.min((w * 0.62) / maxX, (h * 0.58) / maxY, 1.8)
-    const ox = x + w * 0.22
-    const oy = y + h * 0.78
-    const depth = Math.max(10, Math.min(28, maxY * 0.12))
-    const project = (px: number, py: number, pz: number) => ({
-      x: ox + (px - pz) * 0.86 * sc,
-      y: oy - py * sc - (px + pz) * 0.22 * sc,
-    })
-    use.forEach((s) => {
-      if (s.kind !== 'rect') return
-      const isPost = s.id.includes('post')
-      const fill = s.hatch === 'concrete' ? '#d6d3d1' : isPost ? '#f5f5f4' : accent
-      const a = project(s.x, s.y + s.h, 0)
-      const b = project(s.x + s.w, s.y + s.h, 0)
-      const c = project(s.x + s.w, s.y, 0)
-      const d = project(s.x, s.y, 0)
-      const a2 = project(s.x, s.y + s.h, depth)
-      const b2 = project(s.x + s.w, s.y + s.h, depth)
-      const c2 = project(s.x + s.w, s.y, depth)
-      iso += `<polygon points="${b.x},${b.y} ${b2.x},${b2.y} ${c2.x},${c2.y} ${c.x},${c.y}" fill="${sideDark}" stroke="#111" stroke-width="0.85"/>`
-      iso += `<polygon points="${a.x},${a.y} ${a2.x},${a2.y} ${b2.x},${b2.y} ${b.x},${b.y}" fill="${topDark}" stroke="#111" stroke-width="0.75"/>`
-      iso += `<polygon points="${a.x},${a.y} ${b.x},${b.y} ${c.x},${c.y} ${d.x},${d.y}" fill="${fill}" stroke="#111" stroke-width="1.05"/>`
-    })
-  }
-  return `
-  <g>
-    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#1c1917" stroke="#111" stroke-width="1.4"/>
-    <text x="${x + 14}" y="${y + 20}" fill="#fafaf9" font-size="11" font-weight="700" letter-spacing="0.08em">${esc(caption.toUpperCase())}</text>
-    ${iso}
-    <text x="${x + w - 14}" y="${y + h - 12}" text-anchor="end" fill="#a8a29e" font-size="10">${esc(plan.moduleLabel)}</text>
-  </g>`
+  <text x="${pageW - 24}" y="56" text-anchor="end" fill="#444" font-size="10">List 1 · katalog-list (nacrt · tabela · detalji)</text>`
 }
 
 function catalogTableSvg(
@@ -485,7 +408,7 @@ export function renderPlanSvgClean(plan: ProjectPlan): string {
 
 /**
  * Vertikalni katalog-list kao tehnički datasheet:
- * header → 3D hero → elevacija + presjek/tlocrt → KIT tabela → specifikacija → detalji okova.
+ * header → elevacija + presjek/tlocrt → KIT tabela → specifikacija → detalji okova.
  */
 function renderCatalogSvg(
   plan: ProjectPlan,
@@ -495,17 +418,13 @@ function renderCatalogSvg(
 ): string {
   const gap = 14
   const headerH = 78
-  const heroH = 220
-  const elevH = 420
+  const elevH = 460
   const tableH = Math.max(88, 48 + (plan.catalogRows?.length ?? 1) * 22)
   const detailH = 200
   const specH = withSpec ? specBlockHeight(plan) : 0
 
   const contentW = pageW - gap * 2
   let y = headerH + gap
-
-  const hero = renderHeroBand(plan, gap, y, contentW, heroH)
-  y += heroH + gap
 
   const elevView =
     plan.views.find((v) => v.id === 'front') ??
@@ -551,7 +470,6 @@ function renderCatalogSvg(
   ${defsBlock()}
   <rect width="100%" height="100%" fill="#e7e5e4"/>
   ${titleBlock(plan, pageW, headerH)}
-  ${hero}
   ${elevMarkup}
   ${secMarkup}
   ${table}
