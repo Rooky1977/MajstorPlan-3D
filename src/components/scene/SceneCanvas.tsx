@@ -3,6 +3,7 @@ import { ContactShadows, Environment, OrbitControls } from '@react-three/drei'
 import { Suspense, useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group, PerspectiveCamera } from 'three'
 import { useProjectStore, type CameraPreset } from '../../store/projectStore'
+import { useUiStore } from '../../store/uiStore'
 import { GateFenceScene } from './GateFenceScene'
 import { FireplaceScene } from './FireplaceScene'
 import { PaintingScene } from './PaintingScene'
@@ -146,22 +147,29 @@ function SceneContent({ exportRef }: { exportRef: RefObject<Group | null> }) {
 }
 
 export function SceneCanvas({ exportRef }: { exportRef: RefObject<Group | null> }) {
+  const theme = useUiStore((s) => s.theme)
+  const bg = theme === 'light' ? '#d8dee3' : '#10181e'
+  const fogFar = theme === 'light' ? 36 : 32
+
   return (
     <div className="scene-shell">
       <Canvas
+        key={theme}
         shadows
         camera={{ position: [3.6, 2.6, 3.6], fov: 42 }}
         dpr={[1, 2]}
-        gl={{ antialias: true, toneMappingExposure: 1.08 }}
+        gl={{ antialias: true, toneMappingExposure: theme === 'light' ? 1.15 : 1.08 }}
       >
-        <color attach="background" args={['#10181e']} />
-        <fog attach="fog" args={['#10181e', 12, 32]} />
-        <hemisphereLight args={['#d7e7ee', '#1b2a33', 0.5]} />
-        <ambientLight intensity={0.25} />
+        <color attach="background" args={[bg]} />
+        <fog attach="fog" args={[bg, 12, fogFar]} />
+        <hemisphereLight
+          args={theme === 'light' ? ['#f4f7f9', '#9aa8b0', 0.62] : ['#d7e7ee', '#1b2a33', 0.5]}
+        />
+        <ambientLight intensity={theme === 'light' ? 0.4 : 0.25} />
         <directionalLight
           castShadow
           position={[6, 10, 5]}
-          intensity={1.4}
+          intensity={theme === 'light' ? 1.15 : 1.4}
           shadow-mapSize={[2048, 2048]}
           shadow-camera-far={40}
           shadow-camera-left={-12}
@@ -170,10 +178,20 @@ export function SceneCanvas({ exportRef }: { exportRef: RefObject<Group | null> 
           shadow-camera-bottom={-12}
           shadow-bias={-0.00025}
         />
-        <directionalLight position={[-5, 4, -3]} intensity={0.32} color="#7eb8c9" />
+        <directionalLight
+          position={[-5, 4, -3]}
+          intensity={0.32}
+          color={theme === 'light' ? '#5a8f9c' : '#7eb8c9'}
+        />
         <Suspense fallback={null}>
           <SceneContent exportRef={exportRef} />
-          <ContactShadows opacity={0.4} scale={18} blur={2.6} far={12} color="#080d10" />
+          <ContactShadows
+            opacity={theme === 'light' ? 0.28 : 0.4}
+            scale={18}
+            blur={2.6}
+            far={12}
+            color="#080d10"
+          />
           <Environment preset="warehouse" />
         </Suspense>
         <CameraRig />

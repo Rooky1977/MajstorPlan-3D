@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { buildProjectPlan } from '../../plans/buildPlan'
 import { renderPlanSvgClean } from '../../plans/renderSvg'
 import {
@@ -8,26 +8,35 @@ import {
 } from '../../services/exportPlan'
 import { useProjectStore } from '../../store/projectStore'
 
-export function PlanPanel() {
+interface Props {
+  spacious?: boolean
+}
+
+export function PlanPanel({ spacious = false }: Props) {
   const project = useProjectStore((s) => s.project)
   const result = useProjectStore((s) => s.result)
+  const [flash, setFlash] = useState('')
 
   const svg = useMemo(() => {
     const plan = buildProjectPlan(project, result)
     return renderPlanSvgClean(plan)
   }, [project, result])
 
+  function note(msg: string) {
+    setFlash(msg)
+    window.setTimeout(() => setFlash(''), 2200)
+  }
+
   return (
-    <section className="panel plan-panel">
+    <section className={`panel plan-panel ${spacious ? 'spacious' : ''}`.trim()}>
       <div className="panel-head">
         <h2>Plan projekta</h2>
         <span className="badge">Katalog / inženjerski nacrt</span>
       </div>
       <p className="plan-hint">
-        Crno-bijeli tehnički plan sa kotama, šrafurom betona i specifikacijom — isti SSOT
-        parametri kao kalkulator i 3D.
+        Crno-bijeli tehnički plan sa kotama, šrafurom betona i specifikacijom — isti SSOT parametri
+        kao kalkulator i 3D.
       </p>
-      <div className="plan-preview" dangerouslySetInnerHTML={{ __html: svg }} />
       <div className="btn-row plan-actions">
         <button
           type="button"
@@ -41,14 +50,25 @@ export function PlanPanel() {
           className="btn"
           onClick={() => {
             void downloadPlanPng(project, result)
+              .then(() => note('PNG nacrt preuzet'))
+              .catch(() => note('PNG export nije uspio'))
           }}
         >
           PNG nacrt
         </button>
-        <button type="button" className="btn" onClick={() => downloadPlanSvg(project, result)}>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            downloadPlanSvg(project, result)
+            note('SVG nacrt preuzet')
+          }}
+        >
           SVG nacrt
         </button>
+        {flash ? <span className="inline-toast">{flash}</span> : null}
       </div>
+      <div className="plan-preview" dangerouslySetInnerHTML={{ __html: svg }} />
     </section>
   )
 }
