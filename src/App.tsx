@@ -27,11 +27,20 @@ export default function App() {
     window.setTimeout(() => setToast(''), 2800)
   }
 
+  const paramsForm =
+    moduleId === 'gateFence' ? (
+      <GateFenceForm />
+    ) : moduleId === 'fireplace' ? (
+      <FireplaceForm />
+    ) : (
+      <PaintingForm />
+    )
+
   return (
-    <div className="app">
+    <div className={`app app-view-${view}`}>
       <header className="hero-bar">
         <div className="hero-top">
-          <div className="brand-block">
+          <div className="brand-block min-w-0">
             <p className="brand">MajstorPlan 3D</p>
             <p className="tagline">
               PRO radni prostor — deterministički proračun, 3D studio, tehnički plan i specifikacija
@@ -41,7 +50,7 @@ export default function App() {
           <div className="hero-actions">
             <button
               type="button"
-              className="btn theme-toggle"
+              className="btn theme-toggle shrink-0"
               onClick={() => toggleTheme()}
               aria-label={theme === 'dark' ? 'Uključi svijetlu temu' : 'Uključi tamnu temu'}
               title="Prekidač teme"
@@ -50,7 +59,7 @@ export default function App() {
             </button>
             <button
               type="button"
-              className="btn accent"
+              className="btn accent shrink-0"
               onClick={() => {
                 void pickUpNewVersion((_s, message) => flash(message))
               }}
@@ -65,23 +74,21 @@ export default function App() {
 
       <ProjectBar sceneRef={sceneRef} />
 
-      <main className={`workspace-view view-${view}`}>
+      <main className={`workspace-view view-${view} min-w-0`}>
         {view === 'overview' && (
           <div className="view-overview">
-            <section className="panel params-panel">
+            <section className="panel params-panel min-w-0">
               <div className="panel-head">
                 <h2>Parametri</h2>
                 <span className="badge">SSOT</span>
               </div>
-              {moduleId === 'gateFence' && <GateFenceForm />}
-              {moduleId === 'fireplace' && <FireplaceForm />}
-              {moduleId === 'painting' && <PaintingForm />}
+              {paramsForm}
             </section>
 
-            <section className="panel scene-panel overview-scene">
+            <section className="panel scene-panel overview-scene min-w-0">
               <div className="panel-head">
                 <h2>3D pregled</h2>
-                <button type="button" className="btn ghost" onClick={() => setView('studio')}>
+                <button type="button" className="btn ghost shrink-0" onClick={() => setView('studio')}>
                   Otvori 3D studio
                 </button>
               </div>
@@ -94,36 +101,35 @@ export default function App() {
 
         {view === 'studio' && (
           <div className="view-studio">
-            <section className="panel studio-panel">
+            <section className="panel studio-panel min-w-0">
               <div className="panel-head">
                 <h2>3D studio / Animacija</h2>
                 <span className="badge">Play · slojevi · Ceo ekran</span>
               </div>
               <p className="view-lead">
-                Animirajte otvaranje, mijenjajte ugao kamere i koristite <strong>Ceo ekran</strong>{' '}
-                za prikaz modela preko cijelog ekrana.
+                Širok radni prostor za animaciju, uglove kamere i slojeve. Koristite{' '}
+                <strong>Ceo ekran</strong> za prikaz modela preko cijelog ekrana.
               </p>
               <SceneStudio sceneRef={sceneRef} tall />
             </section>
-            <aside className="panel params-side">
+            <aside className="panel params-side min-w-0">
               <div className="panel-head">
                 <h2>Brzi parametri</h2>
+                <span className="badge">isti SSOT</span>
               </div>
-              {moduleId === 'gateFence' && <GateFenceForm />}
-              {moduleId === 'fireplace' && <FireplaceForm />}
-              {moduleId === 'painting' && <PaintingForm />}
+              {paramsForm}
             </aside>
           </div>
         )}
 
         {view === 'plan' && (
-          <div className="view-plan">
+          <div className="view-plan min-w-0">
             <PlanPanel spacious />
           </div>
         )}
 
         {view === 'specs' && (
-          <div className="view-specs">
+          <div className="view-specs min-w-0">
             <SpecPanel spacious />
           </div>
         )}

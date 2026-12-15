@@ -12,12 +12,12 @@ export function WorkspaceNav() {
   const setView = useUiStore((s) => s.setWorkspaceView)
 
   return (
-    <nav className="workspace-nav" aria-label="Radni ekrani">
+    <nav className="workspace-nav min-w-0" aria-label="Radni ekrani">
       {TABS.map((tab) => (
         <button
           key={tab.id}
           type="button"
-          className={view === tab.id ? 'workspace-tab active' : 'workspace-tab'}
+          className={view === tab.id ? 'workspace-tab active min-w-0' : 'workspace-tab min-w-0'}
           onClick={() => setView(tab.id)}
           title={tab.hint}
         >

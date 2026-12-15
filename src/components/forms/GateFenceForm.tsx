@@ -63,15 +63,26 @@ export function GateFenceForm() {
           <p>
             Klasa {rec.tier} — {rec.tierLabel}. {reason}
           </p>
-          <p className="auto-chips">
-            Stub {pipeLabel(p.postSizeCm, p.postThicknessCm, p.wallThicknessMm)} · Ram{' '}
-            {pipeLabel(p.frameProfileCm, p.frameThicknessCm, p.wallThicknessMm)} · Ispuna{' '}
-            {pipeLabel(p.slatWidthCm, p.slatThicknessCm, p.fillWallThicknessMm)}
-            {isSliding ? ` · Šina ${p.railLengthCm || p.widthCm * 2} cm · Točkići ${p.wheelCount}` : ''}
-          </p>
+          <div className="auto-chips">
+            <span className="chip">
+              Stub {pipeLabel(p.postSizeCm, p.postThicknessCm, p.wallThicknessMm)}
+            </span>
+            <span className="chip">
+              Ram {pipeLabel(p.frameProfileCm, p.frameThicknessCm, p.wallThicknessMm)}
+            </span>
+            <span className="chip">
+              Ispuna {pipeLabel(p.slatWidthCm, p.slatThicknessCm, p.fillWallThicknessMm)}
+            </span>
+            {isSliding ? (
+              <>
+                <span className="chip">Šina {p.railLengthCm || p.widthCm * 2} cm</span>
+                <span className="chip">Točkići {p.wheelCount}</span>
+              </>
+            ) : null}
+          </div>
         </div>
         {manual && (
-          <button type="button" className="btn accent" onClick={() => restoreAuto()}>
+          <button type="button" className="btn accent shrink-0" onClick={() => restoreAuto()}>
             Vrati auto-preporuku
           </button>
         )}

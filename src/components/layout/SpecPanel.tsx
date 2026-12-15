@@ -13,10 +13,12 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
   const result = useProjectStore((s) => s.result)
 
   return (
-    <aside className={`spec-panel ${compact ? 'compact' : ''} ${spacious ? 'spacious' : ''}`.trim()}>
+    <aside
+      className={`spec-panel min-w-0 ${compact ? 'compact' : ''} ${spacious ? 'spacious' : ''}`.trim()}
+    >
       <div className="panel-head">
         <h2>{spacious ? 'Specifikacija materijala' : 'PRO specifikacija'}</h2>
-        <span className="badge">Čisto · otpad · ukupno</span>
+        <span className="badge">Čisto / otpad / ukupno</span>
       </div>
 
       {spacious && (
@@ -50,17 +52,17 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
         ))}
       </ul>
 
-      <div className={spacious ? 'spec-grid' : undefined}>
-        <div>
+      <div className={spacious ? 'spec-grid' : 'spec-stack'}>
+        <div className="min-w-0">
           <h3>Materijal</h3>
           <div className="table-wrap">
             <table className="spec-table">
               <thead>
                 <tr>
-                  <th>Profil / stavka</th>
-                  <th>Čisto</th>
-                  <th>Otpad / rezerva</th>
-                  <th>Ukupno</th>
+                  <th scope="col">Profil / stavka</th>
+                  <th scope="col">Čisto</th>
+                  <th scope="col">Otpad</th>
+                  <th scope="col">Ukupno</th>
                 </tr>
               </thead>
               <tbody>
@@ -69,7 +71,7 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
                     <td>
                       <div className="mat-name">{m.name}</div>
                       <div className="mat-note">
-                        {m.totalQty} {m.unit}
+                        {m.unit}
                         {typeof m.wastePercent === 'number' && m.wastePercent > 0
                           ? ` · rezerva ${m.wastePercent}%`
                           : ''}
@@ -86,16 +88,16 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
           </div>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <h3>Krojna lista</h3>
           <div className="table-wrap">
             <table className="spec-table">
               <thead>
                 <tr>
-                  <th>Stavka</th>
-                  <th>Duž. cm</th>
-                  <th>Kom.</th>
-                  <th>/šipka</th>
+                  <th scope="col">Stavka</th>
+                  <th scope="col">Duž. cm</th>
+                  <th scope="col">Kom.</th>
+                  <th scope="col">/šipka</th>
                 </tr>
               </thead>
               <tbody>

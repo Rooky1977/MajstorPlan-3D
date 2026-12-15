@@ -6,12 +6,12 @@ export function ModuleNav() {
   const setModule = useProjectStore((s) => s.setModule)
 
   return (
-    <nav className="module-nav" aria-label="Moduli">
+    <nav className="module-nav min-w-0" aria-label="Moduli">
       {MODULE_REGISTRY.map((m) => (
         <button
           key={m.id}
           type="button"
-          className={moduleId === m.id ? 'module-card active' : 'module-card'}
+          className={moduleId === m.id ? 'module-card active min-w-0' : 'module-card min-w-0'}
           onClick={() => setModule(m.id)}
         >
           <span className="module-card-title">{m.title}</span>
