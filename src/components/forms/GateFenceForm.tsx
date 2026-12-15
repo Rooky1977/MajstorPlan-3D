@@ -88,6 +88,50 @@ export function GateFenceForm() {
         )}
       </div>
 
+      <fieldset className="fieldset">
+        <legend>Beton / temelji</legend>
+        <div className="fields-2">
+          <NumberField
+            label="Traka — širina"
+            unit="cm"
+            value={p.stripWidthCm || 35}
+            onChange={(v) => patch({ stripWidthCm: v })}
+            hint={isSliding ? 'Ispod šine' : 'Samo klizna kapija'}
+            min={10}
+          />
+          <NumberField
+            label="Traka — dubina"
+            unit="cm"
+            value={p.stripDepthCm || 35}
+            onChange={(v) => patch({ stripDepthCm: v })}
+            min={10}
+          />
+          <NumberField
+            label="Temelj stuba — širina"
+            unit="cm"
+            value={p.postFootingWidthCm || Math.max(30, p.postSizeCm + 10)}
+            onChange={(v) => patch({ postFootingWidthCm: v })}
+            hint="0 = auto (stub + 10 cm, min. 30)"
+            min={0}
+          />
+          <NumberField
+            label="Temelj stuba — dužina"
+            unit="cm"
+            value={p.postFootingLengthCm || p.postFootingWidthCm || Math.max(30, p.postSizeCm + 10)}
+            onChange={(v) => patch({ postFootingLengthCm: v })}
+            hint="0 = kvadrat"
+            min={0}
+          />
+          <NumberField
+            label="Ukop stubova"
+            unit="cm"
+            value={p.postEmbedDepthCm || 50}
+            onChange={(v) => patch({ postEmbedDepthCm: v })}
+            min={20}
+          />
+        </div>
+      </fieldset>
+
       {isSliding && (
         <fieldset className="fieldset">
           <legend>Klizni sistem</legend>

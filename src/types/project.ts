@@ -33,6 +33,16 @@ export interface GateFenceParams {
   /** Dužina šine / betonske trake (cm). 0 = automatski 2× širina otvora. */
   railLengthCm: number
   wheelCount: number
+  /** Širina betonske trake ispod šine (cm). 0 = default 35. */
+  stripWidthCm: number
+  /** Dubina betonske trake ispod šine (cm). 0 = default 35. */
+  stripDepthCm: number
+  /** Poprečni presjek temelja stuba — širina (cm). 0 = max(30, stub+10). */
+  postFootingWidthCm: number
+  /** Poprečni presjek temelja stuba — dužina (cm). 0 = kvadrat (= širina). */
+  postFootingLengthCm: number
+  /** Dubina ukopa / temelja stuba (cm). 0 = default 50. */
+  postEmbedDepthCm: number
   wastePercent: number
 }
 
@@ -151,6 +161,11 @@ export const DEFAULT_GATE_FENCE: GateFenceParams = {
   hingeCountPerLeaf: 3,
   railLengthCm: 0,
   wheelCount: 2,
+  stripWidthCm: 0,
+  stripDepthCm: 0,
+  postFootingWidthCm: 0,
+  postFootingLengthCm: 0,
+  postEmbedDepthCm: 0,
   wastePercent: 8,
 }
 

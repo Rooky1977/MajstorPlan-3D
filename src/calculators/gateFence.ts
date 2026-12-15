@@ -71,6 +71,66 @@ export function jointCount(p: GateFenceParams, slatsPerLeaf: number, hinges: num
   return frameJoints + slatJoints + hingeFasteners + wheelFasteners
 }
 
+const DEFAULT_STRIP_WIDTH_CM = 35
+const DEFAULT_STRIP_DEPTH_CM = 35
+const DEFAULT_POST_EMBED_CM = 50
+const POST_FOOTING_MARGIN_CM = 10
+const MIN_POST_FOOTING_CM = 30
+
+export function effectiveStripWidthCm(p: GateFenceParams): number {
+  return p.stripWidthCm > 0 ? p.stripWidthCm : DEFAULT_STRIP_WIDTH_CM
+}
+
+export function effectiveStripDepthCm(p: GateFenceParams): number {
+  return p.stripDepthCm > 0 ? p.stripDepthCm : DEFAULT_STRIP_DEPTH_CM
+}
+
+export function effectivePostFootingWidthCm(p: GateFenceParams): number {
+  if (p.postFootingWidthCm > 0) return p.postFootingWidthCm
+  return Math.max(MIN_POST_FOOTING_CM, roundTo(p.postSizeCm + POST_FOOTING_MARGIN_CM))
+}
+
+export function effectivePostFootingLengthCm(p: GateFenceParams): number {
+  if (p.postFootingLengthCm > 0) return p.postFootingLengthCm
+  return effectivePostFootingWidthCm(p)
+}
+
+export function effectivePostEmbedDepthCm(p: GateFenceParams): number {
+  return p.postEmbedDepthCm > 0 ? p.postEmbedDepthCm : DEFAULT_POST_EMBED_CM
+}
+
+/** Dužina betonske trake ispod šine (cm); 0 ako nema klizne šine. */
+export function foundationStripLengthCm(p: GateFenceParams): number {
+  if (p.mode !== 'sliding') return 0
+  return effectiveRailLength(p)
+}
+
+export function concreteVolumeM3(p: GateFenceParams, posts: number): number {
+  const stripLenM = foundationStripLengthCm(p) / 100
+  const stripVol =
+    stripLenM * (effectiveStripWidthCm(p) / 100) * (effectiveStripDepthCm(p) / 100)
+  const fw = effectivePostFootingWidthCm(p) / 100
+  const fl = effectivePostFootingLengthCm(p) / 100
+  const embedM = effectivePostEmbedDepthCm(p) / 100
+  const postVol = posts * fw * fl * embedM
+  return stripVol + postVol
+}
+
+export function concreteFoundationNote(p: GateFenceParams, posts: number): string {
+  const parts: string[] = []
+  const stripLen = foundationStripLengthCm(p)
+  if (stripLen > 0) {
+    parts.push(
+      `Traka ${roundTo(effectiveStripWidthCm(p))}×${roundTo(effectiveStripDepthCm(p))} cm · L=${roundTo(stripLen)} cm`,
+    )
+  }
+  const fw = roundTo(effectivePostFootingWidthCm(p))
+  const fl = roundTo(effectivePostFootingLengthCm(p))
+  const embed = roundTo(effectivePostEmbedDepthCm(p))
+  parts.push(`stubovi ${posts}× ${fw}×${fl}×${embed} cm`)
+  return parts.join(' · ')
+}
+
 function modeLabel(mode: GateFenceParams['mode']): string {
   switch (mode) {
     case 'single':
@@ -177,16 +237,6 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
         note: `Tačno ${railBuy.exactTotal} kom · nabavka ${railBuy.totalQty} · ≈ 2× otvor`,
       },
       {
-        id: 'concrete',
-        name: `Betonska traka / temelj šine`,
-        unit: 'm',
-        cleanQty: roundTo(railLen / 100, 2),
-        wasteQty: roundTo((railLen / 100) * (p.wastePercent / 100), 2),
-        totalQty: roundTo((railLen / 100) * (1 + p.wastePercent / 100), 2),
-        wastePercent: p.wastePercent,
-        note: 'Ispod šine',
-      },
-      {
         id: 'wheels',
         name: 'Točkići na ležajevima',
         unit: 'kom',
@@ -228,6 +278,21 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
       totalQty: hinges,
       wastePercent: 0,
       note: `${p.hingeCountPerLeaf} po krilu`,
+    })
+  }
+
+  const concreteClean = concreteVolumeM3(p, posts)
+  if (concreteClean > 0) {
+    const concrete = withWaste(concreteClean, p.wastePercent)
+    materials.push({
+      id: 'concrete',
+      name: 'Beton — traka šine i temelji stubova',
+      unit: 'm³',
+      cleanQty: roundTo(concrete.cleanQty, 3),
+      wasteQty: roundTo(concrete.wasteQty, 3),
+      totalQty: roundTo(concrete.totalQty, 3),
+      wastePercent: p.wastePercent,
+      note: concreteFoundationNote(p, posts),
     })
   }
 
@@ -328,6 +393,7 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
       joints,
       wallThicknessMm: wall,
       fillWallThicknessMm: fillWall,
+      concreteVolumeM3: roundTo(concreteClean, 3),
     },
   }
 }
