@@ -15,6 +15,8 @@ export function SceneStudio({ sceneRef, tall = false }: Props) {
   const immersive = useUiStore((s) => s.immersive3d)
   const setImmersive = useUiStore((s) => s.setImmersive3d)
   const [nativeFs, setNativeFs] = useState(false)
+  const [fsFailed, setFsFailed] = useState(false)
+  const wasNative = useRef(false)
 
   const exitImmersive = useCallback(async () => {
     setImmersive(false)
@@ -26,28 +28,41 @@ export function SceneStudio({ sceneRef, tall = false }: Props) {
       }
     }
     setNativeFs(false)
+    setFsFailed(false)
+    wasNative.current = false
   }, [setImmersive])
 
   const enterImmersive = useCallback(async () => {
-    setImmersive(true)
     const el = shellRef.current
     if (!el) return
+    setFsFailed(false)
+    setImmersive(true)
     try {
-      if (el.requestFullscreen) {
-        await el.requestFullscreen()
-        setNativeFs(true)
+      if (!el.requestFullscreen) {
+        setFsFailed(true)
+        return
       }
+      await el.requestFullscreen()
+      wasNative.current = true
+      setNativeFs(true)
     } catch {
       setNativeFs(false)
+      setFsFailed(true)
     }
   }, [setImmersive])
 
   useEffect(() => {
     const onFsChange = () => {
-      if (!document.fullscreenElement && immersive) {
-        // Native FS zatvoren (Esc) — zadrži overlay ili potpuno izađi
+      const active = document.fullscreenElement === shellRef.current
+      if (wasNative.current && !active) {
+        wasNative.current = false
         setNativeFs(false)
+        setFsFailed(false)
+        setImmersive(false)
+        return
       }
+      wasNative.current = active
+      setNativeFs(active)
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && immersive && !document.fullscreenElement) {
@@ -62,7 +77,7 @@ export function SceneStudio({ sceneRef, tall = false }: Props) {
     }
   }, [immersive, exitImmersive])
 
-  const overlayMode = immersive && !nativeFs
+  const overlayMode = immersive && fsFailed && !nativeFs
 
   return (
     <div

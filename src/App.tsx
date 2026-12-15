@@ -101,24 +101,20 @@ export default function App() {
 
         {view === 'studio' && (
           <div className="view-studio">
-            <section className="panel studio-panel min-w-0">
-              <div className="panel-head">
-                <h2>3D studio / Animacija</h2>
-                <span className="badge">Play · slojevi · Ceo ekran</span>
-              </div>
-              <p className="view-lead">
-                Širok radni prostor za animaciju, uglove kamere i slojeve. Koristite{' '}
-                <strong>Ceo ekran</strong> za prikaz modela preko cijelog ekrana.
-              </p>
-              <SceneStudio sceneRef={sceneRef} tall />
-            </section>
             <aside className="panel params-side min-w-0">
               <div className="panel-head">
-                <h2>Brzi parametri</h2>
-                <span className="badge">isti SSOT</span>
+                <h2>Parametri</h2>
+                <span className="badge">SSOT</span>
               </div>
               {paramsForm}
             </aside>
+            <section className="panel studio-panel min-w-0">
+              <div className="panel-head">
+                <h2>3D studio</h2>
+                <span className="badge">Play · slojevi · Ceo ekran</span>
+              </div>
+              <SceneStudio sceneRef={sceneRef} tall />
+            </section>
           </div>
         )}
 
