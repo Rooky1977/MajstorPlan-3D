@@ -105,6 +105,11 @@ describe('project plan builder', () => {
     expect(svg).toContain('arrow-end')
     expect(svg).toContain('3D PREGLED')
     expect(svg).toContain('Katalog — KIT')
+    // Detalji okova ne smiju ponavljati tlocrt — samo kartice / pravi detalj
+    expect(svg).toContain('Detalji okova / hardver')
+    expect(svg).toContain('okov / stavka')
+    const tlocrtHits = (svg.match(/TLOCRT/g) ?? []).length
+    expect(tlocrtHits).toBe(1)
   })
 
   it('fireplace with slab includes foundation section and catalog row', () => {
@@ -152,12 +157,16 @@ describe('project plan builder', () => {
     expect(axles.label).toBe('Osovine')
     expect(axles.valueCm).toBeGreaterThan(20)
     expect(detail.shapes.some((s) => s.kind === 'circle')).toBe(true)
+    const top = plan.views.find((v) => v.id === 'top')!
+    expect(top.shapes.some((s) => s.kind === 'text' && s.text.includes('smjer otvaranja'))).toBe(true)
+    expect(top.dimensions.some((d) => d.id === 'top-slide')).toBe(true)
     const svg = renderPlanSvgClean(plan)
     expect(svg).toContain('<circle')
-    expect(svg).toContain('smjer otvaranja')
     expect(svg).toContain('Profil / stavka')
     expect(svg).toContain('Krojna lista')
-    expect(svg).toContain('Zona klizanja')
+    expect(svg).toContain('gornja armatura')
+    expect(svg).toContain('IZREZ OKOVA')
+    expect(svg).toContain('Detalji okova / hardver')
     const front = plan.views.find((v) => v.id === 'front')!
     expect(front.dimensions.find((d) => d.id === 'h-total')!.offset).toBeLessThan(-40)
     const side = plan.views.find((v) => v.id === 'side')!

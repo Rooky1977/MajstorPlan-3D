@@ -15,9 +15,9 @@ function formatCm(v: number): string {
 
 /** Skala: cm → px (prilagodi da stane u viewport). */
 export function viewScale(view: PlanView, maxW: number, maxH: number): number {
-  const pad = 132
+  const pad = 88
   const sx = (maxW - pad * 2) / Math.max(1, view.contentWidthCm)
-  const sy = (maxH - pad * 2) / Math.max(1, view.contentHeightCm)
+  const sy = (maxH - pad * 2 - 28) / Math.max(1, view.contentHeightCm)
   return Math.min(sx, sy, 5)
 }
 
@@ -93,12 +93,25 @@ function renderDimension(d: PlanDimension): string {
     </g>`
 }
 
-function renderView(view: PlanView, originX: number, originY: number, scale: number): string {
-  const pad = 124
-  const gw = view.contentWidthCm * scale + pad * 2
-  const gh = view.contentHeightCm * scale + pad * 2
-  const tx = originX + pad
-  const ty = originY + pad + view.contentHeightCm * scale
+/** Nacrt u fiksnom okviru (bez praznog prostora ispod geometrije). */
+function renderView(
+  view: PlanView,
+  originX: number,
+  originY: number,
+  scale: number,
+  boxW?: number,
+  boxH?: number,
+): string {
+  const pad = 72
+  const contentW = view.contentWidthCm * scale
+  const contentH = view.contentHeightCm * scale
+  const gw = boxW ?? contentW + pad * 2
+  const gh = boxH ?? contentH + pad * 2 + 28
+  const titleH = 26
+  const innerW = gw - pad * 2
+  const innerH = gh - titleH - pad
+  const ox = pad + Math.max(0, (innerW - contentW) / 2)
+  const oy = titleH + pad * 0.55 + Math.max(0, (innerH - contentH) / 2) + contentH
 
   const shapes = view.shapes
     .map((s) => {
@@ -150,8 +163,6 @@ function renderView(view: PlanView, originX: number, originY: number, scale: num
         y1: -d.y1 * scale,
         x2: d.x2 * scale,
         y2: -d.y2 * scale,
-        // Y ide naopako u SVG-u → okreni samo vertikalni offset (H kote).
-        // X ostaje isti → V kote zadržavaju znak offseta (lijevo/desno).
         offset: (d.orientation === 'h' ? -d.offset : d.offset) * scale,
       }),
     )
@@ -160,9 +171,9 @@ function renderView(view: PlanView, originX: number, originY: number, scale: num
   return `
   <g transform="translate(${originX}, ${originY})">
     <rect x="0" y="0" width="${gw}" height="${gh}" fill="#ffffff" stroke="#111" stroke-width="1.25"/>
-    <line x1="0" y1="26" x2="${gw}" y2="26" stroke="#111" stroke-width="0.7"/>
+    <line x1="0" y1="${titleH}" x2="${gw}" y2="${titleH}" stroke="#111" stroke-width="0.7"/>
     <text x="12" y="18" font-size="11" font-weight="700" font-family="IBM Plex Sans, Segoe UI, sans-serif" fill="#111" letter-spacing="0.04em">${esc(view.title.toUpperCase())}</text>
-    <g transform="translate(${tx - originX}, ${ty - originY})">
+    <g transform="translate(${ox}, ${oy})">
       ${shapes}
       ${dims}
     </g>
@@ -210,7 +221,7 @@ function moduleAccent(moduleId: ProjectPlan['moduleId']): string {
   return '#1e3a5f'
 }
 
-/** Hero 3D traka — izometrijska shema iz glavnog pogleda (FAAC stil). */
+/** Hero 3D traka — čista izometrija (stubovi + ramovi, bez sitne ispune). */
 function renderHeroBand(
   plan: ProjectPlan,
   x: number,
@@ -219,6 +230,8 @@ function renderHeroBand(
   h: number,
 ): string {
   const accent = moduleAccent(plan.moduleId)
+  const sideDark = plan.moduleId === 'fireplace' ? '#7c2d12' : plan.moduleId === 'painting' ? '#0f172a' : '#7f1d1d'
+  const topDark = plan.moduleId === 'fireplace' ? '#431407' : plan.moduleId === 'painting' ? '#020617' : '#450a0a'
   const main =
     plan.views.find((v) => v.id === 'front') ??
     plan.views.find((v) => v.id === 'elevation') ??
@@ -226,22 +239,38 @@ function renderHeroBand(
   const caption = plan.heroCaption ?? '3D PREGLED — shema proizvoda (katalog)'
   let iso = ''
   if (main) {
-    const rects = main.shapes.filter((s) => s.kind === 'rect').slice(0, 10)
-    const maxX = Math.max(1, ...rects.map((s) => (s.kind === 'rect' ? s.x + s.w : 0)))
-    const maxY = Math.max(1, ...rects.map((s) => (s.kind === 'rect' ? s.y + s.h : 0)))
-    const sx = (w * 0.55) / maxX
-    const sy = (h * 0.55) / maxY
-    const sc = Math.min(sx, sy, 2.2)
-    const ox = x + w * 0.28
-    const oy = y + h * 0.72
+    const rects = main.shapes.filter((s) => {
+      if (s.kind !== 'rect') return false
+      const id = s.id.toLowerCase()
+      if (id.includes('slat') || id.includes('inner')) return false
+      return (
+        id.includes('post') ||
+        id.includes('frame') ||
+        id.includes('body') ||
+        id.includes('slab') ||
+        id.includes('wall') ||
+        id.includes('table') ||
+        id.includes('chim') ||
+        id.includes('fire') ||
+        id.includes('lintel') ||
+        id.includes('floor')
+      )
+    })
+    const use = (rects.length >= 2 ? rects : main.shapes.filter((s) => s.kind === 'rect')).slice(0, 8)
+    const maxX = Math.max(1, ...use.map((s) => (s.kind === 'rect' ? s.x + s.w : 0)))
+    const maxY = Math.max(1, ...use.map((s) => (s.kind === 'rect' ? s.y + s.h : 0)))
+    const sc = Math.min((w * 0.62) / maxX, (h * 0.58) / maxY, 1.8)
+    const ox = x + w * 0.22
+    const oy = y + h * 0.78
+    const depth = Math.max(10, Math.min(28, maxY * 0.12))
     const project = (px: number, py: number, pz: number) => ({
       x: ox + (px - pz) * 0.86 * sc,
-      y: oy - py * sc - (px + pz) * 0.28 * sc,
+      y: oy - py * sc - (px + pz) * 0.22 * sc,
     })
-    const depth = Math.max(12, maxY * 0.18)
-    rects.forEach((s, i) => {
+    use.forEach((s) => {
       if (s.kind !== 'rect') return
-      const fill = i === 0 || s.hatch === 'steel' ? accent : s.hatch === 'concrete' ? '#d6d3d1' : '#e7e5e4'
+      const isPost = s.id.includes('post')
+      const fill = s.hatch === 'concrete' ? '#d6d3d1' : isPost ? '#f5f5f4' : accent
       const a = project(s.x, s.y + s.h, 0)
       const b = project(s.x + s.w, s.y + s.h, 0)
       const c = project(s.x + s.w, s.y, 0)
@@ -249,9 +278,9 @@ function renderHeroBand(
       const a2 = project(s.x, s.y + s.h, depth)
       const b2 = project(s.x + s.w, s.y + s.h, depth)
       const c2 = project(s.x + s.w, s.y, depth)
-      iso += `<polygon points="${a.x},${a.y} ${b.x},${b.y} ${c.x},${c.y} ${d.x},${d.y}" fill="${fill}" stroke="#111" stroke-width="1.1" opacity="0.95"/>`
-      iso += `<polygon points="${b.x},${b.y} ${b2.x},${b2.y} ${c2.x},${c2.y} ${c.x},${c.y}" fill="#7f1d1d" stroke="#111" stroke-width="0.9" opacity="0.85"/>`
-      iso += `<polygon points="${a.x},${a.y} ${a2.x},${a2.y} ${b2.x},${b2.y} ${b.x},${b.y}" fill="#450a0a" stroke="#111" stroke-width="0.8" opacity="0.75"/>`
+      iso += `<polygon points="${b.x},${b.y} ${b2.x},${b2.y} ${c2.x},${c2.y} ${c.x},${c.y}" fill="${sideDark}" stroke="#111" stroke-width="0.85"/>`
+      iso += `<polygon points="${a.x},${a.y} ${a2.x},${a2.y} ${b2.x},${b2.y} ${b.x},${b.y}" fill="${topDark}" stroke="#111" stroke-width="0.75"/>`
+      iso += `<polygon points="${a.x},${a.y} ${b.x},${b.y} ${c.x},${c.y} ${d.x},${d.y}" fill="${fill}" stroke="#111" stroke-width="1.05"/>`
     })
   }
   return `
@@ -302,49 +331,88 @@ function catalogTableSvg(
   </g>`
 }
 
+function isHardwareMaterial(name: string, id: string): boolean {
+  const t = `${name} ${id}`.toLowerCase()
+  return /šark|sark|hinge|točk|tock|vijak|vijci|anker|nosač|nosac|rešet|reset|okov|malter|mrež|mrez|šamot|samot|boja|primer|traka/i.test(
+    t,
+  )
+}
+
+/** Kartice okova — nikad ne ponavlja prednji/tlocrt/temelj iz gornjeg pojasa. */
 function hardwareStripSvg(
   plan: ProjectPlan,
   x: number,
   y: number,
   w: number,
   h: number,
+  usedViewIds: Set<string>,
 ): string {
-  const detailViews = plan.views.filter((v) => v.id === 'detail' || v.id === 'side' || v.id === 'top')
-  const cards = detailViews.slice(0, 4)
   const gap = 10
-  const cardW = cards.length > 0 ? (w - gap * (cards.length + 1)) / cards.length : w - gap * 2
+  const detailViews = plan.views
+    .filter((v) => (v.id === 'detail' || v.id === 'side') && !usedViewIds.has(v.id))
+    .slice(0, 3)
+
   let markup = `
     <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="#111" stroke-width="1.3"/>
     <text x="${x + 10}" y="${y + 16}" font-size="12" font-weight="700" fill="#111">Detalji okova / hardver (katalog)</text>`
-  if (cards.length === 0) {
-    const mats = plan.materials.slice(0, 4)
-    const mw = (w - gap * 5) / 4
-    mats.forEach((m, i) => {
-      const cx = x + gap + i * (mw + gap)
-      const cy = y + 28
-      markup += `
-        <rect x="${cx}" y="${cy}" width="${mw}" height="${h - 40}" fill="#fafaf9" stroke="#111" stroke-width="1"/>
-        <text x="${cx + 8}" y="${cy + 18}" font-size="10" font-weight="700" fill="#111">${esc(m.id.toUpperCase())}</text>
-        <text x="${cx + 8}" y="${cy + 36}" font-size="9" fill="#333">${esc(m.name.slice(0, 28))}</text>
-        <text x="${cx + 8}" y="${cy + 52}" font-size="10" font-weight="700" fill="#111">${fmtQty(m.totalQty)} ${esc(m.unit)}</text>`
-    })
-    return `<g>${markup}</g>`
-  }
-  cards.forEach((view, i) => {
-    const cx = x + gap + i * (cardW + gap)
-    const cy = y + 26
-    const ch = h - 36
-    const scale = viewScale(view, cardW, ch - 8)
-    markup += `
-      <rect x="${cx}" y="${cy}" width="${cardW}" height="${ch}" fill="#fafaf9" stroke="#111" stroke-width="1"/>
-      ${renderView(view, cx, cy, scale)}`
+
+  const matCards = plan.materials
+    .filter((m) => isHardwareMaterial(m.name, m.id))
+    .slice(0, 4)
+  const fallbackMats =
+    matCards.length > 0
+      ? matCards
+      : plan.materials.filter((m) => !/šipka|cijev|cigla|beton ploč/i.test(m.name)).slice(0, 4)
+
+  const slots = detailViews.length + Math.min(4, Math.max(1, fallbackMats.length))
+  const cardW = (w - gap * (Math.min(slots, 4) + 1)) / Math.min(slots, 4)
+  let col = 0
+
+  detailViews.forEach((view) => {
+    if (col >= 4) return
+    const cx = x + gap + col * (cardW + gap)
+    const cy = y + 28
+    const ch = h - 42
+    const scale = viewScale(view, cardW - 8, ch - 8)
+    markup += renderView(view, cx, cy, scale, cardW, ch)
+    col += 1
   })
+
+  fallbackMats.forEach((m, i) => {
+    if (col >= 4) return
+    const cx = x + gap + col * (cardW + gap)
+    const cy = y + 28
+    const ch = h - 42
+    const code = (m.id || `H${i + 1}`).toUpperCase().slice(0, 12)
+    markup += `
+      <rect x="${cx}" y="${cy}" width="${cardW}" height="${ch}" fill="#fafaf9" stroke="#111" stroke-width="1.1"/>
+      <rect x="${cx}" y="${cy}" width="${cardW}" height="28" fill="#e7e5e4" stroke="#111" stroke-width="0.6"/>
+      <text x="${cx + 10}" y="${cy + 18}" font-size="11" font-weight="700" fill="#111">${esc(code)}</text>
+      <text x="${cx + 10}" y="${cy + 52}" font-size="10" fill="#333">${esc(m.name.slice(0, 34))}</text>
+      <text x="${cx + 10}" y="${cy + 72}" font-size="13" font-weight="700" fill="#111">${fmtQty(m.totalQty)} ${esc(m.unit)}</text>
+      <text x="${cx + 10}" y="${cy + 92}" font-size="9" fill="#57534e">${esc((m.note ?? '').slice(0, 42))}</text>
+      <rect x="${cx + cardW * 0.2}" y="${cy + ch - 48}" width="${cardW * 0.6}" height="28" fill="#fff" stroke="#111" stroke-width="1" rx="2"/>
+      <text x="${cx + cardW / 2}" y="${cy + ch - 28}" text-anchor="middle" font-size="9" fill="#444">okov / stavka</text>`
+    col += 1
+  })
+
   return `<g>${markup}</g>`
 }
 
 function fmtQty(n: number): string {
   const r = Math.round(n * 100) / 100
   return Number.isInteger(r) ? String(r) : r.toFixed(2)
+}
+
+function specBlockHeight(plan: ProjectPlan): number {
+  const mats = Math.min(7, plan.materials.length)
+  const cuts = Math.min(6, plan.cutList.length)
+  const titleH = 22
+  const headH = 18
+  const rowH = 16
+  const specPart = titleH + headH + mats * rowH + 8
+  const cutPart = titleH + headH + cuts * rowH + 12
+  return specPart + 6 + cutPart + 10
 }
 
 function specTableSvg(
@@ -417,7 +485,7 @@ export function renderPlanSvgClean(plan: ProjectPlan): string {
 
 /**
  * Vertikalni katalog-list kao tehnički datasheet:
- * header → 3D hero → elevacija + presjek temelja → KIT tabela → specifikacija → detalji okova.
+ * header → 3D hero → elevacija + presjek/tlocrt → KIT tabela → specifikacija → detalji okova.
  */
 function renderCatalogSvg(
   plan: ProjectPlan,
@@ -427,11 +495,11 @@ function renderCatalogSvg(
 ): string {
   const gap = 14
   const headerH = 78
-  const heroH = 250
-  const elevH = 460
-  const tableH = 150
-  const detailH = 210
-  const specH = withSpec ? 280 : 0
+  const heroH = 220
+  const elevH = 420
+  const tableH = Math.max(88, 48 + (plan.catalogRows?.length ?? 1) * 22)
+  const detailH = 200
+  const specH = withSpec ? specBlockHeight(plan) : 0
 
   const contentW = pageW - gap * 2
   let y = headerH + gap
@@ -449,17 +517,21 @@ function renderCatalogSvg(
     plan.views.find((v) => v.id === 'side') ??
     plan.views.find((v) => v.id === 'top')
 
-  const elevW = sectionView ? contentW * 0.62 : contentW
+  const usedViewIds = new Set<string>()
+  if (elevView) usedViewIds.add(elevView.id)
+  if (sectionView) usedViewIds.add(sectionView.id)
+
+  const elevW = sectionView ? contentW * 0.64 - gap / 2 : contentW
   const secW = contentW - elevW - gap
   let elevMarkup = ''
   if (elevView) {
     const scale = viewScale(elevView, elevW, elevH)
-    elevMarkup = renderView(elevView, gap, y, scale)
+    elevMarkup = renderView(elevView, gap, y, scale, elevW, elevH)
   }
   let secMarkup = ''
   if (sectionView) {
     const scale = viewScale(sectionView, secW, elevH)
-    secMarkup = renderView(sectionView, gap + elevW + gap, y, scale)
+    secMarkup = renderView(sectionView, gap + elevW + gap, y, scale, secW, elevH)
   }
   y += elevH + gap
 
@@ -469,7 +541,7 @@ function renderCatalogSvg(
   const spec = withSpec ? specTableSvg(plan, gap, y, contentW, specH) : ''
   if (withSpec) y += specH + gap
 
-  const details = hardwareStripSvg(plan, gap, y, contentW, detailH)
+  const details = hardwareStripSvg(plan, gap, y, contentW, detailH, usedViewIds)
 
   const usedH = y + detailH + gap
   const finalH = Math.max(pageH, usedH)
