@@ -116,9 +116,13 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
     stocksForPieces(frameV, p.heightCm, p.stockLengthCm)
   const slatBars = stocksForPieces(slatPieces, slatLen, p.stockLengthCm)
 
+  // Šipke: Čisto = packing; Ukupno = isti broj (ostatak na šipci = rezerva, ne +1 zbog %)
   const postBuy = withPurchase(postBars, p.wastePercent)
+  postBuy.totalQty = postBars > 0 ? postBars : 0
   const frameBuy = withPurchase(frameBars, p.wastePercent)
+  frameBuy.totalQty = frameBars > 0 ? frameBars : 0
   const slatBuy = withPurchase(slatBars, p.wastePercent)
+  slatBuy.totalQty = slatBars > 0 ? slatBars : 0
 
   const paintAreaM2 =
     posts * 4 * (p.postSizeCm / 100) * (postLen / 100) +

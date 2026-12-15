@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_GATE_FENCE, DEFAULT_SLIDING_GATE } from '../types/project'
+import { DEFAULT_FIREPLACE, DEFAULT_GATE_FENCE, DEFAULT_PAINTING, DEFAULT_SLIDING_GATE } from '../types/project'
+import { computeModuleResult } from './index'
 import {
   calcGateFence,
   effectiveRailLength,
@@ -8,7 +9,7 @@ import {
   leafWidth,
   openingWidth,
 } from './gateFence'
-import { pipeLabel } from './labels'
+import { pipeLabel, stocksForPieces } from './labels'
 
 describe('gateFence PRO calculator', () => {
   it('keeps geometry and materials in sync for double gate', () => {
@@ -88,5 +89,52 @@ describe('gateFence PRO calculator', () => {
     const open = openingWidth(p)
     const lw = leafWidth(p)
     expect(lw + 1.5 * 2).toBeCloseTo(open, 5)
+  })
+
+  it('Cijev 20×20 ispuna: napomena nabavka = Ukupno (35×138 cm → 9 šipki)', () => {
+    const result = computeModuleResult({
+      name: 'Fill sync',
+      moduleId: 'gateFence',
+      updatedAt: '2026-03-15T10:00:00.000Z',
+      gateFence: {
+        ...DEFAULT_GATE_FENCE,
+        ...DEFAULT_SLIDING_GATE,
+        mode: 'sliding',
+        widthCm: 144,
+        heightCm: 146,
+        frameProfileCm: 4,
+        slatWidthCm: 2,
+        slatGapCm: 2,
+        fillWallThicknessMm: 1.5,
+        stockLengthCm: 600,
+        wastePercent: 8,
+        railLengthCm: 700,
+      },
+      fireplace: { ...DEFAULT_FIREPLACE },
+      painting: { ...DEFAULT_PAINTING },
+      showDimensions: true,
+      showLayers: true,
+      animationPlaying: false,
+      gateOpenPercent: 0,
+      layers: {
+        gate: true,
+        wheelsRail: true,
+        postsGuides: true,
+        concrete: true,
+        dimensions: true,
+      },
+      gateProfileManual: false,
+    })
+    const cut = result.cutList.find((c) => c.id === 'cut-slats')!
+    expect(cut.count).toBe(35)
+    expect(cut.lengthCm).toBe(138)
+    expect(stocksForPieces(35, 138, 600)).toBe(9)
+    const fill = result.materials.find((m) => m.id === 'slats')!
+    expect(fill.name).toContain('Cijev 20×20×1.5 mm')
+    expect(fill.cleanQty).toBe(9)
+    expect(fill.totalQty).toBe(9)
+    expect(fill.note).toMatch(/nabavka 9\b/)
+    expect(fill.note).toContain('9 šipki × 600 cm')
+    expect(fill.note).toContain('35× L=138 cm')
   })
 })

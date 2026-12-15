@@ -193,6 +193,40 @@ describe('purchase packing and dedupe', () => {
     expect(n.materials.filter((m) => /80×80/.test(m.name))).toHaveLength(1)
     expect(n.materials[0].totalQty).toBe(1)
   })
+
+  it('aligns napomena nabavka with Ukupno after cut-list sync for fill šipke', () => {
+    const n = normalizeModuleResult({
+      materials: [
+        {
+          id: 'slats',
+          name: 'Cijev 20×20×1.5 mm — šipke 600 cm',
+          unit: 'šipka',
+          cleanQty: 8,
+          wasteQty: 0.64,
+          totalQty: 9,
+          wastePercent: 8,
+          note: '35 ispuna (vertikalno) · nabavka 8',
+        },
+      ],
+      cutList: [
+        {
+          id: 'cut-slats',
+          label: 'Cijev 20×20×1.5 mm — ispuna',
+          lengthCm: 138,
+          count: 35,
+          fromStockCm: 600,
+        },
+      ],
+      summary: [],
+      extras: {},
+    })
+    // Sync iz kroja: 35×138 → 9 šipki; packing ostatak = rezerva (ne kupuj 10.)
+    expect(n.materials[0].cleanQty).toBe(9)
+    expect(n.materials[0].totalQty).toBe(9)
+    expect(n.materials[0].note).toContain('nabavka 9')
+    expect(n.materials[0].note).toContain('35× L=138 cm')
+    expect(n.materials[0].note).toContain('9 šipki × 600 cm')
+  })
 })
 
 describe('computeModuleResult validation for all modules', () => {

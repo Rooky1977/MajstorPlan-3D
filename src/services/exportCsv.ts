@@ -1,9 +1,22 @@
 import type { ModuleResult, ProjectState } from '../types/project'
 import { moduleLabel } from '../calculators'
 
+/** Decimalna tačka → zarez u tekstu (napomene/nazivi), da Excel ne napravi „jul.56”. */
+function localizeDecimalDots(value: string): string {
+  // Ne diraj ISO datume (…00.000Z) ni čiste vremenske oznake
+  if (/^\d{4}-\d{2}-\d{2}/.test(value.trim()) || /T\d{2}:\d{2}:\d{2}/.test(value)) {
+    return value
+  }
+  return value.replace(/(\d+)\.(\d+)/g, '$1,$2')
+}
+
 function escapeCsv(value: string): string {
-  if (/[;"\n\r]/.test(value)) return `"${value.replace(/"/g, '""')}"`
-  return value
+  const localized = localizeDecimalDots(value)
+  // Uvijek navodnici za tekst s zarezom / specijalnim znakovima (EU CSV)
+  if (/[;"\n\r,]/.test(localized) || /\d+[.,]\d+/.test(localized)) {
+    return `"${localized.replace(/"/g, '""')}"`
+  }
+  return localized
 }
 
 /**
@@ -15,7 +28,10 @@ export function formatCsvNumber(n: number): string {
   const rounded = Math.round(n * 1e6) / 1e6
   const raw = Number.isInteger(rounded)
     ? String(rounded)
-    : String(rounded).replace(/\.?0+$/, '').replace('.', ',')
+    : String(rounded)
+        .replace(/(\.\d*?[1-9])0+$/, '$1')
+        .replace(/\.0+$/, '')
+        .replace('.', ',')
   return `"${raw}"`
 }
 

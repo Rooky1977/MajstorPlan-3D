@@ -37,6 +37,7 @@ describe('formatCsvNumber', () => {
     expect(formatCsvNumber(8.5)).toBe('"8,5"')
     expect(formatCsvNumber(2)).toBe('"2"')
     expect(formatCsvNumber(0.08)).toBe('"0,08"')
+    expect(formatCsvNumber(7.56)).toBe('"7,56"')
   })
 })
 
@@ -48,6 +49,10 @@ describe('buildCsv', () => {
     expect(csv).toContain('Materijal;Jedinica')
     expect(csv).toContain('"0,08"')
     expect(csv).toContain('"7,56"')
+    // Nazivi profila u CSV: 2.0 → 2,0 (Excel ne smije vidjeti tačku kao datum)
+    expect(csv).toMatch(/80×80×2,0/)
+    expect(csv).not.toMatch(/80×80×2\.0/)
+    expect(csv).toContain('nabavka 9')
     // Numeričke kolone: zarez, u navodnicima (ne 1.68 kao datum)
     for (const line of csv.split('\n')) {
       if (!line.includes(';šipka;') && !line.includes(';kom;') && !line.includes(';m;')) continue

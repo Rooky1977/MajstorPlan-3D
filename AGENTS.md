@@ -9,6 +9,7 @@ Primjenjuj ih pri svakoj izmjeni proračuna, specifikacije, krojne liste, nacrta
 - **Zabranjeno** imati paralelne redove za isti element (npr. „2 kom stub” + „1 šipka stub”).
 - Količina **Ukupno** mora biti izvedena iz krojne liste / proračuna uz otpad, bez dvostrukog sabiranja.
 - Packing šipki: ako 2×170 cm staje u 600 cm → **1 šipka** (`stocksForPieces`), ne 2 nabavke.
+- Šipke (`šipka`): Ukupno = broj šipki iz kroja; ostatak na šipci = rezerva — **ne** kupuj +1 zbog % otpada (npr. 35×138 cm → 9 šipki, ne 10). Napomena „nabavka N” = kolona Ukupno.
 - Šina / jedinstveni komad (npr. 700 cm) → **1 kom** nabavke; `1 + 8%` otpada → Ukupno **1**, ne 2.
 - Implementacija: kalkulatori + `dedupePurchaseMaterials` / `syncStockMaterialsFromCutList` u `validateResult.ts`.
 

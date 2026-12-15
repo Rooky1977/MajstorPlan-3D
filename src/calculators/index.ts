@@ -25,6 +25,7 @@ export {
   recommendGateProfiles,
 } from './profileRecommend'
 export {
+  alignPurchaseNotesWithTotals,
   dedupePurchaseMaterials,
   normalizeMaterialLine,
   normalizeModuleResult,

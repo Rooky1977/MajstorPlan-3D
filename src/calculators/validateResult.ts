@@ -1,5 +1,5 @@
 import type { CutListItem, MaterialLine, ModuleResult } from '../types/project'
-import { stocksForPieces } from './labels'
+import { piecesPerStock, stocksForPieces } from './labels'
 import { roundPurchase, roundTo } from './waste'
 
 export interface ValidationIssue {
@@ -50,13 +50,24 @@ function isFinishedAccessory(m: MaterialLine): boolean {
 }
 
 /**
+ * Nabavka šipki = broj šipki iz packinga (krojna lista).
+ * Otpad % se prikazuje, ali ne kupuje dodatnu šipku — rezervu već daje ostatak na šipci.
+ */
+function stockPurchaseQty(cleanQty: number): number {
+  if (!(cleanQty > 0)) return 0
+  return Math.max(1, Math.round(cleanQty))
+}
+
+/**
  * Normalizira jednu liniju materijala:
  * - bez NaN/Infinity/negativa
  * - clean + waste = exactTotal (prikaz)
  * - Ukupno (totalQty) = nabavka (roundPurchase), ne ceil(1.08)→2
+ * - izuzetak šipka: Ukupno = cleanQty (packing), ne roundPurchase(clean+waste)
  */
 export function normalizeMaterialLine(line: MaterialLine): MaterialLine {
   const unit = sanitizeText(line.unit, 'kom') || 'kom'
+  const name = sanitizeText(line.name, 'Stavka') || 'Stavka'
   const cleanQty = roundTo(finiteNonNeg(line.cleanQty), 4)
   let wasteQty = roundTo(finiteNonNeg(line.wasteQty), 4)
   const wastePercent =
@@ -71,7 +82,9 @@ export function normalizeMaterialLine(line: MaterialLine): MaterialLine {
 
   const exactTotal = roundTo(cleanQty + wasteQty, 4)
   let totalQty: number
-  if (isPieceUnit(unit)) {
+  if (isStockUnit(unit, name)) {
+    totalQty = stockPurchaseQty(cleanQty)
+  } else if (isPieceUnit(unit)) {
     totalQty = roundPurchase(exactTotal, cleanQty)
   } else {
     const raw = finiteNonNeg(line.totalQty, exactTotal)
@@ -82,7 +95,7 @@ export function normalizeMaterialLine(line: MaterialLine): MaterialLine {
   return {
     ...line,
     id: sanitizeText(line.id, 'item') || 'item',
-    name: sanitizeText(line.name, 'Stavka') || 'Stavka',
+    name,
     unit,
     cleanQty,
     wasteQty,
@@ -126,7 +139,16 @@ export function validateMaterialLine(line: MaterialLine): ValidationIssue[] {
   }
   if (Number.isFinite(line.cleanQty) && Number.isFinite(line.wasteQty) && Number.isFinite(line.totalQty)) {
     const exact = line.cleanQty + line.wasteQty
-    if (isPieceUnit(line.unit)) {
+    if (isStockUnit(line.unit, line.name)) {
+      const expected = stockPurchaseQty(line.cleanQty)
+      if (line.totalQty !== expected) {
+        issues.push({
+          code: 'purchase_mismatch',
+          path: `${path}.totalQty`,
+          message: `Ukupno ${line.totalQty} ≠ packing šipki ${expected} (čisto ${line.cleanQty})`,
+        })
+      }
+    } else if (isPieceUnit(line.unit)) {
       const expected = roundPurchase(exact, line.cleanQty)
       if (line.totalQty !== expected) {
         issues.push({
@@ -259,13 +281,77 @@ export function syncStockMaterialsFromCutList(
     const wastePercent = m.wastePercent ?? 0
     const cleanQty = roundTo(fromCut, 4)
     const wasteQty = roundTo(cleanQty * (wastePercent / 100), 4)
-    const exactTotal = roundTo(cleanQty + wasteQty, 4)
     return {
       ...m,
       cleanQty,
       wasteQty,
-      totalQty: roundPurchase(exactTotal, cleanQty),
+      // Packing ostatak = prakticna rezerva; ne kupuj dodatnu šipku zbog % otpada
+      totalQty: stockPurchaseQty(cleanQty),
     }
+  })
+}
+
+/**
+ * Napomena „nabavka N” mora odgovarati koloni Ukupno (totalQty) nakon sync-a sa krojnom listom.
+ */
+export function alignPurchaseNotesWithTotals(
+  materials: MaterialLine[],
+  cutList: CutListItem[],
+): MaterialLine[] {
+  return materials.map((m) => {
+    const base = purchaseProfileBase(m.name)
+    const related = cutList.filter((c) => purchaseProfileBase(c.label) === base)
+    let note = m.note
+
+    if (m.id === 'slats' && isStockUnit(m.unit, m.name)) {
+      const fillCut = related.find((c) => /ispuna/i.test(c.label))
+      if (fillCut) {
+        const orient = note?.includes('horizontalno')
+          ? 'horizontalno'
+          : note?.includes('vertikalno')
+            ? 'vertikalno'
+            : null
+        const orientSuffix = orient ? ` (${orient})` : ''
+        note = `${fillCut.count}× L=${fillCut.lengthCm} cm · ${m.cleanQty} šipki × ${fillCut.fromStockCm} cm${orientSuffix} · nabavka ${m.totalQty}`
+        return { ...m, note: sanitizeText(note) }
+      }
+    }
+
+    if (m.id === 'post-stock' && isStockUnit(m.unit, m.name)) {
+      const postCut = related.find((c) => /stub/i.test(c.label))
+      if (postCut) {
+        const per = piecesPerStock(postCut.lengthCm, postCut.fromStockCm)
+        note = `${postCut.count}× stub L=${postCut.lengthCm} cm · ${per} kom/šipka · nabavka ${m.totalQty}`
+        return { ...m, note: sanitizeText(note) }
+      }
+    }
+
+    if (m.id === 'frame-bars' && isStockUnit(m.unit, m.name)) {
+      const hCount = related
+        .filter((c) => /horizontal/i.test(c.label))
+        .reduce((s, c) => s + c.count, 0)
+      const vCount = related
+        .filter((c) => /vertical|vertikal/i.test(c.label))
+        .reduce((s, c) => s + c.count, 0)
+      if (hCount > 0 || vCount > 0) {
+        note = `Ram: ${hCount}×H + ${vCount}×V · nabavka ${m.totalQty} šipki`
+        return { ...m, note: sanitizeText(note) }
+      }
+    }
+
+    if (note) {
+      let updated = note.replace(
+        /nabavka\s+\d+(?:[.,]\d+)?(\s*šipk\w*)?/gi,
+        (_, suf: string) => `nabavka ${m.totalQty}${suf ?? ''}`,
+      )
+      updated = updated.replace(
+        /(Tačno\s+)([\d.,]+)(\s+kom\s*·\s*nabavka\s+)\d+(?:[.,]\d+)?/i,
+        `$1$2$3${m.totalQty}`,
+      )
+      if (updated !== note) note = updated
+    }
+
+    return note !== m.note ? { ...m, note: sanitizeText(note) } : m
   })
 }
 
@@ -344,6 +430,7 @@ export function normalizeModuleResult(result: ModuleResult): ModuleResult {
   )
   materials = dedupePurchaseMaterials(materials)
   materials = syncStockMaterialsFromCutList(materials, cutList).map(normalizeMaterialLine)
+  materials = alignPurchaseNotesWithTotals(materials, cutList)
   materials = dedupePurchaseMaterials(materials)
 
   const summary = (result.summary ?? []).map((s) => sanitizeText(s)).filter(Boolean)
