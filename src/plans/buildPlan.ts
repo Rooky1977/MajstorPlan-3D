@@ -2,6 +2,7 @@ import { moduleLabel, pipeLabel, roundTo } from '../calculators'
 import { gateFenceGeometry } from '../calculators/gateFence'
 import { recommendGateProfiles } from '../calculators/profileRecommend'
 import type { ModuleResult, ProjectState } from '../types/project'
+import { sanitizeProjectPlan } from './sanitizePlan'
 import type { PlanDimension, PlanShape, PlanView, ProjectPlan } from './types'
 
 /** Tehnički crno-bijeli katalog stil. */
@@ -151,14 +152,13 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
   const dims: PlanDimension[] = [
     dimH('w-open', post, post + opening, 0, -38, opening, 'Otvor'),
     dimV('h-total', 0, H, 0, -56, H, 'Visina'),
-    dimH('post-w', 0, post, 0, -18, roundTo(post), 'Stub'),
+    dimH('post-w', 0, post, 0, -72, roundTo(post), 'Stub'),
   ]
   if (p.mode !== 'fence') {
     dims.push(dimH('leaf', post, post + Math.min(leafW, opening), H, 38, roundTo(leafW), 'Krilo'))
   }
   if (slats > 0 && pitch > 0) {
-    const firstSlatX = (isSliding ? post : post + clearance) + fp
-    dims.push(dimV('pitch', H - fp - pitch, H - fp, firstSlatX, -22, roundTo(pitch), 'Korak'))
+    dims.push(dimV('pitch', H - fp - pitch, H - fp, 0, -72, roundTo(pitch), 'Korak'))
   }
 
   const front: PlanView = {
@@ -426,9 +426,9 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
       contentHeightCm: stackTop + 8,
       shapes: sideShapes,
       dimensions: [
-        dimH('side-rail', railX, railX + railOuter, railY, -16, railOuter, 'Šina Ø'),
-        dimH('side-wheel', wheelCx - wheelR, wheelCx + wheelR, wheelCy + wheelR, 16, wheelD, 'Točkić Ø'),
-        dimV('side-stack', 0, stackTop, railX + railOuter, 20, roundTo(stackTop), 'Sklop'),
+        dimH('side-rail', railX, railX + railOuter, railY, -32, railOuter, 'Šina'),
+        dimH('side-wheel', wheelCx - wheelR, wheelCx + wheelR, wheelCy + wheelR, 32, wheelD, 'Točkić Ø'),
+        dimV('side-stack', 0, stackTop, railX + railOuter, 32, roundTo(stackTop), 'Sklop'),
       ],
     }
 
@@ -525,9 +525,9 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
       contentHeightCm: detTop + 10,
       shapes: detailShapes,
       dimensions: [
-        dimH('det-span', axle0, axle1, detBeamY + detBeamH, 16, axleSpan, 'Osovine'),
-        dimH('det-wheel', axle0 - detWheelR, axle0 + detWheelR, detWheelCy, -14, detWheelD, 'Točkić Ø'),
-        dimV('det-stack', 0, detTop, beamX - 4 + railW, 16, roundTo(detTop), 'Sklop'),
+        dimH('det-span', axle0, axle1, detBeamY + detBeamH, 32, axleSpan, 'Osovine'),
+        dimH('det-wheel', axle0 - detWheelR, axle0 + detWheelR, detWheelCy, -32, detWheelD, 'Točkić Ø'),
+        dimV('det-stack', 0, detTop, beamX - 4 + railW, 32, roundTo(detTop), 'Sklop'),
       ],
     }
     return [front, top, side, detail]
@@ -618,10 +618,10 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
     contentHeightCm: totalH,
     shapes: frontShapes,
     dimensions: [
-      dimH('w', 0, W, 0, -28, W, 'Širina'),
-      dimV('h-body', 0, H, 0, -28, H, 'Visina tijela'),
-      dimH('fb-w', fx, fx + fw, fy + fh / 2, 16, fw, 'Ložište širina'),
-      dimV('fb-h', fy, fy + fh, fx, -16, fh, 'Ložište visina'),
+      dimH('w', 0, W, 0, -36, W, 'Širina'),
+      dimV('h-body', 0, H, 0, -36, H, 'Visina tijela'),
+      dimH('fb-w', fx, fx + fw, 0, -52, fw, 'Ložište širina'),
+      dimV('fb-h', fy, fy + fh, 0, -52, fh, 'Ložište visina'),
     ],
   }
 
@@ -666,9 +666,9 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
     contentHeightCm: totalH,
     shapes: sideShapes,
     dimensions: [
-      dimH('d', 0, D, 0, -28, D, 'Dubina'),
-      dimV('h', 0, H, 0, -28, H, 'Visina'),
-      dimH('fd', D - p.fireboxDepthCm, D, fy + fh + 10, 18, p.fireboxDepthCm, 'Dubina ložišta'),
+      dimH('d', 0, D, 0, -36, D, 'Dubina'),
+      dimV('h', 0, H, 0, -36, H, 'Visina'),
+      dimH('fd', D - p.fireboxDepthCm, D, 0, -52, p.fireboxDepthCm, 'Dubina ložišta'),
     ],
   }
 
@@ -849,7 +849,7 @@ export function buildProjectPlan(state: ProjectState, result: ModuleResult): Pro
   const paramNotes =
     state.moduleId === 'gateFence' ? buildGateParamRows(state) : result.summary.slice(0, 6)
 
-  return {
+  return sanitizeProjectPlan({
     projectName: state.name,
     moduleId: state.moduleId,
     moduleLabel: moduleLabel(state.moduleId),
@@ -859,5 +859,5 @@ export function buildProjectPlan(state: ProjectState, result: ModuleResult): Pro
     cutList: result.cutList,
     views,
     scaleNote: 'kote u cm · tehnički katalog / inženjerski nacrt · SSOT parametri',
-  }
+  })
 }

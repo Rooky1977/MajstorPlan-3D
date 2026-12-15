@@ -1,0 +1,3 @@
+# MajstorPlan 3D
+
+Slijedi pravila u `AGENTS.md` za sve module: validacija proračuna/krojne liste (`normalizeModuleResult`), čistoća nacrta/oznaka (`sanitizeProjectPlan`), Ø samo za okrugle elemente, kote izvan geometrije, bez AI u runtimeu.

@@ -2,6 +2,7 @@ import type { ModuleId, ModuleResult, ProjectState } from '../types/project'
 import { calcFireplace, fireplaceGeometry } from './fireplace'
 import { calcGateFence, gateFenceGeometry } from './gateFence'
 import { calcPainting, paintingGeometry } from './painting'
+import { normalizeModuleResult } from './validateResult'
 
 export { calcFireplace, fireplaceGeometry } from './fireplace'
 export { calcGateFence, gateFenceGeometry } from './gateFence'
@@ -23,20 +24,31 @@ export {
   profilesMatchRecommendation,
   recommendGateProfiles,
 } from './profileRecommend'
+export {
+  normalizeMaterialLine,
+  normalizeModuleResult,
+  validateMaterialLine,
+  validateModuleResult,
+} from './validateResult'
 
 export function computeModuleResult(state: ProjectState): ModuleResult {
+  let raw: ModuleResult
   switch (state.moduleId) {
     case 'gateFence':
-      return calcGateFence(state.gateFence)
+      raw = calcGateFence(state.gateFence)
+      break
     case 'fireplace':
-      return calcFireplace(state.fireplace)
+      raw = calcFireplace(state.fireplace)
+      break
     case 'painting':
-      return calcPainting(state.painting)
+      raw = calcPainting(state.painting)
+      break
     default: {
       const _exhaustive: never = state.moduleId
       return _exhaustive
     }
   }
+  return normalizeModuleResult(raw)
 }
 
 export function computeGeometry(state: ProjectState) {

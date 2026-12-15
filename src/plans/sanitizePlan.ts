@@ -1,0 +1,171 @@
+import type { PlanDimension, PlanShape, PlanView, ProjectPlan } from './types'
+
+const MIN_OUTSIDE_OFFSET = 28
+
+/** Ø je dozvoljen samo za okrugle / cilindrične elemente. */
+const ROUND_LABEL_RE =
+  /točkić|tockic|točkic|wheel|hub|cilindar|cylinder|okrugl|round|prečnik|precnik/i
+
+function isRoundElementLabel(label: string | undefined): boolean {
+  if (!label) return false
+  return ROUND_LABEL_RE.test(label.normalize('NFC'))
+}
+
+/** Ukloni Ø iz oznaka koje nisu za okrugle elemente (npr. „Šina Ø”). */
+export function sanitizeDimensionLabel(label: string | undefined): string | undefined {
+  if (!label) return label
+  const trimmed = label.normalize('NFC').replace(/\s+/g, ' ').trim()
+  if (!trimmed) return undefined
+  const hasDia = /[Øø]|diameter/i.test(trimmed)
+  if (!hasDia) return trimmed
+  if (isRoundElementLabel(trimmed)) {
+    return trimmed.replace(/ø/g, 'Ø')
+  }
+  return trimmed
+    .replace(/\s*[Øø]\s*/g, ' ')
+    .replace(/diameter/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function finiteNonNeg(n: number): number {
+  if (!Number.isFinite(n) || n < 0) return 0
+  return n
+}
+
+/**
+ * Gura kote izvan geometrije: |offset| mora biti dovoljno velik
+ * da produžne/kotne linije ne siječu ispunu/cigle/oznake.
+ */
+export function ensureOutsideOffset(dim: PlanDimension): PlanDimension {
+  const sign = dim.offset === 0 ? (dim.orientation === 'h' ? -1 : -1) : Math.sign(dim.offset) || -1
+  const mag = Math.abs(dim.offset)
+  const next = mag < MIN_OUTSIDE_OFFSET ? sign * MIN_OUTSIDE_OFFSET : dim.offset
+  return { ...dim, offset: next, valueCm: finiteNonNeg(dim.valueCm) }
+}
+
+export function sanitizeDimension(dim: PlanDimension): PlanDimension {
+  const withOffset = ensureOutsideOffset(dim)
+  return {
+    ...withOffset,
+    id: dim.id || 'dim',
+    label: sanitizeDimensionLabel(dim.label),
+    x1: Number.isFinite(dim.x1) ? dim.x1 : 0,
+    y1: Number.isFinite(dim.y1) ? dim.y1 : 0,
+    x2: Number.isFinite(dim.x2) ? dim.x2 : 0,
+    y2: Number.isFinite(dim.y2) ? dim.y2 : 0,
+  }
+}
+
+/** Jedan aktivan set kota po id — bez duplikata koji se sijeku. */
+export function dedupeDimensions(dims: PlanDimension[]): PlanDimension[] {
+  const seen = new Set<string>()
+  const out: PlanDimension[] = []
+  for (const d of dims) {
+    if (seen.has(d.id)) continue
+    seen.add(d.id)
+    out.push(d)
+  }
+  return out
+}
+
+function shapeBounds(shapes: PlanShape[]): {
+  minX: number
+  minY: number
+  maxX: number
+  maxY: number
+} {
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (const s of shapes) {
+    if (s.kind === 'rect') {
+      minX = Math.min(minX, s.x)
+      minY = Math.min(minY, s.y)
+      maxX = Math.max(maxX, s.x + s.w)
+      maxY = Math.max(maxY, s.y + s.h)
+    } else if (s.kind === 'circle') {
+      minX = Math.min(minX, s.cx - s.r)
+      minY = Math.min(minY, s.cy - s.r)
+      maxX = Math.max(maxX, s.cx + s.r)
+      maxY = Math.max(maxY, s.cy + s.r)
+    } else if (s.kind === 'line') {
+      minX = Math.min(minX, s.x1, s.x2)
+      minY = Math.min(minY, s.y1, s.y2)
+      maxX = Math.max(maxX, s.x1, s.x2)
+      maxY = Math.max(maxY, s.y1, s.y2)
+    } else if (s.kind === 'poly') {
+      for (const p of s.points) {
+        minX = Math.min(minX, p.x)
+        minY = Math.min(minY, p.y)
+        maxX = Math.max(maxX, p.x)
+        maxY = Math.max(maxY, p.y)
+      }
+    } else if (s.kind === 'text') {
+      minX = Math.min(minX, s.x)
+      minY = Math.min(minY, s.y)
+      maxX = Math.max(maxX, s.x)
+      maxY = Math.max(maxY, s.y)
+    }
+  }
+  if (!Number.isFinite(minX)) {
+    return { minX: 0, minY: 0, maxX: 0, maxY: 0 }
+  }
+  return { minX, minY, maxX, maxY }
+}
+
+/**
+ * Ako je kota unutar bounding box-a objekta (offset vodi liniju kroz tijelo),
+ * gurni je van. Radi za H i V kote.
+ */
+export function pushDimsOutsideGeometry(
+  dims: PlanDimension[],
+  shapes: PlanShape[],
+): PlanDimension[] {
+  const b = shapeBounds(shapes)
+  return dims.map((d) => {
+    if (d.orientation === 'h') {
+      const yLine = d.y1 + d.offset
+      if (yLine >= b.minY - 2 && yLine <= b.maxY + 2) {
+        const preferAbove = Math.abs(d.offset) > 0 ? d.offset < 0 : true
+        const offset = preferAbove
+          ? -(MIN_OUTSIDE_OFFSET + 8)
+          : MIN_OUTSIDE_OFFSET + 8
+        return { ...d, offset }
+      }
+    } else {
+      const xLine = d.x1 + d.offset
+      if (xLine >= b.minX - 2 && xLine <= b.maxX + 2) {
+        const preferLeft = Math.abs(d.offset) > 0 ? d.offset < 0 : true
+        const offset = preferLeft
+          ? -(MIN_OUTSIDE_OFFSET + 8)
+          : MIN_OUTSIDE_OFFSET + 8
+        return { ...d, offset }
+      }
+    }
+    return d
+  })
+}
+
+export function sanitizePlanView(view: PlanView): PlanView {
+  let dimensions = dedupeDimensions(view.dimensions.map(sanitizeDimension))
+  dimensions = pushDimsOutsideGeometry(dimensions, view.shapes).map(sanitizeDimension)
+  return {
+    ...view,
+    contentWidthCm: finiteNonNeg(view.contentWidthCm) || 1,
+    contentHeightCm: finiteNonNeg(view.contentHeightCm) || 1,
+    dimensions,
+  }
+}
+
+/** Sanitizacija cijelog nacrta — svi moduli. */
+export function sanitizeProjectPlan(plan: ProjectPlan): ProjectPlan {
+  return {
+    ...plan,
+    views: plan.views.map(sanitizePlanView),
+    materials: plan.materials,
+    cutList: plan.cutList,
+    summary: plan.summary.filter(Boolean),
+  }
+}
