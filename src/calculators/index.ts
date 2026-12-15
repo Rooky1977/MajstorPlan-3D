@@ -29,8 +29,11 @@ export {
 } from './waste'
 export {
   appendConcreteBagsNote,
+  appendMortarBagsNote,
   concreteBagsNote,
   estimateConcreteBags,
+  estimateMortarBags,
+  mortarBagsNote,
 } from './concreteBags'
 export { brickLabel, pipeLabel, piecesPerStock, slatLabel, stocksForPieces } from './labels'
 export {

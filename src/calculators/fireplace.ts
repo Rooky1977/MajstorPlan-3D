@@ -13,7 +13,7 @@ import {
   OUTDOOR_GRILL_PRESET,
   SIDE_TABLE_PRESET,
 } from '../types/project'
-import { appendConcreteBagsNote } from './concreteBags'
+import { appendConcreteBagsNote, appendMortarBagsNote } from './concreteBags'
 import { brickLabel } from './labels'
 import { ceilPieces, roundTo, withWaste } from './waste'
 
@@ -418,27 +418,33 @@ export function calcFireplace(p: FireplaceParams): ModuleResult {
     note: `Pod + bokovi + leđa ložišta ${roundTo(p.fireboxWidthCm)}×${roundTo(p.fireboxDepthCm)}×${roundTo(p.fireboxHeightCm)} cm`,
   })
 
+  const mortarTotalM3 = roundTo(mortarWaste.totalQty, 3)
   materials.push({
     id: 'mortar',
     name: `Malter / vezivo (fuga ${p.jointCm} cm)`,
     unit: 'm³',
     cleanQty: roundTo(mortarWaste.cleanQty, 3),
     wasteQty: roundTo(mortarWaste.wasteQty, 3),
-    totalQty: roundTo(mortarWaste.totalQty, 3),
+    totalQty: mortarTotalM3,
     wastePercent: p.wastePercent,
-    note: 'Obični malter za ciglu/blok (~22% volumena cigle)',
+    note: appendMortarBagsNote(
+      'Obični malter za ciglu/blok (~22% volumena cigle)',
+      mortarTotalM3,
+      'ordinary',
+    ),
   })
 
   if (fireMortarWaste.cleanQty > 0) {
+    const fireMortarTotalM3 = roundTo(fireMortarWaste.totalQty, 3)
     materials.push({
       id: 'fire-mortar',
       name: 'Vatrostalni malter (šamot)',
       unit: 'm³',
       cleanQty: roundTo(fireMortarWaste.cleanQty, 3),
       wasteQty: roundTo(fireMortarWaste.wasteQty, 3),
-      totalQty: roundTo(fireMortarWaste.totalQty, 3),
+      totalQty: fireMortarTotalM3,
       wastePercent: p.wastePercent,
-      note: 'Za oblogu ložišta',
+      note: appendMortarBagsNote('Za oblogu ložišta', fireMortarTotalM3, 'refractory'),
     })
   }
 

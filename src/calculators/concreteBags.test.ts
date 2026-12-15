@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_FIREPLACE, DEFAULT_GATE_FENCE, DEFAULT_SLIDING_GATE } from '../types/project'
 import {
   appendConcreteBagsNote,
+  appendMortarBagsNote,
   concreteBagsNote,
   estimateConcreteBags,
+  estimateMortarBags,
+  MORTAR_YIELD_M3_PER_25KG,
   READY_MIX_YIELD_M3_PER_25KG,
 } from './concreteBags'
 import { applyLambGrillPreset, calcFireplace } from './fireplace'
@@ -62,5 +65,25 @@ describe('concrete bags on module specs', () => {
     expect(line.note).toMatch(/Ploča \d+×\d+×\d+ cm/)
     expect(line.note).toMatch(/vreća gotovog betona 25 kg/)
     expect(line.note).toMatch(/50 kg/)
+  })
+})
+
+describe('mortar bags', () => {
+  it('estimates ordinary and refractory 25 kg bags from m³', () => {
+    const ord = estimateMortarBags(1, 'ordinary')
+    expect(ord.bags25).toBe(ceilPieces(1 / MORTAR_YIELD_M3_PER_25KG))
+    const fire = estimateMortarBags(0.5, 'refractory')
+    expect(fire.bags25).toBeGreaterThan(0)
+    expect(appendMortarBagsNote('fuga', 0.2, 'ordinary')).toMatch(/vreća maltera 25 kg/)
+  })
+
+  it('fireplace mortar lines include bag notes', () => {
+    const p = applyLambGrillPreset(DEFAULT_FIREPLACE, { lambSpit: true })
+    const result = calcFireplace(p)
+    const mortar = result.materials.find((m) => m.id === 'mortar')!
+    const fire = result.materials.find((m) => m.id === 'fire-mortar')!
+    expect(mortar.note).toMatch(/vreća maltera 25 kg/)
+    expect(mortar.note).toMatch(/okvirno|deklaracije/)
+    expect(fire.note).toMatch(/vatrostalnog maltera 25 kg/)
   })
 })

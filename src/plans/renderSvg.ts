@@ -76,8 +76,10 @@ function renderDimension(d: PlanDimension): string {
   const midY = (d.y1 + d.y2) / 2
   const top = Math.min(d.y1, d.y2)
   const bottom = Math.max(d.y1, d.y2)
-  const labelX = x + (d.offset >= 0 ? 12 : -12)
-  const anchor = d.offset >= 0 ? 'start' : 'end'
+  // Lijeve V-kote: tekst prema geometriji (unutra), da se ne siječe na rubu okvira
+  const labelTowardBody = d.offset < 0
+  const labelX = x + (labelTowardBody ? 10 : 12)
+  const anchor = labelTowardBody || d.offset >= 0 ? 'start' : 'end'
   const plateX = anchor === 'start' ? labelX - 2 : labelX - labelW + 2
   return `
     <g class="dim" id="${esc(d.id)}">

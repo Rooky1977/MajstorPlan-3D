@@ -554,7 +554,12 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
   const slabD = layout.includeSlab ? layout.slabWidthCm : D
   const fw = layout.fireboxWidthCm
   const fh = layout.fireboxHeightCm
-  const bodyX = layout.includeSlab ? Math.max(0, (slabL - overallW) / 2) : 0
+  /** Prostor za lijeve V-kote („Visina tijela …”) unutar okvira. */
+  const LEFT_PAD = 78
+  const RIGHT_PAD = 52
+  const bodyX0 = layout.includeSlab ? Math.max(0, (slabL - overallW) / 2) : 0
+  const bodyX = LEFT_PAD + bodyX0
+  const slabX = LEFT_PAD
   const fx = bodyX + (W - fw) / 2
   const fy = slabT + 20
   const chimW = layout.chimneyOuterCm
@@ -568,7 +573,7 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
     frontShapes.push({
       kind: 'rect',
       id: 'slab',
-      x: 0,
+      x: slabX,
       y: 0,
       w: slabL,
       h: slabT,
@@ -686,7 +691,9 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
     })
   }
 
-  const frontWidth = Math.max(slabL, overallW + bodyX)
+  const geomRight = Math.max(slabX + slabL, bodyX + overallW)
+  const frontWidth = geomRight + RIGHT_PAD
+  const leftDimX = bodyX
   const front: PlanView = {
     id: 'front',
     title: '1 — Prednji izgled',
@@ -696,11 +703,15 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
     dimensions: [
       dimH('w-overall', bodyX, bodyX + overallW, 0, -40, overallW, 'Sklop'),
       dimH('w-body', bodyX, bodyX + W, slabT, -58, W, 'Tijelo'),
-      dimV('h-body', slabT, slabT + H, 0, -40, H, 'Visina tijela'),
+      // V-kote uz lijevi rub tijela; offset ostaje unutar LEFT_PAD
+      dimV('h-body', slabT, slabT + H, leftDimX, -36, H, 'Visina tijela'),
       dimH('fb-w', fx, fx + fw, 0, -76, fw, 'Ložište'),
-      dimV('fb-h', fy, fy + fh, 0, -58, fh, 'Ložište H'),
+      dimV('fb-h', fy, fy + fh, leftDimX, -54, fh, 'Ložište H'),
       ...(layout.includeSlab
-        ? [dimH('slab-l', 0, slabL, 0, -94, slabL, 'Ploča L'), dimV('slab-t', 0, slabT, frontWidth, 40, slabT, 'Ploča')]
+        ? [
+            dimH('slab-l', slabX, slabX + slabL, 0, -94, slabL, 'Ploča L'),
+            dimV('slab-t', 0, slabT, frontWidth - RIGHT_PAD / 2, 36, slabT, 'Ploča'),
+          ]
         : []),
       ...(layout.sideTable
         ? [dimH('table-w', bodyX + W, bodyX + W + tableW, slabT, -58, tableW, 'Stolić')]
@@ -708,13 +719,16 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
     ],
   }
 
-  const sideBodyX = layout.includeSlab ? Math.max(0, (slabD - D) / 2) : 0
+  const SIDE_LEFT = 70
+  const sideBodyX0 = layout.includeSlab ? Math.max(0, (slabD - D) / 2) : 0
+  const sideBodyX = SIDE_LEFT + sideBodyX0
+  const sideSlabX = SIDE_LEFT
   const sideShapes: PlanShape[] = []
   if (layout.includeSlab) {
     sideShapes.push({
       kind: 'rect',
       id: 'side-slab',
-      x: 0,
+      x: sideSlabX,
       y: 0,
       w: slabD,
       h: slabT,
@@ -758,7 +772,7 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
     },
   )
 
-  const sideWidth = Math.max(slabD, D + sideBodyX)
+  const sideWidth = Math.max(sideSlabX + slabD, sideBodyX + D) + 48
   const side: PlanView = {
     id: 'side',
     title: '2 — Bočni izgled / presjek',
@@ -767,7 +781,7 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
     shapes: sideShapes,
     dimensions: [
       dimH('d', sideBodyX, sideBodyX + D, 0, -40, D, 'Dubina'),
-      dimV('h', slabT, slabT + H, 0, -40, H, 'Visina'),
+      dimV('h', slabT, slabT + H, sideBodyX, -36, H, 'Visina'),
       dimH(
         'fd',
         sideBodyX + D - layout.fireboxDepthCm,
@@ -778,7 +792,7 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
         'Dubina ložišta',
       ),
       ...(layout.includeSlab
-        ? [dimH('slab-d', 0, slabD, 0, -76, slabD, 'Ploča')]
+        ? [dimH('slab-d', sideSlabX, sideSlabX + slabD, 0, -76, slabD, 'Ploča')]
         : []),
     ],
   }

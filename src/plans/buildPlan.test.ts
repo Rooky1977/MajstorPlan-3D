@@ -62,6 +62,31 @@ describe('project plan builder', () => {
     )
   })
 
+  it('fireplace front left height dims stay inside content frame', () => {
+    const project = baseProject({
+      moduleId: 'fireplace',
+      fireplace: {
+        ...DEFAULT_FIREPLACE,
+        lambSpit: true,
+        sideTable: true,
+        includeSlab: true,
+        fireboxWidthCm: 130,
+        widthCm: 180,
+        sideTableWidthCm: 100,
+      },
+    })
+    const plan = buildProjectPlan(project, computeModuleResult(project))
+    const front = plan.views.find((v) => v.id === 'front')!
+    const hBody = front.dimensions.find((d) => d.id === 'h-body')!
+    const fbH = front.dimensions.find((d) => d.id === 'fb-h')!
+    const hBodyLineX = hBody.x1 + hBody.offset
+    const fbLineX = fbH.x1 + fbH.offset
+    expect(hBodyLineX).toBeGreaterThanOrEqual(20)
+    expect(fbLineX).toBeGreaterThanOrEqual(10)
+    expect(hBodyLineX).toBeLessThan(front.contentWidthCm)
+    expect(fbLineX).toBeLessThan(front.contentWidthCm)
+  })
+
   it('builds painting plan/elevation', () => {
     const project = baseProject({ moduleId: 'painting' })
     const plan = buildProjectPlan(project, computeModuleResult(project))
