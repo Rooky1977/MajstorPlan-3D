@@ -167,5 +167,10 @@ export function sanitizeProjectPlan(plan: ProjectPlan): ProjectPlan {
     materials: plan.materials,
     cutList: plan.cutList,
     summary: plan.summary.filter(Boolean),
+    catalogHeaders: plan.catalogHeaders?.filter(Boolean),
+    catalogRows: plan.catalogRows
+      ?.map((row) => row.map((cell) => String(cell ?? '').trim()))
+      .filter((row) => row.some((cell) => cell.length > 0)),
+    heroCaption: plan.heroCaption?.trim() || undefined,
   }
 }

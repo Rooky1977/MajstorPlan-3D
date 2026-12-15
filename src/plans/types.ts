@@ -90,6 +90,9 @@ export interface PlanView {
   dimensions: PlanDimension[]
 }
 
+/** Red u katalog-tabeli (kao KIT / R1 / temelj u tehničkom listu). */
+export type CatalogRow = string[]
+
 export interface ProjectPlan {
   projectName: string
   moduleId: ModuleId
@@ -100,4 +103,10 @@ export interface ProjectPlan {
   cutList: CutListItem[]
   views: PlanView[]
   scaleNote: string
+  /** Zaglavlja katalog-tabele (FAAC-stil). */
+  catalogHeaders?: string[]
+  /** Redovi katalog-tabele — aktivni projekat + orijentacione klase. */
+  catalogRows?: CatalogRow[]
+  /** Potpis ispod hero 3D trake. */
+  heroCaption?: string
 }

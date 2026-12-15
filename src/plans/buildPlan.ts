@@ -1,10 +1,17 @@
 import { moduleLabel, pipeLabel, roundTo } from '../calculators'
 import { resolveFireplaceLayout } from '../calculators/fireplace'
-import { gateFenceGeometry } from '../calculators/gateFence'
+import {
+  concreteVolumeM3,
+  effectiveStripDepthCm,
+  effectiveStripWidthCm,
+  foundationStripLengthCm,
+  gateFenceGeometry,
+  postCount,
+} from '../calculators/gateFence'
 import { recommendGateProfiles } from '../calculators/profileRecommend'
 import type { ModuleResult, ProjectState } from '../types/project'
 import { sanitizeProjectPlan } from './sanitizePlan'
-import type { PlanDimension, PlanShape, PlanView, ProjectPlan } from './types'
+import type { CatalogRow, PlanDimension, PlanShape, PlanView, ProjectPlan } from './types'
 
 /** Tehnički crno-bijeli katalog stil. */
 const INK = '#111111'
@@ -150,12 +157,16 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
     })
   }
 
+  const r2Cm = isSliding ? roundTo(Math.max(opening / 3, rail - opening)) : 0
   const dims: PlanDimension[] = [
-    dimH('w-open', post, post + opening, 0, -38, opening, 'Otvor'),
+    dimH('w-open', post, post + opening, 0, -38, opening, isSliding ? 'R1' : 'Otvor'),
     // Visina: van lijeve ivice (produžne linije), ne kroz vertikalnu ispunu
     dimV('h-total', 0, H, 0, -88, H, 'Visina'),
     dimH('post-w', 0, post, 0, -72, roundTo(post), 'Stub'),
   ]
+  if (isSliding && r2Cm > 0) {
+    dims.push(dimH('r2-counter', post + opening, post + opening + Math.min(r2Cm, rail * 0.35), H, 58, r2Cm, 'R2'))
+  }
   if (p.mode !== 'fence') {
     dims.push(dimH('leaf', post, post + Math.min(leafW, opening), H, 38, roundTo(leafW), 'Krilo'))
   }
@@ -536,9 +547,111 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
         dimV('det-stack', 0, detTop, beamX - 4 + railW, 32, roundTo(detTop), 'Sklop'),
       ],
     }
-    return [front, top, side, detail]
+    return [front, top, buildGateFoundationSection(state), side, detail]
   }
   return [front, top]
+}
+
+/** Presjek betonskog temelja ispod šine — FAAC katalog stil (armatura + A/B/C). */
+function buildGateFoundationSection(state: ProjectState): PlanView {
+  const p = state.gateFence
+  const A = Math.max(40, foundationStripLengthCm(p) || p.widthCm * 2)
+  const B = effectiveStripWidthCm(p)
+  const C = effectiveStripDepthCm(p)
+  const ink = INK
+  const secW = Math.max(B, 48)
+  const padX = 28
+  const groundY = C + 18
+  const blockX = padX
+  const blockY = 18
+  const shapes: PlanShape[] = [
+    {
+      kind: 'rect',
+      id: 'found-block',
+      x: blockX,
+      y: blockY,
+      w: secW,
+      h: C,
+      fill: '#ffffff',
+      stroke: ink,
+      strokeWidth: 1.6,
+      hatch: 'concrete',
+      label: 'Temelj',
+    },
+    {
+      kind: 'line',
+      id: 'found-top-bar',
+      x1: blockX + 6,
+      y1: blockY + C * 0.28,
+      x2: blockX + secW - 6,
+      y2: blockY + C * 0.28,
+      stroke: ink,
+      strokeWidth: 1.8,
+    },
+    {
+      kind: 'line',
+      id: 'found-bot-bar',
+      x1: blockX + 6,
+      y1: blockY + C * 0.72,
+      x2: blockX + secW - 6,
+      y2: blockY + C * 0.72,
+      stroke: ink,
+      strokeWidth: 1.8,
+    },
+    {
+      kind: 'text',
+      id: 'found-top-label',
+      x: blockX + secW / 2,
+      y: blockY + C * 0.28 - 3,
+      text: 'gornja armatura Ø14',
+      size: 10,
+      anchor: 'middle',
+    },
+    {
+      kind: 'text',
+      id: 'found-bot-label',
+      x: blockX + secW / 2,
+      y: blockY + C * 0.72 + 8,
+      text: 'donja armatura Ø14',
+      size: 10,
+      anchor: 'middle',
+    },
+    {
+      kind: 'rect',
+      id: 'found-bracket',
+      x: blockX + secW / 2 - 7,
+      y: blockY + C,
+      w: 14,
+      h: 6,
+      fill: FILL_STEEL,
+      stroke: ink,
+      strokeWidth: 1.3,
+      hatch: 'steel',
+    },
+    {
+      kind: 'line',
+      id: 'found-ground',
+      x1: 8,
+      y1: groundY,
+      x2: padX + secW + 36,
+      y2: groundY,
+      stroke: ink,
+      strokeWidth: 1.1,
+      dash: '3 2',
+    },
+  ]
+  return {
+    id: 'foundation',
+    title: '3 — Presjek temelja (armatura)',
+    contentWidthCm: padX + secW + 48,
+    contentHeightCm: groundY + 28,
+    shapes,
+    dimensions: [
+      dimH('found-b', blockX, blockX + secW, blockY, -28, roundTo(B), 'B'),
+      dimV('found-c', blockY, blockY + C, blockX, -24, roundTo(C), 'C'),
+      dimH('found-a', blockX, blockX + Math.min(secW, 40), groundY, 22, roundTo(A), 'A (L)'),
+    ],
+  }
 }
 
 function buildFireplacePlan(state: ProjectState): PlanView[] {
@@ -797,7 +910,73 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
     ],
   }
 
-  return [front, side]
+  if (!layout.includeSlab || slabT <= 0) return [front, side]
+  return [front, side, buildFireplaceFoundationSection(layout.slabLengthCm, layout.slabWidthCm, slabT)]
+}
+
+/** Presjek donje ploče kamina — armatura / mreža. */
+function buildFireplaceFoundationSection(A: number, B: number, C: number): PlanView {
+  const ink = INK
+  const secW = Math.max(56, Math.min(90, B))
+  const secH = Math.max(18, C)
+  const padX = 30
+  const blockY = 16
+  const shapes: PlanShape[] = [
+    {
+      kind: 'rect',
+      id: 'slab-sec',
+      x: padX,
+      y: blockY,
+      w: secW,
+      h: secH,
+      fill: '#ffffff',
+      stroke: ink,
+      strokeWidth: 1.6,
+      hatch: 'concrete',
+      label: 'Donja ploča',
+    },
+    {
+      kind: 'line',
+      id: 'slab-mesh-top',
+      x1: padX + 5,
+      y1: blockY + secH * 0.35,
+      x2: padX + secW - 5,
+      y2: blockY + secH * 0.35,
+      stroke: ink,
+      strokeWidth: 1.5,
+    },
+    {
+      kind: 'line',
+      id: 'slab-mesh-bot',
+      x1: padX + 5,
+      y1: blockY + secH * 0.7,
+      x2: padX + secW - 5,
+      y2: blockY + secH * 0.7,
+      stroke: ink,
+      strokeWidth: 1.5,
+    },
+    {
+      kind: 'text',
+      id: 'slab-mesh-lbl',
+      x: padX + secW / 2,
+      y: blockY + secH * 0.35 - 3,
+      text: 'armaturna mreža',
+      size: 10,
+      anchor: 'middle',
+    },
+  ]
+  return {
+    id: 'foundation',
+    title: '3 — Presjek donje ploče',
+    contentWidthCm: padX + secW + 44,
+    contentHeightCm: blockY + secH + 36,
+    shapes,
+    dimensions: [
+      dimH('slab-sec-b', padX, padX + secW, blockY, -24, roundTo(B), 'B'),
+      dimV('slab-sec-c', blockY, blockY + secH, padX, -22, roundTo(C), 'C'),
+      dimH('slab-sec-a', padX, padX + Math.min(secW, 48), blockY + secH, 22, roundTo(A), 'A (L)'),
+    ],
+  }
 }
 
 function buildPaintingPlan(state: ProjectState, result: ModuleResult): PlanView[] {
@@ -953,6 +1132,126 @@ function buildGateParamRows(state: ProjectState): string[] {
   return rows
 }
 
+function mFromCm(cm: number): string {
+  return (Math.round((cm / 100) * 100) / 100).toFixed(2).replace(/\.?0+$/, '') || '0'
+}
+
+function buildCatalogData(
+  state: ProjectState,
+  result: ModuleResult,
+): { headers: string[]; rows: CatalogRow[]; heroCaption: string } {
+  if (state.moduleId === 'gateFence') {
+    const p = state.gateFence
+    const posts = postCount(p)
+    const geo = gateFenceGeometry(p)
+    const r1 = geo.openingWidthCm
+    const r2 = p.mode === 'sliding' ? roundTo(Math.max(r1 / 3, geo.railLengthCm - r1)) : 0
+    const A = foundationStripLengthCm(p) || (p.mode === 'sliding' ? geo.railLengthCm : p.widthCm)
+    const B = effectiveStripWidthCm(p)
+    const C = effectiveStripDepthCm(p)
+    const vol = concreteVolumeM3(p, posts)
+    const kit =
+      p.mode === 'sliding'
+        ? `MP-KLIZ-${Math.round(r1)}`
+        : p.mode === 'fence'
+          ? `MP-OGR-${Math.round(p.widthCm)}`
+          : `MP-KAP-${Math.round(r1)}`
+    const headers =
+      p.mode === 'sliding'
+        ? ['KIT', 'R1 max (m)', 'R2 (m)', 'Visina (m)', 'Temelj A×B×C (m)', 'Beton (m³)']
+        : ['KIT', 'Širina (m)', 'Visina (m)', 'Stubovi', 'Temelj B×C (m)', 'Beton (m³)']
+    const active: CatalogRow =
+      p.mode === 'sliding'
+        ? [
+            `${kit} ★`,
+            mFromCm(r1),
+            mFromCm(r2),
+            mFromCm(p.heightCm),
+            `${mFromCm(A)}×${mFromCm(B)}×${mFromCm(C)}`,
+            roundTo(vol, 3).toString(),
+          ]
+        : [
+            `${kit} ★`,
+            mFromCm(p.widthCm),
+            mFromCm(p.heightCm),
+            String(posts),
+            `${mFromCm(B)}×${mFromCm(C)}`,
+            roundTo(vol, 3).toString(),
+          ]
+    const rows: CatalogRow[] = [active]
+    if (p.mode === 'sliding') {
+      for (const openM of [3, 4, 5, 6]) {
+        const openCm = openM * 100
+        if (Math.abs(openCm - r1) < 15) continue
+        const r2m = openM / 3
+        const aM = openM * 2
+        const bM = B / 100
+        const cM = C / 100
+        const v = aM * bM * cM + posts * (B / 100) * (B / 100) * 0.5
+        rows.push([
+          `MP-KLIZ-${openCm}`,
+          openM.toFixed(2),
+          r2m.toFixed(2),
+          mFromCm(p.heightCm),
+          `${aM.toFixed(2)}×${bM.toFixed(2)}×${cM.toFixed(2)}`,
+          roundTo(v, 3).toString(),
+        ])
+      }
+    }
+    return {
+      headers,
+      rows: rows.slice(0, 5),
+      heroCaption: '3D PREGLED — shema proizvoda (katalog)',
+    }
+  }
+
+  if (state.moduleId === 'fireplace') {
+    const layout = resolveFireplaceLayout(state.fireplace)
+    const slabM3 =
+      layout.includeSlab && layout.slabLengthCm > 0
+        ? roundTo(
+            (layout.slabLengthCm / 100) *
+              (layout.slabWidthCm / 100) *
+              (layout.slabThicknessCm / 100),
+            3,
+          )
+        : 0
+    const fp = state.fireplace
+    const purpose = fp.lambSpit ? 'janje/ražanj' : fp.sideTable ? 'roštilj+stolić' : 'standard'
+    return {
+      headers: ['KIT', 'Namjena', 'Sklop Š×V×D (cm)', 'Ložište (cm)', 'Ploča A×B×C (cm)', 'Beton (m³)'],
+      rows: [
+        [
+          `MP-KAM-${Math.round(layout.overallWidthCm)} ★`,
+          purpose,
+          `${roundTo(layout.overallWidthCm)}×${roundTo(layout.bodyHeightCm)}×${roundTo(layout.bodyDepthCm)}`,
+          `${roundTo(layout.fireboxWidthCm)}×${roundTo(layout.fireboxHeightCm)}`,
+          layout.includeSlab
+            ? `${roundTo(layout.slabLengthCm)}×${roundTo(layout.slabWidthCm)}×${roundTo(layout.slabThicknessCm)}`
+            : '—',
+          String(slabM3),
+        ],
+      ],
+      heroCaption: '3D PREGLED — kamin / roštilj (katalog)',
+    }
+  }
+
+  const paintMats = result.materials.slice(0, 4).map((m) => `${m.name}: ${roundTo(m.totalQty)} ${m.unit}`)
+  return {
+    headers: ['KIT', 'Modul', 'Površina / ključ', 'Slojevi', 'Napomena'],
+    rows: [
+      [
+        `MP-FAR ★`,
+        'Farbanje',
+        paintMats[0] ?? '—',
+        String(state.painting.coats ?? '—'),
+        result.summary[0]?.slice(0, 42) ?? '—',
+      ],
+    ],
+    heroCaption: '3D PREGLED — prostorija (katalog)',
+  }
+}
+
 export function buildProjectPlan(state: ProjectState, result: ModuleResult): ProjectPlan {
   let views: PlanView[]
   switch (state.moduleId) {
@@ -973,6 +1272,7 @@ export function buildProjectPlan(state: ProjectState, result: ModuleResult): Pro
 
   const paramNotes =
     state.moduleId === 'gateFence' ? buildGateParamRows(state) : result.summary.slice(0, 6)
+  const catalog = buildCatalogData(state, result)
 
   return sanitizeProjectPlan({
     projectName: state.name,
@@ -984,5 +1284,8 @@ export function buildProjectPlan(state: ProjectState, result: ModuleResult): Pro
     cutList: result.cutList,
     views,
     scaleNote: 'kote u cm · tehnički katalog / inženjerski nacrt · SSOT parametri',
+    catalogHeaders: catalog.headers,
+    catalogRows: catalog.rows,
+    heroCaption: catalog.heroCaption,
   })
 }

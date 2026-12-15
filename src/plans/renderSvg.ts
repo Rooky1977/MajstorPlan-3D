@@ -201,7 +201,145 @@ function titleBlock(plan: ProjectPlan, pageW: number, headerH: number): string {
   <text x="24" y="48" fill="#111" font-size="22" font-weight="700">${esc(plan.projectName)}</text>
   <text x="24" y="68" fill="#333" font-size="12">${esc(plan.moduleLabel)} · ${esc(date)}</text>
   <text x="${pageW - 24}" y="36" text-anchor="end" fill="#111" font-size="11" font-weight="600">${esc(plan.scaleNote)}</text>
-  <text x="${pageW - 24}" y="56" text-anchor="end" fill="#444" font-size="10">List 1 · crno-bijeli tehnički izlaz</text>`
+  <text x="${pageW - 24}" y="56" text-anchor="end" fill="#444" font-size="10">List 1 · katalog-list (3D · nacrt · tabela · detalji)</text>`
+}
+
+function moduleAccent(moduleId: ProjectPlan['moduleId']): string {
+  if (moduleId === 'gateFence') return '#b91c1c'
+  if (moduleId === 'fireplace') return '#9a3412'
+  return '#1e3a5f'
+}
+
+/** Hero 3D traka — izometrijska shema iz glavnog pogleda (FAAC stil). */
+function renderHeroBand(
+  plan: ProjectPlan,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): string {
+  const accent = moduleAccent(plan.moduleId)
+  const main =
+    plan.views.find((v) => v.id === 'front') ??
+    plan.views.find((v) => v.id === 'elevation') ??
+    plan.views[0]
+  const caption = plan.heroCaption ?? '3D PREGLED — shema proizvoda (katalog)'
+  let iso = ''
+  if (main) {
+    const rects = main.shapes.filter((s) => s.kind === 'rect').slice(0, 10)
+    const maxX = Math.max(1, ...rects.map((s) => (s.kind === 'rect' ? s.x + s.w : 0)))
+    const maxY = Math.max(1, ...rects.map((s) => (s.kind === 'rect' ? s.y + s.h : 0)))
+    const sx = (w * 0.55) / maxX
+    const sy = (h * 0.55) / maxY
+    const sc = Math.min(sx, sy, 2.2)
+    const ox = x + w * 0.28
+    const oy = y + h * 0.72
+    const project = (px: number, py: number, pz: number) => ({
+      x: ox + (px - pz) * 0.86 * sc,
+      y: oy - py * sc - (px + pz) * 0.28 * sc,
+    })
+    const depth = Math.max(12, maxY * 0.18)
+    rects.forEach((s, i) => {
+      if (s.kind !== 'rect') return
+      const fill = i === 0 || s.hatch === 'steel' ? accent : s.hatch === 'concrete' ? '#d6d3d1' : '#e7e5e4'
+      const a = project(s.x, s.y + s.h, 0)
+      const b = project(s.x + s.w, s.y + s.h, 0)
+      const c = project(s.x + s.w, s.y, 0)
+      const d = project(s.x, s.y, 0)
+      const a2 = project(s.x, s.y + s.h, depth)
+      const b2 = project(s.x + s.w, s.y + s.h, depth)
+      const c2 = project(s.x + s.w, s.y, depth)
+      iso += `<polygon points="${a.x},${a.y} ${b.x},${b.y} ${c.x},${c.y} ${d.x},${d.y}" fill="${fill}" stroke="#111" stroke-width="1.1" opacity="0.95"/>`
+      iso += `<polygon points="${b.x},${b.y} ${b2.x},${b2.y} ${c2.x},${c2.y} ${c.x},${c.y}" fill="#7f1d1d" stroke="#111" stroke-width="0.9" opacity="0.85"/>`
+      iso += `<polygon points="${a.x},${a.y} ${a2.x},${a2.y} ${b2.x},${b2.y} ${b.x},${b.y}" fill="#450a0a" stroke="#111" stroke-width="0.8" opacity="0.75"/>`
+    })
+  }
+  return `
+  <g>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#1c1917" stroke="#111" stroke-width="1.4"/>
+    <text x="${x + 14}" y="${y + 20}" fill="#fafaf9" font-size="11" font-weight="700" letter-spacing="0.08em">${esc(caption.toUpperCase())}</text>
+    ${iso}
+    <text x="${x + w - 14}" y="${y + h - 12}" text-anchor="end" fill="#a8a29e" font-size="10">${esc(plan.moduleLabel)}</text>
+  </g>`
+}
+
+function catalogTableSvg(
+  plan: ProjectPlan,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): string {
+  const headers = plan.catalogHeaders ?? ['KIT', 'Parametar', 'Vrijednost']
+  const rows = plan.catalogRows ?? []
+  const cols = Math.max(1, headers.length)
+  const titleH = 22
+  const headH = 20
+  const rowH = Math.min(22, (h - titleH - headH - 8) / Math.max(1, rows.length))
+  const colW = (w - 4) / cols
+  let head = ''
+  headers.forEach((hdr, i) => {
+    const cx = x + 2 + i * colW
+    head += `<text x="${cx + 6}" y="${y + titleH + 14}" font-size="9.5" font-weight="700" fill="#111">${esc(hdr)}</text>`
+  })
+  let body = ''
+  rows.forEach((row, ri) => {
+    const yy = y + titleH + headH + ri * rowH
+    const bg = row.some((c) => c.includes('★')) ? '#fee2e2' : ri % 2 === 0 ? '#f5f5f4' : '#ffffff'
+    body += `<rect x="${x + 1}" y="${yy}" width="${w - 2}" height="${rowH}" fill="${bg}" stroke="#d6d3d1" stroke-width="0.4"/>`
+    row.forEach((cell, ci) => {
+      const cx = x + 2 + ci * colW
+      body += `<text x="${cx + 6}" y="${yy + rowH * 0.68}" font-size="10" fill="#111" font-weight="${ci === 0 ? 700 : 400}">${esc(cell)}</text>`
+    })
+  })
+  return `
+  <g>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="#111" stroke-width="1.3"/>
+    <text x="${x + 10}" y="${y + 16}" font-size="12" font-weight="700" fill="#111">Katalog — KIT / dimenzije / temelj (aktivni projekat ★)</text>
+    <rect x="${x + 1}" y="${y + titleH}" width="${w - 2}" height="${headH}" fill="#e7e5e4" stroke="#111" stroke-width="0.5"/>
+    ${head}
+    ${body}
+  </g>`
+}
+
+function hardwareStripSvg(
+  plan: ProjectPlan,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): string {
+  const detailViews = plan.views.filter((v) => v.id === 'detail' || v.id === 'side' || v.id === 'top')
+  const cards = detailViews.slice(0, 4)
+  const gap = 10
+  const cardW = cards.length > 0 ? (w - gap * (cards.length + 1)) / cards.length : w - gap * 2
+  let markup = `
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="#111" stroke-width="1.3"/>
+    <text x="${x + 10}" y="${y + 16}" font-size="12" font-weight="700" fill="#111">Detalji okova / hardver (katalog)</text>`
+  if (cards.length === 0) {
+    const mats = plan.materials.slice(0, 4)
+    const mw = (w - gap * 5) / 4
+    mats.forEach((m, i) => {
+      const cx = x + gap + i * (mw + gap)
+      const cy = y + 28
+      markup += `
+        <rect x="${cx}" y="${cy}" width="${mw}" height="${h - 40}" fill="#fafaf9" stroke="#111" stroke-width="1"/>
+        <text x="${cx + 8}" y="${cy + 18}" font-size="10" font-weight="700" fill="#111">${esc(m.id.toUpperCase())}</text>
+        <text x="${cx + 8}" y="${cy + 36}" font-size="9" fill="#333">${esc(m.name.slice(0, 28))}</text>
+        <text x="${cx + 8}" y="${cy + 52}" font-size="10" font-weight="700" fill="#111">${fmtQty(m.totalQty)} ${esc(m.unit)}</text>`
+    })
+    return `<g>${markup}</g>`
+  }
+  cards.forEach((view, i) => {
+    const cx = x + gap + i * (cardW + gap)
+    const cy = y + 26
+    const ch = h - 36
+    const scale = viewScale(view, cardW, ch - 8)
+    markup += `
+      <rect x="${cx}" y="${cy}" width="${cardW}" height="${ch}" fill="#fafaf9" stroke="#111" stroke-width="1"/>
+      ${renderView(view, cx, cy, scale)}`
+  })
+  return `<g>${markup}</g>`
 }
 
 function fmtQty(n: number): string {
@@ -269,49 +407,83 @@ function specTableSvg(
 }
 
 export function renderPlanSvg(plan: ProjectPlan, options?: { width?: number; height?: number }): string {
-  return renderCatalogSvg(plan, options?.width ?? 1600, options?.height ?? 1200, true)
+  return renderCatalogSvg(plan, options?.width ?? 1240, options?.height ?? 1860, true)
 }
 
-/** Samo vektorski nacrt — čistiji SVG za CAD/print/PNG. */
+/** Samo vektorski nacrt — čistiji SVG za CAD/print/PNG (FAAC katalog-list). */
 export function renderPlanSvgClean(plan: ProjectPlan): string {
-  return renderCatalogSvg(plan, 1600, 1240, true)
+  return renderCatalogSvg(plan, 1240, 1860, true)
 }
 
+/**
+ * Vertikalni katalog-list kao tehnički datasheet:
+ * header → 3D hero → elevacija + presjek temelja → KIT tabela → specifikacija → detalji okova.
+ */
 function renderCatalogSvg(
   plan: ProjectPlan,
   pageW: number,
   pageH: number,
   withSpec: boolean,
 ): string {
-  const headerH = 80
-  const gap = 18
-  const footerH = withSpec ? 320 : 24
-  const cols = plan.views.length >= 3 ? 2 : plan.views.length > 1 ? 2 : 1
-  const cellW = (pageW - gap * (cols + 1)) / cols
-  const rows = Math.ceil(plan.views.length / cols)
-  const cellH = (pageH - headerH - footerH - gap * (rows + 1)) / Math.max(1, rows)
+  const gap = 14
+  const headerH = 78
+  const heroH = 250
+  const elevH = 460
+  const tableH = 150
+  const detailH = 210
+  const specH = withSpec ? 280 : 0
 
-  const viewsMarkup = plan.views
-    .map((view, i) => {
-      const col = i % cols
-      const row = Math.floor(i / cols)
-      const x = gap + col * (cellW + gap)
-      const y = headerH + gap + row * (cellH + gap)
-      const scale = viewScale(view, cellW, cellH)
-      return renderView(view, x, y, scale)
-    })
-    .join('\n')
+  const contentW = pageW - gap * 2
+  let y = headerH + gap
 
-  const spec = withSpec
-    ? specTableSvg(plan, gap, pageH - footerH + 8, pageW - gap * 2, footerH - 20)
-    : ''
+  const hero = renderHeroBand(plan, gap, y, contentW, heroH)
+  y += heroH + gap
+
+  const elevView =
+    plan.views.find((v) => v.id === 'front') ??
+    plan.views.find((v) => v.id === 'elevation') ??
+    plan.views.find((v) => v.id === 'plan') ??
+    plan.views[0]
+  const sectionView =
+    plan.views.find((v) => v.id === 'foundation') ??
+    plan.views.find((v) => v.id === 'side') ??
+    plan.views.find((v) => v.id === 'top')
+
+  const elevW = sectionView ? contentW * 0.62 : contentW
+  const secW = contentW - elevW - gap
+  let elevMarkup = ''
+  if (elevView) {
+    const scale = viewScale(elevView, elevW, elevH)
+    elevMarkup = renderView(elevView, gap, y, scale)
+  }
+  let secMarkup = ''
+  if (sectionView) {
+    const scale = viewScale(sectionView, secW, elevH)
+    secMarkup = renderView(sectionView, gap + elevW + gap, y, scale)
+  }
+  y += elevH + gap
+
+  const table = catalogTableSvg(plan, gap, y, contentW, tableH)
+  y += tableH + gap
+
+  const spec = withSpec ? specTableSvg(plan, gap, y, contentW, specH) : ''
+  if (withSpec) y += specH + gap
+
+  const details = hardwareStripSvg(plan, gap, y, contentW, detailH)
+
+  const usedH = y + detailH + gap
+  const finalH = Math.max(pageH, usedH)
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${pageW}" height="${pageH}" viewBox="0 0 ${pageW} ${pageH}">
+<svg xmlns="http://www.w3.org/2000/svg" width="${pageW}" height="${finalH}" viewBox="0 0 ${pageW} ${finalH}">
   ${defsBlock()}
-  <rect width="100%" height="100%" fill="#f5f5f5"/>
+  <rect width="100%" height="100%" fill="#e7e5e4"/>
   ${titleBlock(plan, pageW, headerH)}
-  ${viewsMarkup}
+  ${hero}
+  ${elevMarkup}
+  ${secMarkup}
+  ${table}
   ${spec}
+  ${details}
 </svg>`
 }

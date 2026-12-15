@@ -46,8 +46,8 @@ export async function downloadPlanPng(
 ): Promise<void> {
   const plan = buildProjectPlan(project, result)
   const svg = renderPlanSvgClean(plan)
-  const width = 1600 * scale
-  const height = 1240 * scale
+  const width = 1240 * scale
+  const height = 1860 * scale
 
   const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' })
   const url = URL.createObjectURL(blob)

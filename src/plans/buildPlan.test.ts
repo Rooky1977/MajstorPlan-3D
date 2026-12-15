@@ -103,6 +103,28 @@ describe('project plan builder', () => {
     expect(svg).toContain('PREDNJI IZGLED')
     expect(svg).toContain('hatch-concrete')
     expect(svg).toContain('arrow-end')
+    expect(svg).toContain('3D PREGLED')
+    expect(svg).toContain('Katalog — KIT')
+  })
+
+  it('fireplace with slab includes foundation section and catalog row', () => {
+    const project = baseProject({
+      moduleId: 'fireplace',
+      fireplace: {
+        ...DEFAULT_FIREPLACE,
+        includeSlab: true,
+        slabThicknessCm: 15,
+        lambSpit: true,
+        sideTable: true,
+      },
+    })
+    const plan = buildProjectPlan(project, computeModuleResult(project))
+    expect(plan.views.map((v) => v.id)).toEqual(['front', 'side', 'foundation'])
+    expect(plan.catalogHeaders?.[0]).toBe('KIT')
+    expect(plan.catalogRows?.[0]?.[0]).toContain('★')
+    const svg = renderPlanSvgClean(plan)
+    expect(svg).toContain('armaturna mreža')
+    expect(svg).toContain('PRESJEK DONJE PLOČE')
   })
 
   it('sliding gate plan includes front, top, side and hardware detail', () => {
@@ -121,7 +143,9 @@ describe('project plan builder', () => {
       },
     })
     const plan = buildProjectPlan(project, computeModuleResult(project))
-    expect(plan.views.map((v) => v.id)).toEqual(['front', 'top', 'side', 'detail'])
+    expect(plan.views.map((v) => v.id)).toEqual(['front', 'top', 'foundation', 'side', 'detail'])
+    expect(plan.catalogHeaders?.some((h) => /R1/i.test(h))).toBe(true)
+    expect(plan.catalogRows?.some((r) => r[0]?.includes('★'))).toBe(true)
     expect(plan.summary.some((s) => /auto-preporuka|klasa|Cijev/i.test(s))).toBe(true)
     const detail = plan.views.find((v) => v.id === 'detail')!
     const axles = detail.dimensions.find((d) => d.id === 'det-span')!
