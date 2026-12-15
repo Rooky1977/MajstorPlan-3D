@@ -1,4 +1,5 @@
 import type { CutListItem, MaterialLine, ModuleResult } from '../types/project'
+import { stocksForPieces } from './labels'
 import { roundPurchase, roundTo } from './waste'
 
 export interface ValidationIssue {
@@ -17,6 +18,23 @@ function sanitizeText(s: unknown, fallback = ''): string {
   return s.replace(/\s+/g, ' ').trim()
 }
 
+function isPieceUnit(unit: string): boolean {
+  return /^(kom|komplet|šipka|sipka|pcs|pc)$/i.test(unit)
+}
+
+function isStockUnit(unit: string, name: string): boolean {
+  return /šipka|sipka/i.test(unit) || /šipke\s*\d+/i.test(name)
+}
+
+/** Osnova profila/naziva za grupisanje nabavke (bez „— stub/šipke …”). */
+export function purchaseProfileBase(name: string): string {
+  return sanitizeText(name)
+    .replace(/\s*[—-]\s*.*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+}
+
 /**
  * Normalizira jednu liniju materijala:
  * - bez NaN/Infinity/negativa
@@ -30,7 +48,6 @@ export function normalizeMaterialLine(line: MaterialLine): MaterialLine {
   const wastePercent =
     line.wastePercent === undefined ? undefined : finiteNonNeg(line.wastePercent)
 
-  // Ako je wastePercent dat a wasteQty očito pogrešan, uskladi.
   if (wastePercent !== undefined && wastePercent > 0 && cleanQty > 0) {
     const expectedWaste = roundTo(cleanQty * (wastePercent / 100), 4)
     if (!Number.isFinite(line.wasteQty) || Math.abs(wasteQty - expectedWaste) > 0.05) {
@@ -39,15 +56,12 @@ export function normalizeMaterialLine(line: MaterialLine): MaterialLine {
   }
 
   const exactTotal = roundTo(cleanQty + wasteQty, 4)
-  const isPieceLike = /^(kom|komplet|šipka|sipka|pcs|pc)$/i.test(unit)
   let totalQty: number
-  if (isPieceLike) {
+  if (isPieceUnit(unit)) {
     totalQty = roundPurchase(exactTotal, cleanQty)
   } else {
-    // m, m², L — zadrži tačan zbir, bez lažnog ceil na komade
     const raw = finiteNonNeg(line.totalQty, exactTotal)
     totalQty = roundTo(Number.isFinite(raw) && raw > 0 ? raw : exactTotal, 4)
-    // Ukupno ne smije biti manje od čistog
     if (totalQty + 1e-9 < cleanQty) totalQty = cleanQty
   }
 
@@ -98,8 +112,7 @@ export function validateMaterialLine(line: MaterialLine): ValidationIssue[] {
   }
   if (Number.isFinite(line.cleanQty) && Number.isFinite(line.wasteQty) && Number.isFinite(line.totalQty)) {
     const exact = line.cleanQty + line.wasteQty
-    const isPieceLike = /^(kom|komplet|šipka|sipka|pcs|pc)$/i.test(line.unit)
-    if (isPieceLike) {
+    if (isPieceUnit(line.unit)) {
       const expected = roundPurchase(exact, line.cleanQty)
       if (line.totalQty !== expected) {
         issues.push({
@@ -108,7 +121,6 @@ export function validateMaterialLine(line: MaterialLine): ValidationIssue[] {
           message: `Ukupno ${line.totalQty} ≠ nabavka ${expected} (čisto ${line.cleanQty} + otpad ${line.wasteQty})`,
         })
       }
-      // Klasična greška: 1 + 0.08 → 2
       if (line.cleanQty <= 1.001 && exact < 1.5 && line.totalQty >= 2) {
         issues.push({
           code: 'waste_inflated_pieces',
@@ -146,35 +158,130 @@ export function validateCutListItem(item: CutListItem): ValidationIssue[] {
   return issues
 }
 
+/** Broj nabavnih šipki iz jedne krojne stavke (packing). */
+export function purchaseBarsFromCut(cut: CutListItem): number {
+  if (cut.count <= 0 || cut.lengthCm <= 0) return 0
+  if (cut.fromStockCm <= 0) return cut.count
+  // Ako je fromStock == length (npr. šina cijela), 1:1 komadi
+  if (Math.abs(cut.fromStockCm - cut.lengthCm) < 1e-6) return cut.count
+  return stocksForPieces(cut.count, cut.lengthCm, cut.fromStockCm)
+}
+
 /**
- * Uskladi krojnu listu sa specifikacijom: iste jedinice/dužine gdje postoji
- * odgovarajuća materijalna linija (po id prefiksu ili note).
+ * Ukloni duplikate nabavke: ista stavka / profil samo jednom.
+ * Ako postoji šipka za profil, odbaci paralelni „kom” red istog profila.
  */
-export function alignCutListWithMaterials(
+export function dedupePurchaseMaterials(materials: MaterialLine[]): MaterialLine[] {
+  const stockBases = new Set(
+    materials.filter((m) => isStockUnit(m.unit, m.name)).map((m) => purchaseProfileBase(m.name)),
+  )
+
+  const withoutPieceDupes = materials.filter((m) => {
+    const base = purchaseProfileBase(m.name)
+    if (!base) return true
+    if (isStockUnit(m.unit, m.name)) return true
+    // Drop bare piece line when stock bars exist for same profile
+    if (/^kom$/i.test(m.unit) && stockBases.has(base) && !/šipke/i.test(m.name)) {
+      return false
+    }
+    return true
+  })
+
+  const byId = new Map<string, MaterialLine>()
+  for (const m of withoutPieceDupes) {
+    if (!byId.has(m.id)) byId.set(m.id, m)
+  }
+
+  const byKey = new Map<string, MaterialLine>()
+  for (const m of byId.values()) {
+    const key = `${purchaseProfileBase(m.name)}|${m.unit.toLowerCase()}`
+    const prev = byKey.get(key)
+    if (!prev) {
+      byKey.set(key, m)
+      continue
+    }
+    // Isti ključ: zadrži jedan red (veći total / sa otpadom)
+    const prefer =
+      m.totalQty > prev.totalQty ||
+      ((m.wastePercent ?? 0) > 0 && (prev.wastePercent ?? 0) === 0)
+        ? m
+        : prev
+    byKey.set(key, prefer)
+  }
+
+  return [...byKey.values()]
+}
+
+/**
+ * Uskladi nabavne šipke sa krojnom listom: cleanQty = zbir stocksForPieces po profilu.
+ */
+export function syncStockMaterialsFromCutList(
   materials: MaterialLine[],
   cutList: CutListItem[],
+): MaterialLine[] {
+  const barsByProfile = new Map<string, number>()
+  for (const c of cutList) {
+    const base = purchaseProfileBase(c.label)
+    if (!base) continue
+    const bars = purchaseBarsFromCut(c)
+    barsByProfile.set(base, (barsByProfile.get(base) ?? 0) + bars)
+  }
+
+  return materials.map((m) => {
+    if (!isStockUnit(m.unit, m.name)) return m
+    const base = purchaseProfileBase(m.name)
+    const fromCut = barsByProfile.get(base)
+    if (fromCut === undefined || fromCut <= 0) return m
+    const wastePercent = m.wastePercent ?? 0
+    const cleanQty = roundTo(fromCut, 4)
+    const wasteQty = roundTo(cleanQty * (wastePercent / 100), 4)
+    const exactTotal = roundTo(cleanQty + wasteQty, 4)
+    return {
+      ...m,
+      cleanQty,
+      wasteQty,
+      totalQty: roundPurchase(exactTotal, cleanQty),
+    }
+  })
+}
+
+export function alignCutListWithMaterials(
+  _materials: MaterialLine[],
+  cutList: CutListItem[],
 ): CutListItem[] {
-  const byId = new Map(materials.map((m) => [m.id, m]))
   return cutList.map((c) => {
-    const mat =
-      byId.get(c.id) ||
-      byId.get(c.id.replace(/-cut$/, '')) ||
-      materials.find((m) => m.name.includes(c.label.slice(0, 12)))
-    if (!mat) return c
-    // Ako je cut count 0 a materijal ima komade, ne diraj — kroj može biti drugačiji.
     let lengthCm = c.lengthCm
     if (c.fromStockCm > 0 && (!Number.isFinite(lengthCm) || lengthCm <= 0)) {
       lengthCm = c.fromStockCm
     }
-    // fromStock ostaje iz kalkulatora; samo sanitizacija
     return normalizeCutListItem({ ...c, lengthCm })
   })
+}
+
+export function validateNoDuplicatePurchases(materials: MaterialLine[]): ValidationIssue[] {
+  const seen = new Map<string, string>()
+  const issues: ValidationIssue[] = []
+  for (const m of materials) {
+    const key = `${purchaseProfileBase(m.name)}|${m.unit.toLowerCase()}`
+    const prev = seen.get(key)
+    if (prev) {
+      issues.push({
+        code: 'duplicate_purchase',
+        path: `materials.${m.id}`,
+        message: `Dupla nabavka „${m.name}” (već ${prev})`,
+      })
+    } else {
+      seen.set(key, m.id)
+    }
+  }
+  return issues
 }
 
 export function validateModuleResult(result: ModuleResult): ValidationIssue[] {
   const issues: ValidationIssue[] = []
   for (const m of result.materials) issues.push(...validateMaterialLine(m))
   for (const c of result.cutList) issues.push(...validateCutListItem(c))
+  issues.push(...validateNoDuplicatePurchases(result.materials))
   for (const [k, v] of Object.entries(result.extras ?? {})) {
     if (typeof v === 'number' && !Number.isFinite(v)) {
       issues.push({
@@ -206,14 +313,16 @@ function sanitizeExtras(
  * Primjenjuje se na SVE module.
  */
 export function normalizeModuleResult(result: ModuleResult): ModuleResult {
-  const materials = result.materials.map(normalizeMaterialLine).filter((m) => m.name.length > 0)
+  let materials = result.materials.map(normalizeMaterialLine).filter((m) => m.name.length > 0)
   const cutList = alignCutListWithMaterials(
     materials,
     result.cutList.map(normalizeCutListItem).filter((c) => c.count > 0 || c.lengthCm > 0),
   )
-  const summary = (result.summary ?? [])
-    .map((s) => sanitizeText(s))
-    .filter(Boolean)
+  materials = dedupePurchaseMaterials(materials)
+  materials = syncStockMaterialsFromCutList(materials, cutList).map(normalizeMaterialLine)
+  materials = dedupePurchaseMaterials(materials)
+
+  const summary = (result.summary ?? []).map((s) => sanitizeText(s)).filter(Boolean)
 
   return {
     materials,

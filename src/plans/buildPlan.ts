@@ -151,14 +151,19 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
 
   const dims: PlanDimension[] = [
     dimH('w-open', post, post + opening, 0, -38, opening, 'Otvor'),
-    dimV('h-total', 0, H, 0, -56, H, 'Visina'),
+    // Visina: van lijeve ivice (produžne linije), ne kroz vertikalnu ispunu
+    dimV('h-total', 0, H, 0, -88, H, 'Visina'),
     dimH('post-w', 0, post, 0, -72, roundTo(post), 'Stub'),
   ]
   if (p.mode !== 'fence') {
     dims.push(dimH('leaf', post, post + Math.min(leafW, opening), H, 38, roundTo(leafW), 'Krilo'))
   }
   if (slats > 0 && pitch > 0) {
-    dims.push(dimV('pitch', H - fp - pitch, H - fp, 0, -72, roundTo(pitch), 'Korak'))
+    // Korak: jasno iznad gornjeg profila / ispune
+    const firstSlatX = (isSliding ? post : post + clearance) + fp
+    dims.push(
+      dimH('pitch', firstSlatX, firstSlatX + pitch, H, 96, roundTo(pitch), 'Korak'),
+    )
   }
 
   const front: PlanView = {

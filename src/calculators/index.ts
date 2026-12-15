@@ -25,10 +25,15 @@ export {
   recommendGateProfiles,
 } from './profileRecommend'
 export {
+  dedupePurchaseMaterials,
   normalizeMaterialLine,
   normalizeModuleResult,
+  purchaseBarsFromCut,
+  purchaseProfileBase,
+  syncStockMaterialsFromCutList,
   validateMaterialLine,
   validateModuleResult,
+  validateNoDuplicatePurchases,
 } from './validateResult'
 
 export function computeModuleResult(state: ProjectState): ModuleResult {

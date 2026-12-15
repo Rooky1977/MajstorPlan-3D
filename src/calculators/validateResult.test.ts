@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { computeModuleResult } from './index'
 import {
+  dedupePurchaseMaterials,
   normalizeMaterialLine,
   normalizeModuleResult,
+  purchaseBarsFromCut,
   validateMaterialLine,
   validateModuleResult,
+  validateNoDuplicatePurchases,
 } from './validateResult'
+import { stocksForPieces } from './labels'
 import {
   DEFAULT_FIREPLACE,
   DEFAULT_GATE_FENCE,
@@ -113,14 +117,98 @@ describe('normalizeModuleResult', () => {
   })
 })
 
+describe('purchase packing and dedupe', () => {
+  it('2×170 cm from 600 cm stock needs 1 bar', () => {
+    expect(stocksForPieces(2, 170, 600)).toBe(1)
+    expect(
+      purchaseBarsFromCut({
+        id: 'cut-posts',
+        label: 'Stub',
+        lengthCm: 170,
+        count: 2,
+        fromStockCm: 600,
+      }),
+    ).toBe(1)
+  })
+
+  it('removes duplicate kom row when šipka exists for same profile', () => {
+    const deduped = dedupePurchaseMaterials([
+      {
+        id: 'posts',
+        name: 'Cijev 100×100×3.0 mm',
+        unit: 'kom',
+        cleanQty: 2,
+        wasteQty: 0,
+        totalQty: 2,
+      },
+      {
+        id: 'post-stock',
+        name: 'Cijev 100×100×3.0 mm — šipke 600 cm',
+        unit: 'šipka',
+        cleanQty: 1,
+        wasteQty: 0.08,
+        totalQty: 1,
+        wastePercent: 8,
+      },
+    ])
+    expect(deduped).toHaveLength(1)
+    expect(deduped[0].id).toBe('post-stock')
+    expect(validateNoDuplicatePurchases(deduped)).toEqual([])
+  })
+
+  it('normalizeModuleResult drops duplicate purchase rows', () => {
+    const n = normalizeModuleResult({
+      materials: [
+        {
+          id: 'posts',
+          name: 'Cijev 80×80×2.0 mm',
+          unit: 'kom',
+          cleanQty: 2,
+          wasteQty: 0,
+          totalQty: 2,
+        },
+        {
+          id: 'post-stock',
+          name: 'Cijev 80×80×2.0 mm — šipke 600 cm',
+          unit: 'šipka',
+          cleanQty: 1,
+          wasteQty: 0.08,
+          totalQty: 1,
+          wastePercent: 8,
+        },
+      ],
+      cutList: [
+        {
+          id: 'cut-posts',
+          label: 'Cijev 80×80×2.0 mm — stub',
+          lengthCm: 170,
+          count: 2,
+          fromStockCm: 600,
+        },
+      ],
+      summary: [],
+      extras: {},
+    })
+    expect(n.materials.filter((m) => /80×80/.test(m.name))).toHaveLength(1)
+    expect(n.materials[0].totalQty).toBe(1)
+  })
+})
+
 describe('computeModuleResult validation for all modules', () => {
   it('gateFence materials have finite non-negative totals and consistent purchase', () => {
     const result = computeModuleResult(
       baseProject({
-        gateFence: { ...DEFAULT_GATE_FENCE, mode: 'sliding', widthCm: 400, heightCm: 150 },
+        gateFence: {
+          ...DEFAULT_GATE_FENCE,
+          mode: 'sliding',
+          widthCm: 400,
+          heightCm: 150,
+          railLengthCm: 700,
+        },
       }),
     )
     expect(result.materials.length).toBeGreaterThan(0)
+    expect(result.materials.find((m) => m.id === 'posts')).toBeUndefined()
     for (const m of result.materials) {
       expect(Number.isFinite(m.cleanQty)).toBe(true)
       expect(Number.isFinite(m.wasteQty)).toBe(true)
@@ -133,7 +221,10 @@ describe('computeModuleResult validation for all modules', () => {
     expect(rail).toBeTruthy()
     expect(rail!.cleanQty).toBe(1)
     expect(rail!.totalQty).toBe(1)
+    const postStock = result.materials.find((m) => m.id === 'post-stock')!
+    expect(postStock.totalQty).toBe(1)
     expect(validateModuleResult(result)).toEqual([])
+    expect(validateNoDuplicatePurchases(result.materials)).toEqual([])
   })
 
   it('fireplace and painting results validate cleanly', () => {

@@ -1,3 +1,7 @@
 # MajstorPlan 3D
 
-Slijedi pravila u `AGENTS.md` za sve module: validacija proračuna/krojne liste (`normalizeModuleResult`), čistoća nacrta/oznaka (`sanitizeProjectPlan`), Ø samo za okrugle elemente, kote izvan geometrije, bez AI u runtimeu.
+Slijedi `AGENTS.md` za sve module:
+- nema duplih redova u nabavci (jedan profil = jedan purchase red; packing šipki iz krojne liste)
+- `normalizeModuleResult` prije spec/kroj/nacrt/export
+- kote van geometrije; Ø samo za okrugle elemente
+- bez AI u runtime proračunu

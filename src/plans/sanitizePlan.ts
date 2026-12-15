@@ -128,20 +128,20 @@ export function pushDimsOutsideGeometry(
     if (d.orientation === 'h') {
       const yLine = d.y1 + d.offset
       if (yLine >= b.minY - 2 && yLine <= b.maxY + 2) {
-        const preferAbove = Math.abs(d.offset) > 0 ? d.offset < 0 : true
-        const offset = preferAbove
-          ? -(MIN_OUTSIDE_OFFSET + 8)
-          : MIN_OUTSIDE_OFFSET + 8
-        return { ...d, offset }
+        const mid = (b.minY + b.maxY) / 2
+        const above = d.y1 >= mid
+        const clear = MIN_OUTSIDE_OFFSET + 40
+        const targetY = above ? b.maxY + clear : b.minY - clear
+        return { ...d, offset: targetY - d.y1 }
       }
     } else {
       const xLine = d.x1 + d.offset
       if (xLine >= b.minX - 2 && xLine <= b.maxX + 2) {
-        const preferLeft = Math.abs(d.offset) > 0 ? d.offset < 0 : true
-        const offset = preferLeft
-          ? -(MIN_OUTSIDE_OFFSET + 8)
-          : MIN_OUTSIDE_OFFSET + 8
-        return { ...d, offset }
+        const mid = (b.minX + b.maxX) / 2
+        const toLeft = d.x1 <= mid
+        const clear = MIN_OUTSIDE_OFFSET + 40
+        const targetX = toLeft ? b.minX - clear : b.maxX + clear
+        return { ...d, offset: targetX - d.x1 }
       }
     }
     return d

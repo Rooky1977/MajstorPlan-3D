@@ -148,7 +148,9 @@ function renderView(view: PlanView, originX: number, originY: number, scale: num
         y1: -d.y1 * scale,
         x2: d.x2 * scale,
         y2: -d.y2 * scale,
-        offset: -d.offset * scale,
+        // Y ide naopako u SVG-u → okreni samo vertikalni offset (H kote).
+        // X ostaje isti → V kote zadržavaju znak offseta (lijevo/desno).
+        offset: (d.orientation === 'h' ? -d.offset : d.offset) * scale,
       }),
     )
     .join('\n')

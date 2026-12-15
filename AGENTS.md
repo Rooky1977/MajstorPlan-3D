@@ -3,33 +3,38 @@
 Ova pravila važe za **SVE** module (kapije/ograde, kamin/roštilj, farbanje i buduće module).
 Primjenjuj ih pri svakoj izmjeni proračuna, specifikacije, krojne liste, nacrta ili 3D oznaka.
 
-## 1. Validacija proračuna i krojne liste (SSOT)
+## 1. Zabrana dupliranja u specifikaciji / nabavci
 
-- Svi rezultati prolaze kroz `normalizeModuleResult` u `src/calculators/validateResult.ts` prije prikaza tabele, krojne liste i nacrta (`computeModuleResult`).
-- Zabrani `NaN`, `Infinity` i negativne količine — zamijeni / iscijepi na 0.
+- Svaka stavka / profil / materijal smije se pojaviti **SAMO JEDNOM** u tabeli specifikacije (grupisano po jedinici nabavke — npr. šipka 600 cm ili komad).
+- **Zabranjeno** imati paralelne redove za isti element (npr. „2 kom stub” + „1 šipka stub”).
+- Količina **Ukupno** mora biti izvedena iz krojne liste / proračuna uz otpad, bez dvostrukog sabiranja.
+- Packing šipki: ako 2×170 cm staje u 600 cm → **1 šipka** (`stocksForPieces`), ne 2 nabavke.
+- Šina / jedinstveni komad (npr. 700 cm) → **1 kom** nabavke; `1 + 8%` otpada → Ukupno **1**, ne 2.
+- Implementacija: kalkulatori + `dedupePurchaseMaterials` / `syncStockMaterialsFromCutList` u `validateResult.ts`.
+
+## 2. Validacija proračuna i krojne liste (SSOT)
+
+- Svi rezultati prolaze kroz `normalizeModuleResult` prije prikaza i eksporta (`computeModuleResult`).
+- Zabrani `NaN`, `Infinity`, negativne količine i **duplikate** nabavke.
 - Za komade (`kom` / `komplet` / `šipka`):
-  - `cleanQty + wasteQty = exactTotal` (tačan zbir),
-  - kolona **Ukupno** = `roundPurchase(exactTotal, cleanQty)` — **ne** `Math.ceil` na sitni otpad,
-  - primjer: `1 + 0.08` → Ukupno **1**, nikad **2** osim ako je stvarno više komada/šipki.
-- Krojna lista i specifikacija moraju koristiti iste dimenzije i jedinice iz aktivnog stanja projekta (isti SSOT parametri / geometrija).
-- Ne uvoditi AI pozive u runtime proračun — samo deterministički kalkulatori.
+  - `cleanQty + wasteQty = exactTotal`,
+  - **Ukupno** = `roundPurchase(exactTotal, cleanQty)` — ne `Math.ceil` na sitni otpad.
+- Specifikacija i krojna lista dijele iste dimenzije/jedinice iz aktivnog stanja projekta.
+- Bez AI poziva u runtime proračunu.
 
-## 2. Čistoća nacrta i oznaka (svi moduli)
+## 3. Čistoća nacrta i oznaka (svi moduli)
 
-- Kote visine, širine i razmaka idu **izvan** geometrije objekta, sa produžnim i kotnim linijama.
-- Ne smiju sijeći letve, ispunu, cigle, zidove ni druge tekstualne oznake.
-- Sanitizacija: `sanitizeProjectPlan` / `sanitizePlanView` u `src/plans/sanitizePlan.ts` (offset, dedupe, Ø).
-- Oznaka **Ø** isključivo za okrugle/cilindrične elemente (npr. točkić). Nikad za ravne šine, ploče, zidove ili pravougaone profile.
-- Renderuj jedan aktivan set kota / sloj — bez duplikata id-jeva i preklapanja tekstova.
+- Kote idu **izvan** geometrije, sa produžnim i kotnim linijama — bez presijecanja ispune/cigli/oznaka.
+- **Ø** samo za okrugle/cilindrične elemente (npr. točkić). Nikad za ravne šine, ploče, zidove, cigle ili pravougaone profile.
+- Sanitizacija: `sanitizeProjectPlan` u `src/plans/sanitizePlan.ts`.
+- Jedan aktivan set kota — bez duplikata id-jeva i preklapanja tekstova.
 
-## 3. 3D oznake
+## 4. 3D oznake
 
-- Plutajuće dimenzije i part-chip oznake prate iste SSOT vrijednosti kao plan/spec.
+- Plutajuće dimenzije prate SSOT kao plan/spec.
 - Sloj „Mjere i dimenzije” uključuje/isključuje kote; bez AI u runtimeu.
 
-## 4. Testovi pri izmjenama
-
-Pri izmjeni proračuna, validacije ili nacrta pokreni:
+## 5. Testovi pri izmjenama
 
 ```bash
 npm test -- --run
@@ -37,4 +42,5 @@ npx tsc --noEmit
 npm run build
 ```
 
-Dodaj / ažuriraj unit testove u `src/calculators/validateResult.test.ts` i `src/plans/sanitizePlan.test.ts`.
+Obavezni slučajevi: stubovi 2×170 cm / šipka 600 cm → 1 šipka; šina 700 cm → 1 kom; bez duplog reda stub+šipka.
+Ažuriraj `src/calculators/validateResult.test.ts`, `gateFence.test.ts`, `sanitizePlan.test.ts`.
