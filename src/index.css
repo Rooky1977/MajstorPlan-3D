@@ -197,6 +197,41 @@ textarea {
   background: transparent;
 }
 
+.btn.accent {
+  border-color: rgba(232, 160, 74, 0.65);
+  background: rgba(232, 160, 74, 0.16);
+  color: #ffd59a;
+}
+
+.plan-panel {
+  min-height: auto;
+  animation: rise 0.8s ease-out both;
+}
+
+.plan-hint {
+  margin: 0 0 10px;
+  color: #9ab0ba;
+  font-size: 0.85rem;
+}
+
+.plan-preview {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: auto;
+  background: #eef2f4;
+  max-height: 420px;
+}
+
+.plan-preview svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.plan-actions {
+  margin-top: 10px;
+}
+
 .workspace {
   display: grid;
   grid-template-columns: minmax(280px, 340px) minmax(0, 1fr) minmax(280px, 360px);

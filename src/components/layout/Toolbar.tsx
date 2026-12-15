@@ -3,7 +3,11 @@ import type { Group } from 'three'
 import { downloadCsv } from '../../services/exportCsv'
 import { exportSceneGltf } from '../../services/exportGltf'
 import { downloadProjectJson, parseImportedJson } from '../../services/exportJson'
-import { openPrintLayout } from '../../services/exportPdf'
+import {
+  downloadPlanPng,
+  downloadPlanSvg,
+  openProjectPlanPdf,
+} from '../../services/exportPlan'
 import { parseProjectHintLocally } from '../../services/optionalTextParser'
 import { useProjectStore } from '../../store/projectStore'
 
@@ -23,6 +27,8 @@ export function Toolbar({ sceneRef }: Props) {
   const setCameraPreset = useProjectStore((s) => s.setCameraPreset)
   const setModule = useProjectStore((s) => s.setModule)
   const patchGateFence = useProjectStore((s) => s.patchGateFence)
+  const patchFireplace = useProjectStore((s) => s.patchFireplace)
+  const patchPainting = useProjectStore((s) => s.patchPainting)
   const fileRef = useRef<HTMLInputElement>(null)
   const [hint, setHint] = useState('')
   const [hintNotes, setHintNotes] = useState<string[]>([])
@@ -30,7 +36,7 @@ export function Toolbar({ sceneRef }: Props) {
 
   function flash(msg: string) {
     setToast(msg)
-    window.setTimeout(() => setToast(''), 2200)
+    window.setTimeout(() => setToast(''), 2400)
   }
 
   return (
@@ -65,8 +71,26 @@ export function Toolbar({ sceneRef }: Props) {
           >
             Učitaj
           </button>
-          <button type="button" className="btn" onClick={() => openPrintLayout(project, result)}>
-            PDF / štampa
+          <button
+            type="button"
+            className="btn accent"
+            onClick={() => openProjectPlanPdf(project, result)}
+          >
+            PDF plan
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              void downloadPlanPng(project, result)
+                .then(() => flash('PNG plan preuzet'))
+                .catch(() => flash('PNG export nije uspio'))
+            }}
+          >
+            PNG nacrt
+          </button>
+          <button type="button" className="btn" onClick={() => downloadPlanSvg(project, result)}>
+            SVG nacrt
           </button>
           <button type="button" className="btn" onClick={() => downloadCsv(project, result)}>
             CSV
@@ -78,7 +102,10 @@ export function Toolbar({ sceneRef }: Props) {
             type="button"
             className="btn"
             onClick={async () => {
-              const ok = await exportSceneGltf(sceneRef.current, project.name.replace(/\s+/g, '-') || 'scena')
+              const ok = await exportSceneGltf(
+                sceneRef.current,
+                project.name.replace(/\s+/g, '-') || 'scena',
+              )
               flash(ok ? 'GLB izvezen' : '3D scena nije spremna')
             }}
           >
@@ -152,7 +179,7 @@ export function Toolbar({ sceneRef }: Props) {
           <textarea
             value={hint}
             onChange={(e) => setHint(e.target.value)}
-            placeholder='npr. "dvokrilna kapija širina 320 cm visina 180 cm"'
+            placeholder='npr. "dvokrilna kapija širina 320 cm visina 180 cm" ili "kamin 140x70x160 cm" ili "krečenje soba 5x4x2.7 m 2 ruke"'
             rows={2}
           />
           <button
@@ -163,6 +190,8 @@ export function Toolbar({ sceneRef }: Props) {
               setHintNotes(parsed.notes)
               if (parsed.moduleHint) setModule(parsed.moduleHint)
               if (parsed.patches.gateFence) patchGateFence(parsed.patches.gateFence)
+              if (parsed.patches.fireplace) patchFireplace(parsed.patches.fireplace)
+              if (parsed.patches.painting) patchPainting(parsed.patches.painting)
             }}
           >
             Primijeni lokalni parser

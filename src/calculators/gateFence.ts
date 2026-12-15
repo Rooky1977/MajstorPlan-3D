@@ -39,9 +39,18 @@ function slatLength(p: GateFenceParams): number {
   return Math.max(0, p.heightCm - 2 * p.frameProfileCm)
 }
 
+/** Broj stubova: 2 bočna + međustubovi kod ograde (~svakih 250 cm otvora). */
+export function postCount(p: GateFenceParams): number {
+  if (p.mode !== 'fence') return 2
+  const opening = openingWidth(p)
+  const span = 250
+  const intermediate = opening > span ? Math.floor(opening / span) : 0
+  return 2 + intermediate
+}
+
 export function calcGateFence(p: GateFenceParams): ModuleResult {
   const leaves = leafCount(p.mode)
-  const posts = 2 // bočni stubovi
+  const posts = postCount(p)
   const postLength = p.heightCm
   const frameTotal = framePerimeterPerLeaf(p) * leaves
   const slatsPerLeaf = innerSlatCount(p)
@@ -183,14 +192,15 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
     summary: [
       `${modeLabel}: ${roundTo(p.widthCm)} × ${roundTo(p.heightCm)} cm`,
       `Otvor: ${roundTo(openingWidth(p))} cm · širina krila: ${roundTo(leafWidth(p))} cm`,
-      `Letvi po krilu: ${slatsPerLeaf} · ukupno letvi: ${slatsPerLeaf * leaves}`,
-      `Otpad/rezerva: ${p.wastePercent}%`,
+      `Letvi po krilu/sekciji: ${slatsPerLeaf} · ukupno letvi: ${slatsPerLeaf * leaves}`,
+      `Stubovi: ${posts} · otpad/rezerva: ${p.wastePercent}%`,
     ],
     extras: {
       leafWidthCm: roundTo(leafWidth(p)),
       openingWidthCm: roundTo(openingWidth(p)),
       slatsPerLeaf,
       leaves,
+      posts,
       paintAreaM2: roundTo(paintAreaM2, 2),
       hinges,
       joints,
@@ -204,6 +214,7 @@ export function gateFenceGeometry(p: GateFenceParams) {
   const opening = openingWidth(p)
   const lw = leafWidth(p)
   const midGap = p.mode === 'double' ? 1 : 0
+  const posts = postCount(p)
   return {
     widthCm: p.widthCm,
     heightCm: p.heightCm,
@@ -213,6 +224,7 @@ export function gateFenceGeometry(p: GateFenceParams) {
     slatGapCm: p.slatGapCm,
     mode: p.mode,
     leaves,
+    posts,
     openingWidthCm: opening,
     leafWidthCm: lw,
     midGapCm: midGap,

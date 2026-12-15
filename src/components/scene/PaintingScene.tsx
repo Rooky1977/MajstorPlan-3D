@@ -1,5 +1,7 @@
 import type { paintingGeometry } from '../../calculators/painting'
 import { DimensionGuides } from './DimensionGuides'
+import { Ground } from './Ground'
+import { PaintWallMaterial } from './materials'
 
 type Geo = ReturnType<typeof paintingGeometry>
 
@@ -15,51 +17,65 @@ export function PaintingScene({ geo, showDimensions, showLayers }: Props) {
   const h = geo.heightM
 
   return (
-    <group position={[0, 0, 0]}>
+    <group>
+      <Ground size={Math.max(12, Math.max(l, w) * 2.2)} />
+
       {showLayers && (
         <>
-          {/* floor */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} receiveShadow>
             <planeGeometry args={[l, w]} />
-            <meshStandardMaterial color="#2c3a42" />
+            <meshStandardMaterial color="#2a3840" roughness={0.95} />
           </mesh>
-          {/* walls — open box */}
-          <mesh position={[0, h / 2, -w / 2]}>
-            <boxGeometry args={[l, h, 0.06]} />
-            <meshStandardMaterial color="#d9d2c5" roughness={0.95} />
+
+          {/* zadnji zid — boja */}
+          <mesh position={[0, h / 2, -w / 2]} castShadow receiveShadow>
+            <boxGeometry args={[l, h, 0.08]} />
+            <PaintWallMaterial color="#e6dfd0" />
           </mesh>
-          <mesh position={[-l / 2, h / 2, 0]}>
-            <boxGeometry args={[0.06, h, w]} />
-            <meshStandardMaterial color="#cfc7b8" roughness={0.95} />
+          <mesh position={[-l / 2, h / 2, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.08, h, w]} />
+            <PaintWallMaterial color="#ddd5c4" />
           </mesh>
-          <mesh position={[l / 2, h / 2, 0]}>
-            <boxGeometry args={[0.06, h, w]} />
-            <meshStandardMaterial color="#cfc7b8" roughness={0.95} />
+          <mesh position={[l / 2, h / 2, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.08, h, w]} />
+            <PaintWallMaterial color="#ddd5c4" />
           </mesh>
+          {/* prednji zid poluprovidan radi pregleda */}
           <mesh position={[0, h / 2, w / 2]}>
-            <boxGeometry args={[l, h, 0.06]} />
-            <meshStandardMaterial color="#d9d2c5" roughness={0.95} transparent opacity={0.35} />
+            <boxGeometry args={[l, h, 0.05]} />
+            <meshStandardMaterial color="#e6dfd0" transparent opacity={0.28} roughness={0.9} />
           </mesh>
+
           {geo.paintCeiling && (
-            <mesh position={[0, h, 0]}>
-              <boxGeometry args={[l, 0.04, w]} />
-              <meshStandardMaterial color="#ece7dc" roughness={1} />
+            <mesh position={[0, h, 0]} receiveShadow>
+              <boxGeometry args={[l, 0.05, w]} />
+              <PaintWallMaterial color="#f2eee4" />
             </mesh>
           )}
-          {/* door opening hint */}
+
           {geo.doorCount > 0 && (
-            <mesh position={[-l / 2 + 0.04, 1.05, w * 0.15]}>
-              <boxGeometry args={[0.08, 2.1, 0.9]} />
-              <meshStandardMaterial color="#1b2a33" />
+            <mesh position={[-l / 2 + 0.05, 1.05, w * 0.2]} castShadow>
+              <boxGeometry args={[0.06, 2.1, 0.9]} />
+              <meshStandardMaterial color="#3d4f5a" roughness={0.6} />
             </mesh>
           )}
-          {/* windows */}
+
           {Array.from({ length: Math.min(geo.windowCount, 4) }).map((_, i) => (
-            <mesh key={i} position={[(-l / 2 + 1) + i * 1.1, 1.6, -w / 2 + 0.04]}>
-              <boxGeometry args={[1.0, 1.0, 0.08]} />
-              <meshStandardMaterial color="#7eb8c9" transparent opacity={0.45} />
+            <mesh
+              key={i}
+              position={[-l / 2 + 1.1 + i * 1.15, 1.55, -w / 2 + 0.05]}
+              castShadow
+            >
+              <boxGeometry args={[1.05, 1.05, 0.06]} />
+              <meshStandardMaterial color="#7eb8c9" transparent opacity={0.4} metalness={0.2} roughness={0.2} />
             </mesh>
           ))}
+
+          {/* highlight zone farbanja — tanki rubovi */}
+          <mesh position={[0, h / 2, -w / 2 + 0.05]}>
+            <boxGeometry args={[l * 0.98, h * 0.98, 0.01]} />
+            <meshStandardMaterial color="#e8a04a" transparent opacity={0.08} />
+          </mesh>
         </>
       )}
 

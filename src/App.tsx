@@ -4,6 +4,7 @@ import { GateFenceForm } from './components/forms/GateFenceForm'
 import { FireplaceForm } from './components/forms/FireplaceForm'
 import { PaintingForm } from './components/forms/PaintingForm'
 import { ModuleNav } from './components/layout/ModuleNav'
+import { PlanPanel } from './components/layout/PlanPanel'
 import { SpecPanel } from './components/layout/SpecPanel'
 import { Toolbar } from './components/layout/Toolbar'
 import { SceneCanvas } from './components/scene/SceneCanvas'
@@ -19,7 +20,8 @@ export default function App() {
         <div className="brand-block">
           <p className="brand">MajstorPlan 3D</p>
           <p className="tagline">
-            Deterministički proračun materijala i real-time 3D skica — bez zavisnosti od AI-ja.
+            Profesionalni alat za 3D skicu, proračun materijala sa otpadom i tehnički plan sa
+            dimenzijama — bez zavisnosti od AI-ja.
           </p>
         </div>
         <ModuleNav />
@@ -46,8 +48,10 @@ export default function App() {
         <SpecPanel />
       </main>
 
+      <PlanPanel />
+
       <footer className="footer">
-        MajstorPlan 3D · kalkulatori i geometrija dijele iste parametre · lokalni rad bez API ključeva
+        MajstorPlan 3D · parametri → materijal · krojna lista · 3D · plan sa kotama · lokalni rad
       </footer>
     </div>
   )

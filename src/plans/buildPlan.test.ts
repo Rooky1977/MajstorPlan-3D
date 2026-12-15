@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest'
+import { computeModuleResult } from '../calculators'
+import {
+  DEFAULT_FIREPLACE,
+  DEFAULT_GATE_FENCE,
+  DEFAULT_PAINTING,
+  type ProjectState,
+} from '../types/project'
+import { buildProjectPlan } from './buildPlan'
+import { renderPlanSvgClean } from './renderSvg'
+
+function baseProject(partial: Partial<ProjectState> = {}): ProjectState {
+  return {
+    name: 'Test plan',
+    moduleId: 'gateFence',
+    updatedAt: '2026-03-15T10:00:00.000Z',
+    gateFence: { ...DEFAULT_GATE_FENCE },
+    fireplace: { ...DEFAULT_FIREPLACE },
+    painting: { ...DEFAULT_PAINTING },
+    showDimensions: true,
+    showLayers: true,
+    ...partial,
+  }
+}
+
+describe('project plan builder', () => {
+  it('builds gate plan views with dimension values matching params', () => {
+    const project = baseProject({
+      moduleId: 'gateFence',
+      gateFence: { ...DEFAULT_GATE_FENCE, widthCm: 320, heightCm: 180, mode: 'double' },
+    })
+    const result = computeModuleResult(project)
+    const plan = buildProjectPlan(project, result)
+
+    expect(plan.views.length).toBeGreaterThanOrEqual(2)
+    const front = plan.views.find((v) => v.id === 'front')!
+    const totalW = front.dimensions.find((d) => d.id === 'w-total')!
+    const totalH = front.dimensions.find((d) => d.id === 'h-total')!
+    expect(totalW.valueCm).toBe(320)
+    expect(totalH.valueCm).toBe(180)
+    expect(plan.materials.length).toBe(result.materials.length)
+    expect(plan.cutList.length).toBe(result.cutList.length)
+  })
+
+  it('builds fireplace front/side plans', () => {
+    const project = baseProject({ moduleId: 'fireplace' })
+    const plan = buildProjectPlan(project, computeModuleResult(project))
+    expect(plan.views.map((v) => v.id)).toEqual(['front', 'side'])
+    expect(plan.views[0].dimensions.some((d) => d.id === 'w')).toBe(true)
+  })
+
+  it('builds painting plan/elevation', () => {
+    const project = baseProject({ moduleId: 'painting' })
+    const plan = buildProjectPlan(project, computeModuleResult(project))
+    expect(plan.views.map((v) => v.id)).toEqual(['plan', 'elevation'])
+  })
+
+  it('renders clean SVG with title and dimension text', () => {
+    const project = baseProject({ name: 'Kapija dvorište' })
+    const plan = buildProjectPlan(project, computeModuleResult(project))
+    const svg = renderPlanSvgClean(plan)
+    expect(svg).toContain('<svg')
+    expect(svg).toContain('Kapija dvorište')
+    expect(svg).toContain('class="dim"')
+    expect(svg).toContain('Prednji izgled')
+  })
+})

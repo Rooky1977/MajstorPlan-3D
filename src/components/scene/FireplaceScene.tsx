@@ -1,5 +1,14 @@
+import { useMemo } from 'react'
 import type { fireplaceGeometry } from '../../calculators/fireplace'
 import { DimensionGuides } from './DimensionGuides'
+import { Ground } from './Ground'
+import {
+  BrickMaterial,
+  ChamotteMaterial,
+  DarkSteelMaterial,
+  MortarMaterial,
+  SootMaterial,
+} from './materials'
 
 type Geo = ReturnType<typeof fireplaceGeometry>
 
@@ -20,59 +29,89 @@ export function FireplaceScene({ geo, showDimensions, showLayers }: Props) {
   const fd = geo.fireboxDepthCm * S
   const chH = geo.chimneyHeightCm * S
   const chO = geo.chimneyOuterCm * S
-  const wallT = Math.max(0.08, (w - fw) / 2)
+  const baseH = 0.12
+
+  const courses = useMemo(() => {
+    const brickH = 0.065
+    const joint = 0.01
+    const n = Math.max(3, Math.floor(h / (brickH + joint)))
+    return Array.from({ length: Math.min(n, 18) }, (_, i) => i * (brickH + joint) + brickH / 2)
+  }, [h])
 
   return (
     <group>
+      <Ground size={Math.max(10, w * 3)} />
+
       {showLayers && (
         <>
-          {/* body shell */}
-          <mesh position={[0, h / 2, 0]} castShadow>
+          {/* postolje */}
+          <mesh position={[0, baseH / 2, 0]} castShadow receiveShadow>
+            <boxGeometry args={[w * 1.08, baseH, d * 1.08]} />
+            <MortarMaterial />
+          </mesh>
+
+          {/* tijelo */}
+          <mesh position={[0, baseH + h / 2, 0]} castShadow receiveShadow>
             <boxGeometry args={[w, h, d]} />
-            <meshStandardMaterial color="#8a5a44" roughness={0.9} />
+            <BrickMaterial />
           </mesh>
-          {/* firebox cavity (darker inset) */}
-          <mesh position={[0, fh / 2 + 0.15, d / 2 - fd / 2 + 0.01]} castShadow>
+
+          {/* vizuelni redovi cigle (prednja fasada) */}
+          {courses.map((cy, i) => (
+            <mesh
+              key={`course-${i}`}
+              position={[0, baseH + cy, d / 2 + 0.002]}
+              receiveShadow
+            >
+              <boxGeometry args={[w * 0.98, 0.004, 0.004]} />
+              <MortarMaterial />
+            </mesh>
+          ))}
+
+          {/* ložište */}
+          <mesh position={[0, baseH + 0.18 + fh / 2, d / 2 - fd / 2 + 0.01]} castShadow>
             <boxGeometry args={[fw, fh, fd]} />
-            <meshStandardMaterial color="#1a1210" roughness={1} />
+            <SootMaterial />
           </mesh>
-          {/* chamotte hint */}
-          <mesh position={[0, 0.12, d / 2 - fd / 2 + 0.02]}>
-            <boxGeometry args={[fw * 0.95, geo.chamotteThicknessCm * S, fd * 0.9]} />
-            <meshStandardMaterial color="#b86b45" roughness={0.85} />
+
+          {/* šamotna zona */}
+          <mesh position={[0, baseH + 0.14, d / 2 - fd / 2 + 0.02]}>
+            <boxGeometry args={[fw * 0.92, geo.chamotteThicknessCm * S, fd * 0.88]} />
+            <ChamotteMaterial />
           </mesh>
-          {/* chimney */}
-          <mesh position={[0, h + chH / 2, -d / 4]} castShadow>
+          <mesh position={[0, baseH + 0.18 + fh / 2, d / 2 - fd + 0.03]}>
+            <boxGeometry args={[fw * 0.9, fh * 0.9, geo.chamotteThicknessCm * S]} />
+            <ChamotteMaterial />
+          </mesh>
+
+          {/* nadvratnik */}
+          <mesh position={[0, baseH + 0.18 + fh + 0.04, d / 2 - 0.02]} castShadow>
+            <boxGeometry args={[fw + 0.16, 0.08, 0.1]} />
+            <DarkSteelMaterial />
+          </mesh>
+
+          {/* dimnjak */}
+          <mesh position={[0, baseH + h + chH / 2, -d * 0.15]} castShadow>
             <boxGeometry args={[chO, chH, chO]} />
-            <meshStandardMaterial color="#7a4e3a" roughness={0.88} />
+            <BrickMaterial />
           </mesh>
-          {/* chimney flue */}
-          <mesh position={[0, h + chH / 2, -d / 4]}>
-            <boxGeometry args={[geo.chimneyInnerCm * S, chH * 1.01, geo.chimneyInnerCm * S]} />
-            <meshStandardMaterial color="#2a1c18" />
+          <mesh position={[0, baseH + h + chH / 2, -d * 0.15]}>
+            <boxGeometry args={[geo.chimneyInnerCm * S, chH * 1.02, geo.chimneyInnerCm * S]} />
+            <SootMaterial />
           </mesh>
+
           {geo.includeHood && (
-            <mesh position={[0, h + 0.15, 0]} castShadow>
-              <coneGeometry args={[w * 0.45, 0.35, 4]} />
-              <meshStandardMaterial color="#6e4535" roughness={0.9} />
+            <mesh position={[0, baseH + h + 0.12, 0]} castShadow>
+              <coneGeometry args={[w * 0.42, 0.28, 4]} />
+              <BrickMaterial />
             </mesh>
           )}
-          {/* side thickness markers */}
-          <mesh position={[-w / 2 + wallT / 2, h * 0.35, d / 2 - 0.02]}>
-            <boxGeometry args={[wallT, h * 0.5, 0.02]} />
-            <meshStandardMaterial color="#a0674c" />
-          </mesh>
         </>
       )}
 
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
-        <planeGeometry args={[Math.max(5, w * 2), Math.max(5, d * 2)]} />
-        <meshStandardMaterial color="#1e2a30" />
-      </mesh>
-
       <DimensionGuides
         width={geo.widthCm}
-        height={geo.heightCm + geo.chimneyHeightCm}
+        height={geo.heightCm}
         depth={geo.depthCm}
         visible={showDimensions}
       />

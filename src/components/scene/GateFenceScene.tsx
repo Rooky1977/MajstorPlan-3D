@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import type { gateFenceGeometry } from '../../calculators/gateFence'
 import { DimensionGuides } from './DimensionGuides'
+import { Ground } from './Ground'
+import { DarkSteelMaterial, SteelMaterial, WoodMaterial } from './materials'
 
 type Geo = ReturnType<typeof gateFenceGeometry>
 
@@ -10,17 +12,27 @@ interface Props {
   showLayers: boolean
 }
 
-const S = 0.01 // cm → m
+const S = 0.01
 
 export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
   const posts = useMemo(() => {
     const half = (geo.widthCm * S) / 2
     const ps = geo.postSizeCm * S
     const h = geo.heightCm * S
-    return [
-      { x: -half + ps / 2, h, ps },
-      { x: half - ps / 2, h, ps },
-    ]
+    const count = Math.max(2, geo.posts)
+    if (count === 2) {
+      return [
+        { x: -half + ps / 2, h, ps },
+        { x: half - ps / 2, h, ps },
+      ]
+    }
+    const items = []
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1)
+      const x = -half + ps / 2 + t * (geo.widthCm * S - ps)
+      items.push({ x, h, ps })
+    }
+    return items
   }, [geo])
 
   const leaves = useMemo(() => {
@@ -39,21 +51,44 @@ export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
   const h = geo.heightCm * S
   const slatW = geo.slatWidthCm * S
   const gap = geo.slatGapCm * S
+  const depth = Math.max(0.04, geo.slatWidthCm * S * 0.28)
+
+  const extras = useMemo(() => {
+    if (!leaves.length) return []
+    const leaf = leaves[0]
+    return [
+      {
+        label: `${Math.round(geo.leafWidthCm)} cm krilo`,
+        from: [leaf.x - leaf.w / 2, h + 0.12, 0.12] as [number, number, number],
+        to: [leaf.x + leaf.w / 2, h + 0.12, 0.12] as [number, number, number],
+        color: '#d7c39a',
+      },
+    ]
+  }, [leaves, geo.leafWidthCm, h])
 
   return (
     <group>
+      <Ground size={Math.max(10, geo.widthCm * S * 2.2)} />
+
       {showLayers &&
         posts.map((p, i) => (
-          <mesh key={`post-${i}`} position={[p.x, p.h / 2, 0]} castShadow>
-            <boxGeometry args={[p.ps, p.h, p.ps]} />
-            <meshStandardMaterial color="#3d4f5a" metalness={0.35} roughness={0.55} />
-          </mesh>
+          <group key={`post-${i}`} position={[p.x, 0, 0]}>
+            <mesh position={[0, p.h / 2, 0]} castShadow receiveShadow>
+              <boxGeometry args={[p.ps, p.h, p.ps]} />
+              <DarkSteelMaterial />
+            </mesh>
+            {/* kapica stuba */}
+            <mesh position={[0, p.h + 0.015, 0]} castShadow>
+              <boxGeometry args={[p.ps * 1.15, 0.03, p.ps * 1.15]} />
+              <SteelMaterial roughness={0.3} />
+            </mesh>
+          </group>
         ))}
 
       {showLayers &&
         leaves.map((leaf, li) => {
           const innerW = leaf.w - 2 * fp
-          const slats = []
+          const slats: number[] = []
           let x = -innerW / 2 + slatW / 2
           for (let s = 0; s < geo.slatsPerLeaf; s++) {
             slats.push(x)
@@ -61,48 +96,50 @@ export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
           }
           return (
             <group key={`leaf-${li}`} position={[leaf.x, 0, 0]}>
-              {/* horizontal frames */}
-              <mesh position={[0, fp / 2, 0]} castShadow>
-                <boxGeometry args={[leaf.w, fp, fp]} />
-                <meshStandardMaterial color="#5a6d78" metalness={0.3} roughness={0.5} />
+              <mesh position={[0, fp / 2, 0]} castShadow receiveShadow>
+                <boxGeometry args={[leaf.w, fp, depth]} />
+                <SteelMaterial />
               </mesh>
-              <mesh position={[0, h - fp / 2, 0]} castShadow>
-                <boxGeometry args={[leaf.w, fp, fp]} />
-                <meshStandardMaterial color="#5a6d78" metalness={0.3} roughness={0.5} />
+              <mesh position={[0, h - fp / 2, 0]} castShadow receiveShadow>
+                <boxGeometry args={[leaf.w, fp, depth]} />
+                <SteelMaterial />
               </mesh>
-              {/* vertical frames */}
-              <mesh position={[-leaf.w / 2 + fp / 2, h / 2, 0]} castShadow>
-                <boxGeometry args={[fp, h, fp]} />
-                <meshStandardMaterial color="#5a6d78" metalness={0.3} roughness={0.5} />
+              <mesh position={[-leaf.w / 2 + fp / 2, h / 2, 0]} castShadow receiveShadow>
+                <boxGeometry args={[fp, h, depth]} />
+                <SteelMaterial />
               </mesh>
-              <mesh position={[leaf.w / 2 - fp / 2, h / 2, 0]} castShadow>
-                <boxGeometry args={[fp, h, fp]} />
-                <meshStandardMaterial color="#5a6d78" metalness={0.3} roughness={0.5} />
+              <mesh position={[leaf.w / 2 - fp / 2, h / 2, 0]} castShadow receiveShadow>
+                <boxGeometry args={[fp, h, depth]} />
+                <SteelMaterial />
               </mesh>
-              {/* slats */}
+
               {slats.map((sx, si) => (
-                <mesh
-                  key={`slat-${li}-${si}`}
-                  position={[sx, h / 2, 0]}
-                  castShadow
-                >
-                  <boxGeometry args={[slatW, Math.max(0.01, h - 2 * fp), geo.slatWidthCm * S * 0.25]} />
-                  <meshStandardMaterial color="#c4a35a" roughness={0.7} metalness={0.05} />
+                <mesh key={`slat-${li}-${si}`} position={[sx, h / 2, 0]} castShadow>
+                  <boxGeometry args={[slatW * 0.92, Math.max(0.02, h - 2 * fp), depth * 0.7]} />
+                  <WoodMaterial />
                 </mesh>
               ))}
+
+              {geo.mode !== 'fence' &&
+                [0.25, 0.5, 0.75].slice(0, 3).map((t, hi) => (
+                  <mesh
+                    key={`hinge-${li}-${hi}`}
+                    position={[li === 0 ? -leaf.w / 2 - 0.01 : leaf.w / 2 + 0.01, h * t, 0]}
+                    castShadow
+                  >
+                    <boxGeometry args={[0.025, 0.08, depth * 1.2]} />
+                    <DarkSteelMaterial />
+                  </mesh>
+                ))}
             </group>
           )
         })}
-
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
-        <planeGeometry args={[Math.max(4, geo.widthCm * S * 1.6), 4]} />
-        <meshStandardMaterial color="#1e2a30" />
-      </mesh>
 
       <DimensionGuides
         width={geo.widthCm}
         height={geo.heightCm}
         visible={showDimensions}
+        extras={extras}
       />
     </group>
   )

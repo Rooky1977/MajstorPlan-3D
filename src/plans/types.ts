@@ -1,0 +1,78 @@
+import type { CutListItem, MaterialLine, ModuleId } from '../types/project'
+
+export interface PlanPoint {
+  x: number
+  y: number
+}
+
+export interface PlanRect {
+  kind: 'rect'
+  id: string
+  x: number
+  y: number
+  w: number
+  h: number
+  fill: string
+  stroke: string
+  strokeWidth?: number
+  label?: string
+}
+
+export interface PlanLine {
+  kind: 'line'
+  id: string
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+  stroke: string
+  strokeWidth?: number
+  dash?: string
+}
+
+export interface PlanPoly {
+  kind: 'poly'
+  id: string
+  points: PlanPoint[]
+  fill: string
+  stroke: string
+  strokeWidth?: number
+}
+
+export type PlanShape = PlanRect | PlanLine | PlanPoly
+
+export interface PlanDimension {
+  id: string
+  /** Horizontal ili vertikalna kota u cm-koordinatama nacrta. */
+  orientation: 'h' | 'v'
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+  /** Offset kote od objekta (px u cm-prostoru). */
+  offset: number
+  valueCm: number
+  label?: string
+}
+
+export interface PlanView {
+  id: string
+  title: string
+  /** Lokalni bounding box sadržaja (cm). */
+  contentWidthCm: number
+  contentHeightCm: number
+  shapes: PlanShape[]
+  dimensions: PlanDimension[]
+}
+
+export interface ProjectPlan {
+  projectName: string
+  moduleId: ModuleId
+  moduleLabel: string
+  generatedAt: string
+  summary: string[]
+  materials: MaterialLine[]
+  cutList: CutListItem[]
+  views: PlanView[]
+  scaleNote: string
+}

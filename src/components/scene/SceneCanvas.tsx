@@ -8,10 +8,10 @@ import { FireplaceScene } from './FireplaceScene'
 import { PaintingScene } from './PaintingScene'
 
 const PRESET_POS: Record<Exclude<CameraPreset, 'reset'>, [number, number, number]> = {
-  iso: [3.2, 2.4, 3.2],
-  front: [0, 1.6, 4.5],
-  side: [4.5, 1.6, 0],
-  top: [0.01, 6, 0.01],
+  iso: [3.6, 2.6, 3.6],
+  front: [0, 1.7, 5.2],
+  side: [5.2, 1.7, 0],
+  top: [0.01, 7.5, 0.01],
 }
 
 function CameraRig() {
@@ -27,7 +27,7 @@ function CameraRig() {
     const [x, y, z] = PRESET_POS[key]
     camera.position.set(x, y, z)
     if (controls) {
-      controls.target.set(0, 1, 0)
+      controls.target.set(0, 1.05, 0)
       controls.update()
     }
   }, [preset, camera, controls])
@@ -36,9 +36,11 @@ function CameraRig() {
     <OrbitControls
       makeDefault
       enableDamping
-      target={[0, 1, 0]}
+      dampingFactor={0.08}
+      target={[0, 1.05, 0]}
       minDistance={1.2}
-      maxDistance={18}
+      maxDistance={22}
+      maxPolarAngle={Math.PI * 0.49}
     />
   )
 }
@@ -51,25 +53,13 @@ function SceneContent({ exportRef }: { exportRef: RefObject<Group | null> }) {
   return (
     <group ref={exportRef}>
       {geometry.moduleId === 'gateFence' && (
-        <GateFenceScene
-          geo={geometry}
-          showDimensions={showDimensions}
-          showLayers={showLayers}
-        />
+        <GateFenceScene geo={geometry} showDimensions={showDimensions} showLayers={showLayers} />
       )}
       {geometry.moduleId === 'fireplace' && (
-        <FireplaceScene
-          geo={geometry}
-          showDimensions={showDimensions}
-          showLayers={showLayers}
-        />
+        <FireplaceScene geo={geometry} showDimensions={showDimensions} showLayers={showLayers} />
       )}
       {geometry.moduleId === 'painting' && (
-        <PaintingScene
-          geo={geometry}
-          showDimensions={showDimensions}
-          showLayers={showLayers}
-        />
+        <PaintingScene geo={geometry} showDimensions={showDimensions} showLayers={showLayers} />
       )}
     </group>
   )
@@ -78,19 +68,33 @@ function SceneContent({ exportRef }: { exportRef: RefObject<Group | null> }) {
 export function SceneCanvas({ exportRef }: { exportRef: RefObject<Group | null> }) {
   return (
     <div className="scene-shell">
-      <Canvas shadows camera={{ position: [3.2, 2.4, 3.2], fov: 45 }} dpr={[1, 2]}>
-        <color attach="background" args={['#142028']} />
-        <ambientLight intensity={0.55} />
+      <Canvas
+        shadows
+        camera={{ position: [3.6, 2.6, 3.6], fov: 42 }}
+        dpr={[1, 2]}
+        gl={{ antialias: true, toneMappingExposure: 1.05 }}
+      >
+        <color attach="background" args={['#10181e']} />
+        <fog attach="fog" args={['#10181e', 10, 28]} />
+        <hemisphereLight args={['#cfe3ea', '#1b2a33', 0.55]} />
+        <ambientLight intensity={0.28} />
         <directionalLight
           castShadow
-          position={[5, 8, 4]}
-          intensity={1.15}
-          shadow-mapSize={[1024, 1024]}
+          position={[6, 9, 5]}
+          intensity={1.35}
+          shadow-mapSize={[2048, 2048]}
+          shadow-camera-far={30}
+          shadow-camera-left={-8}
+          shadow-camera-right={8}
+          shadow-camera-top={8}
+          shadow-camera-bottom={-8}
+          shadow-bias={-0.0002}
         />
+        <directionalLight position={[-4, 3, -2]} intensity={0.35} color="#7eb8c9" />
         <Suspense fallback={null}>
           <SceneContent exportRef={exportRef} />
-          <ContactShadows opacity={0.35} scale={12} blur={2.5} far={8} />
-          <Environment preset="city" />
+          <ContactShadows opacity={0.42} scale={16} blur={2.8} far={10} color="#0a1014" />
+          <Environment preset="warehouse" />
         </Suspense>
         <CameraRig />
       </Canvas>
