@@ -8,8 +8,11 @@ import {
   type ProjectState,
 } from '../types/project'
 import {
+  applyFireplacePurpose,
   applyLambGrillPreset,
   calcFireplace,
+  describeAutoFireplaceParams,
+  detectFireplacePurpose,
   fireplaceGeometry,
   resolveFireplaceLayout,
 } from './fireplace'
@@ -134,5 +137,26 @@ describe('lamb spit + side table + slab', () => {
     expect(geo.includeSlab).toBe(true)
     expect(geo.overallWidthCm).toBeGreaterThan(geo.widthCm)
     expect(geo.slabLengthCm).toBeGreaterThan(0)
+  })
+
+  it('detectFireplacePurpose from “kamin za janje i bočni stolić”', () => {
+    expect(detectFireplacePurpose('kamin za janje i bočni stolić')).toBe('lambSpit')
+    expect(detectFireplacePurpose('vanjski roštilj')).toBe('outdoorGrill')
+    expect(detectFireplacePurpose('kamin sa stolićem za pripremu')).toBe('sideTable')
+  })
+
+  it('applyFireplacePurpose fills all dims without manual entry', () => {
+    const p = applyFireplacePurpose(DEFAULT_FIREPLACE, 'lambSpit')
+    expect(p.fireboxWidthCm).toBeGreaterThanOrEqual(120)
+    expect(p.fireboxDepthCm).toBeGreaterThanOrEqual(55)
+    expect(p.sideTable).toBe(true)
+    expect(p.includeSlab).toBe(true)
+    expect(p.sideTableWidthCm).toBeGreaterThanOrEqual(90)
+    const lines = describeAutoFireplaceParams(p)
+    expect(lines.some((l) => /Automatski parametri/i.test(l))).toBe(true)
+    const result = computeModuleResult(baseProject(p))
+    expect(result.summary.some((s) => /Automatski parametri/i.test(s))).toBe(true)
+    expect(result.materials.find((m) => m.id === 'slab-concrete')).toBeTruthy()
+    expect(result.materials.find((m) => m.id === 'spit-supports')).toBeTruthy()
   })
 })

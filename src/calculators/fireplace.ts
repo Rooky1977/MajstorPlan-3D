@@ -1,5 +1,18 @@
-import type { CutListItem, FireplaceParams, MaterialLine, ModuleResult } from '../types/project'
-import { LAMB_GRILL_PRESET } from '../types/project'
+import type {
+  CutListItem,
+  FireplaceParams,
+  FireplacePurpose,
+  MaterialLine,
+  ModuleResult,
+} from '../types/project'
+
+export type { FireplacePurpose }
+import {
+  DEFAULT_FIREPLACE,
+  LAMB_GRILL_PRESET,
+  OUTDOOR_GRILL_PRESET,
+  SIDE_TABLE_PRESET,
+} from '../types/project'
 import { appendConcreteBagsNote } from './concreteBags'
 import { brickLabel } from './labels'
 import { ceilPieces, roundTo, withWaste } from './waste'
@@ -45,6 +58,102 @@ const DEFAULT_TABLE_W = 100
 const DEFAULT_TABLE_H = 90
 const DEFAULT_SLAB_T = 15
 
+/** Prepoznaj namjenu iz teksta (janje, roštilj, stolić, kamin). */
+export function detectFireplacePurpose(text: string): FireplacePurpose | null {
+  const t = text.toLowerCase().normalize('NFC')
+  if (/janj|ra[zž]anj|pe[cč]enj/.test(t)) return 'lambSpit'
+  if (/ro[sš]tilj|vanjsk|ve[cć]i\s*ro|bbq|grill/.test(t)) return 'outdoorGrill'
+  if (/stoli[cć]|priprem|radn[ia]\s*(dio|deo|povr)/.test(t)) return 'sideTable'
+  if (/kamin|lož|loziste|šamot|dimnjak/.test(t)) return 'standard'
+  return null
+}
+
+export function fireplacePurposeLabel(purpose: FireplacePurpose): string {
+  switch (purpose) {
+    case 'lambSpit':
+      return 'Pečenje janjeta / ražanj'
+    case 'outdoorGrill':
+      return 'Vanjski / veći roštilj'
+    case 'sideTable':
+      return 'Kamin + bočni stolić'
+    case 'standard':
+      return 'Standardni zidani kamin'
+    default: {
+      const _e: never = purpose
+      return _e
+    }
+  }
+}
+
+/**
+ * Primijeni majstorski preset po namjeni — korisnik ne mora unositi gabarite.
+ * Cigle/fuga/otpad se zadržavaju iz current.
+ */
+export function applyFireplacePurpose(
+  current: FireplaceParams,
+  purpose: FireplacePurpose,
+): FireplaceParams {
+  const keep = {
+    brickLengthCm: current.brickLengthCm,
+    brickWidthCm: current.brickWidthCm,
+    brickHeightCm: current.brickHeightCm,
+    jointCm: current.jointCm,
+    wastePercent: current.wastePercent,
+  }
+  switch (purpose) {
+    case 'lambSpit':
+      return fitBodyAroundFirebox({ ...current, ...LAMB_GRILL_PRESET, ...keep })
+    case 'outdoorGrill':
+      return fitBodyAroundFirebox({ ...current, ...OUTDOOR_GRILL_PRESET, ...keep })
+    case 'sideTable':
+      return fitBodyAroundFirebox({
+        ...current,
+        ...SIDE_TABLE_PRESET,
+        ...keep,
+        sideTable: true,
+        includeSlab: true,
+      })
+    case 'standard':
+      return {
+        ...current,
+        ...keep,
+        widthCm: DEFAULT_FIREPLACE.widthCm,
+        depthCm: DEFAULT_FIREPLACE.depthCm,
+        heightCm: DEFAULT_FIREPLACE.heightCm,
+        fireboxWidthCm: DEFAULT_FIREPLACE.fireboxWidthCm,
+        fireboxHeightCm: DEFAULT_FIREPLACE.fireboxHeightCm,
+        fireboxDepthCm: DEFAULT_FIREPLACE.fireboxDepthCm,
+        chamotteThicknessCm: DEFAULT_FIREPLACE.chamotteThicknessCm,
+        chimneyHeightCm: DEFAULT_FIREPLACE.chimneyHeightCm,
+        chimneyOuterCm: DEFAULT_FIREPLACE.chimneyOuterCm,
+        chimneyInnerCm: DEFAULT_FIREPLACE.chimneyInnerCm,
+        includeHood: true,
+        lambSpit: false,
+        sideTable: false,
+        sideTableWidthCm: 0,
+        sideTableHeightCm: 0,
+        includeSlab: false,
+        slabLengthCm: 0,
+        slabWidthCm: 0,
+        slabThicknessCm: 0,
+      }
+    default: {
+      const _e: never = purpose
+      return _e
+    }
+  }
+}
+
+function fitBodyAroundFirebox(p: FireplaceParams): FireplaceParams {
+  const minBodyW = p.fireboxWidthCm + 2 * p.brickLengthCm
+  const minBodyD = p.fireboxDepthCm + p.brickWidthCm + 8
+  return {
+    ...p,
+    widthCm: Math.max(p.widthCm, minBodyW),
+    depthCm: Math.max(p.depthCm, minBodyD),
+  }
+}
+
 /**
  * Primijeni preset za janje/ražanj + stolić (šire ložište, tijelo, ploča).
  * Ručno zadane veće dimenzije se zadržavaju (Math.max).
@@ -58,36 +167,61 @@ export function applyLambGrillPreset(
   const enablingTable = patch.sideTable === true || (next.sideTable && patch.sideTable !== false)
 
   if (enablingLamb) {
-    const preset = LAMB_GRILL_PRESET
-    next.lambSpit = true
-    next.sideTable = true
-    next.includeSlab = true
-    next.includeHood = true
-    next.fireboxWidthCm = Math.max(next.fireboxWidthCm, preset.fireboxWidthCm ?? 130)
-    next.fireboxDepthCm = Math.max(next.fireboxDepthCm, preset.fireboxDepthCm ?? 60)
-    next.fireboxHeightCm = Math.max(next.fireboxHeightCm, preset.fireboxHeightCm ?? 55)
-    next.widthCm = Math.max(next.widthCm, preset.widthCm ?? 180)
-    next.depthCm = Math.max(next.depthCm, preset.depthCm ?? 90)
-    if (!(next.sideTableWidthCm > 0)) next.sideTableWidthCm = preset.sideTableWidthCm ?? DEFAULT_TABLE_W
-    if (!(next.sideTableHeightCm > 0)) next.sideTableHeightCm = preset.sideTableHeightCm ?? DEFAULT_TABLE_H
-    if (!(next.slabThicknessCm > 0)) next.slabThicknessCm = preset.slabThicknessCm ?? DEFAULT_SLAB_T
-    next.chamotteThicknessCm = Math.max(next.chamotteThicknessCm, preset.chamotteThicknessCm ?? 5)
-    next.chimneyOuterCm = Math.max(next.chimneyOuterCm, preset.chimneyOuterCm ?? 45)
-  } else if (enablingTable) {
-    next.sideTable = true
-    if (!(next.sideTableWidthCm > 0)) next.sideTableWidthCm = DEFAULT_TABLE_W
-    if (!(next.sideTableHeightCm > 0)) next.sideTableHeightCm = DEFAULT_TABLE_H
-    next.includeSlab = true
-    if (!(next.slabThicknessCm > 0)) next.slabThicknessCm = DEFAULT_SLAB_T
+    const base = applyFireplacePurpose(current, 'lambSpit')
+    return fitBodyAroundFirebox({
+      ...base,
+      widthCm: Math.max(base.widthCm, patch.widthCm ?? 0),
+      depthCm: Math.max(base.depthCm, patch.depthCm ?? 0),
+      heightCm: Math.max(base.heightCm, patch.heightCm ?? 0),
+      fireboxWidthCm: Math.max(base.fireboxWidthCm, patch.fireboxWidthCm ?? 0),
+      fireboxDepthCm: Math.max(base.fireboxDepthCm, patch.fireboxDepthCm ?? 0),
+      fireboxHeightCm: Math.max(base.fireboxHeightCm, patch.fireboxHeightCm ?? 0),
+      sideTableWidthCm: Math.max(base.sideTableWidthCm, patch.sideTableWidthCm ?? 0),
+      chimneyHeightCm: Math.max(base.chimneyHeightCm, patch.chimneyHeightCm ?? 0),
+      wastePercent: patch.wastePercent ?? base.wastePercent,
+    })
+  }
+  if (enablingTable) {
+    const purpose: FireplacePurpose = next.lambSpit ? 'lambSpit' : 'sideTable'
+    const base = applyFireplacePurpose({ ...current, ...patch, sideTable: true }, purpose)
+    return fitBodyAroundFirebox({
+      ...base,
+      widthCm: Math.max(base.widthCm, patch.widthCm ?? 0),
+      depthCm: Math.max(base.depthCm, patch.depthCm ?? 0),
+      sideTableWidthCm: Math.max(base.sideTableWidthCm, patch.sideTableWidthCm ?? 0),
+      wastePercent: patch.wastePercent ?? base.wastePercent,
+    })
   }
 
-  // Veće ložište (ručno) → proširi tijelo da stane zidovi oko otvora
-  const minBodyW = next.fireboxWidthCm + 2 * next.brickLengthCm
-  const minBodyD = next.fireboxDepthCm + next.brickWidthCm + 8
-  next.widthCm = Math.max(next.widthCm, minBodyW)
-  next.depthCm = Math.max(next.depthCm, minBodyD)
+  return fitBodyAroundFirebox(next)
+}
 
-  return next
+/** Jasno ispiši automatske parametre (sažetak / napomena). */
+export function describeAutoFireplaceParams(p: FireplaceParams): string[] {
+  const layout = resolveFireplaceLayout(p)
+  const lines: string[] = []
+  if (layout.lambSpit) lines.push(`Namjena: ${fireplacePurposeLabel('lambSpit')}`)
+  else if (layout.sideTable && p.fireboxWidthCm >= 95) lines.push(`Namjena: ${fireplacePurposeLabel('outdoorGrill')}`)
+  else if (layout.sideTable) lines.push(`Namjena: ${fireplacePurposeLabel('sideTable')}`)
+  else lines.push(`Namjena: ${fireplacePurposeLabel('standard')}`)
+
+  lines.push(
+    `Automatski parametri: ložište ${roundTo(layout.fireboxWidthCm)}×${roundTo(layout.fireboxDepthCm)}×${roundTo(layout.fireboxHeightCm)} cm · tijelo ${roundTo(layout.bodyWidthCm)}×${roundTo(layout.bodyDepthCm)}×${roundTo(layout.bodyHeightCm)} cm`,
+  )
+  if (layout.sideTable) {
+    lines.push(
+      `Bočni stolić: ${roundTo(layout.sideTableWidthCm)}×~${roundTo(layout.bodyDepthCm)} cm · visina plohe ${roundTo(layout.sideTableHeightCm)} cm`,
+    )
+  }
+  if (layout.includeSlab) {
+    lines.push(
+      `Donja ploča: ${roundTo(layout.slabLengthCm)}×${roundTo(layout.slabWidthCm)}×${roundTo(layout.slabThicknessCm)} cm (auto ako 0 u formi)`,
+    )
+  }
+  lines.push(
+    `Dimnjak: H=${roundTo(layout.chimneyHeightCm)} cm · ${roundTo(layout.chimneyOuterCm)}×${roundTo(layout.chimneyOuterCm)} / otvor ${roundTo(layout.chimneyInnerCm)} cm`,
+  )
+  return lines
 }
 
 /** Efektivne dimenzije sklopa (auto 0 → podrazumijevane). */
@@ -407,19 +541,14 @@ export function calcFireplace(p: FireplaceParams): ModuleResult {
     })
   }
 
+  const autoLines = describeAutoFireplaceParams(p)
   return {
     materials,
     cutList,
     summary: [
-      `Tijelo: ${roundTo(p.widthCm)} × ${roundTo(p.depthCm)} × ${roundTo(p.heightCm)} cm`,
-      `Ložište: ${roundTo(p.fireboxWidthCm)} × ${roundTo(p.fireboxDepthCm)} × ${roundTo(p.fireboxHeightCm)} cm`,
-      layout.sideTable
-        ? `Bočni stolić: ${roundTo(layout.sideTableWidthCm)} cm · sklop ${roundTo(layout.overallWidthCm)} cm`
-        : `Sklop širina: ${roundTo(layout.overallWidthCm)} cm`,
-      layout.includeSlab
-        ? `Ploča: ${roundTo(layout.slabLengthCm)} × ${roundTo(layout.slabWidthCm)} × ${roundTo(layout.slabThicknessCm)} cm`
-        : `Redova cigli (tijelo): ${outerCourses}`,
-      layout.lambSpit ? 'Režim: pečenje janjeta / ražanj' : `Lom/otpad: ${p.wastePercent}%`,
+      ...autoLines,
+      `Sklop: ${roundTo(layout.overallWidthCm)} × ${roundTo(layout.overallDepthCm)} cm · lom ${p.wastePercent}%`,
+      `Redova cigli (tijelo): ${outerCourses}`,
     ],
     extras: {
       outerCourses,
@@ -442,6 +571,7 @@ export function calcFireplace(p: FireplaceParams): ModuleResult {
       overallDepthCm: layout.overallDepthCm,
       lambSpit: layout.lambSpit ? 1 : 0,
       sideTable: layout.sideTable ? 1 : 0,
+      autoParams: autoLines.join(' | '),
     },
   }
 }

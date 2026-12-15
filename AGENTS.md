@@ -37,9 +37,10 @@ Primjenjuj ih pri svakoj izmjeni proračuna, specifikacije, krojne liste, nacrta
 
 ## 4b. Kamin / roštilj (janje + stolić + ploča)
 
-- Opcija **pečenje janjeta / ražanj** i/ili **bočni stolić** automatski širi ložište (≥120×55 cm), uključuje stolić (~100 cm) i donju betonsku ploču (`applyLambGrillPreset` / `resolveFireplaceLayout`).
-- Specifikacija: **jedan red** po stavci — beton ploče `m³`, armaturna mreža `m²`, cigla/blok, šamot (bez paralelne „alternativa ploča”), obični + vatrostalni malter `m³` (realne količine, ne `0,01`), nadvratnik, kapa dimnjaka, nosači ražnja / rešetka.
-- 2D/3D: ploča, tijelo, stolić i dimnjak moraju biti **povezani** (bez lebdećih elemenata); kote izvan geometrije, `contentWidth/Height` dovoljni da rubne kote ne budu odsječene.
+- Korisnik **ne mora** unositi tehničke gabarite: namjena (forma ili tekst) pokreće majstorski preset (`detectFireplacePurpose` / `applyFireplacePurpose` / `LAMB_GRILL_PRESET` …).
+- Tekst npr. „kamin za janje i bočni stolić” → ložište ~130×60 cm, stolić ~100 cm, ploča auto, dimnjak prilagođen; svi auto-parametri idu u **sažetak/napomene** (`describeAutoFireplaceParams`).
+- Specifikacija: **jedan red** po stavci — beton ploče `m³` (+ okvirne vreće), armaturna mreža `m²`, cigla/blok, šamot (bez paralelne „alternativa”), obični + vatrostalni malter `m³` (realne količine, ne `0,01`), nadvratnik, kapa dimnjaka, nosači ražnja / rešetka.
+- 2D/3D: ploča, tijelo, stolić i dimnjak **povezani** (bez lebdećih elemenata); kote izvan geometrije, bez odsječenih rubnih kota.
 
 ## 5. Testovi i deploy pri izmjenama
 

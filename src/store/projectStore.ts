@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { computeGeometry, computeModuleResult } from '../calculators'
-import { applyLambGrillPreset } from '../calculators/fireplace'
+import { applyFireplacePurpose, applyLambGrillPreset } from '../calculators/fireplace'
+import type { FireplacePurpose } from '../types/project'
 import {
   applyProfileRecommendation,
   recommendGateProfiles,
@@ -60,6 +61,7 @@ interface ProjectStore {
   patchGateFence: (patch: Partial<GateFenceParams>) => void
   restoreAutoProfiles: () => void
   patchFireplace: (patch: Partial<FireplaceParams>) => void
+  applyFireplacePurposePreset: (purpose: FireplacePurpose) => void
   patchPainting: (patch: Partial<PaintingParams>) => void
   setShowDimensions: (v: boolean) => void
   setShowLayers: (v: boolean) => void
@@ -182,6 +184,12 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     const fireplace = toggledLayout
       ? applyLambGrillPreset(prev, patch)
       : { ...prev, ...patch }
+    const project = touch({ ...get().project, fireplace })
+    set({ project, ...derive(project) })
+  },
+
+  applyFireplacePurposePreset: (purpose) => {
+    const fireplace = applyFireplacePurpose(get().project.fireplace, purpose)
     const project = touch({ ...get().project, fireplace })
     set({ project, ...derive(project) })
   },

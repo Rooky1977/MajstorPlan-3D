@@ -170,7 +170,7 @@ export function ProjectBar({ sceneRef }: Props) {
           <textarea
             value={hint}
             onChange={(e) => setHint(e.target.value)}
-            placeholder='npr. "klizna kapija 400x150" ili "dvokrilna kapija širina 320 cm visina 180 cm"'
+            placeholder='npr. "klizna kapija 400x150" ili "kamin za janje i bočni stolić"'
             rows={2}
           />
           <button

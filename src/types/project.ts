@@ -234,6 +234,8 @@ export const DEFAULT_FIREPLACE: FireplaceParams = {
   wastePercent: 10,
 }
 
+export type FireplacePurpose = 'standard' | 'outdoorGrill' | 'lambSpit' | 'sideTable'
+
 /** Preporuka za roštilj / kamin za janje (ražanj) + bočni stolić. */
 export const LAMB_GRILL_PRESET: Partial<FireplaceParams> = {
   lambSpit: true,
@@ -251,9 +253,44 @@ export const LAMB_GRILL_PRESET: Partial<FireplaceParams> = {
   slabThicknessCm: 15,
   slabLengthCm: 0,
   slabWidthCm: 0,
+  chimneyHeightCm: 280,
   chimneyOuterCm: 45,
   chimneyInnerCm: 22,
   chamotteThicknessCm: 5,
+}
+
+/** Vanjski / veći roštilj (bez ražnja) + stolić + ploča. */
+export const OUTDOOR_GRILL_PRESET: Partial<FireplaceParams> = {
+  lambSpit: false,
+  sideTable: true,
+  includeSlab: true,
+  includeHood: true,
+  fireboxWidthCm: 100,
+  fireboxDepthCm: 55,
+  fireboxHeightCm: 50,
+  widthCm: 160,
+  depthCm: 85,
+  heightCm: 150,
+  sideTableWidthCm: 100,
+  sideTableHeightCm: 90,
+  slabThicknessCm: 15,
+  slabLengthCm: 0,
+  slabWidthCm: 0,
+  chimneyHeightCm: 220,
+  chimneyOuterCm: 40,
+  chimneyInnerCm: 20,
+  chamotteThicknessCm: 5,
+}
+
+/** Samo bočni stolić + ploča uz postojeće tijelo. */
+export const SIDE_TABLE_PRESET: Partial<FireplaceParams> = {
+  sideTable: true,
+  includeSlab: true,
+  sideTableWidthCm: 100,
+  sideTableHeightCm: 90,
+  slabThicknessCm: 15,
+  slabLengthCm: 0,
+  slabWidthCm: 0,
 }
 
 export const DEFAULT_PAINTING: PaintingParams = {

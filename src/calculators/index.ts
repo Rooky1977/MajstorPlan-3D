@@ -5,9 +5,13 @@ import { calcPainting, paintingGeometry } from './painting'
 import { normalizeModuleResult } from './validateResult'
 
 export {
+  applyFireplacePurpose,
   applyLambGrillPreset,
   calcFireplace,
+  describeAutoFireplaceParams,
+  detectFireplacePurpose,
   fireplaceGeometry,
+  fireplacePurposeLabel,
   resolveFireplaceLayout,
 } from './fireplace'
 export { calcGateFence, gateFenceGeometry } from './gateFence'

@@ -2,6 +2,12 @@
  * OPCIONI lokalni parser (BHS) — bez AI. Nikad ne blokira ručni unos.
  */
 
+import {
+  applyFireplacePurpose,
+  describeAutoFireplaceParams,
+  detectFireplacePurpose,
+  fireplacePurposeLabel,
+} from '../calculators/fireplace'
 import { recommendGateProfiles } from '../calculators/profileRecommend'
 import type {
   FireplaceParams,
@@ -9,6 +15,7 @@ import type {
   ModuleId,
   PaintingParams,
 } from '../types/project'
+import { DEFAULT_FIREPLACE } from '../types/project'
 
 export interface ParseResult {
   moduleHint?: ModuleId
@@ -265,35 +272,32 @@ export function parseProjectHintLocally(text: string): ParseResult {
   ])
 
   const depthCm = matchNum(raw, [/(?:dubina)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*cm/i])
-  if (moduleHint === 'fireplace' || /kamin|ro[sš]tilj|janj|ra[zž]anj/i.test(raw)) {
+  const fireplacePurpose = detectFireplacePurpose(raw)
+  if (
+    moduleHint === 'fireplace' ||
+    fireplacePurpose ||
+    /kamin|ro[sš]tilj|janj|ra[zž]anj|stoli[cć]/i.test(raw)
+  ) {
     moduleHint = 'fireplace'
+    const purpose = fireplacePurpose ?? 'standard'
+    // Bez ručnih dimenzija → pun majstorski preset; inače preset + veće unesene mjere
+    const auto = applyFireplacePurpose(DEFAULT_FIREPLACE, purpose)
+    Object.assign(fireplace, auto)
     if (widthCm !== undefined) {
-      fireplace.widthCm = widthCm
-      notes.push(`Kamin širina: ${widthCm} cm`)
+      fireplace.widthCm = Math.max(auto.widthCm, widthCm)
+      notes.push(`Kamin širina (uneseno): ${widthCm} cm`)
     }
     if (heightCm !== undefined) {
-      fireplace.heightCm = heightCm
-      notes.push(`Kamin visina: ${heightCm} cm`)
+      fireplace.heightCm = Math.max(auto.heightCm, heightCm)
+      notes.push(`Kamin visina (uneseno): ${heightCm} cm`)
     }
     if (depthCm !== undefined) {
-      fireplace.depthCm = depthCm
-      notes.push(`Kamin dubina: ${depthCm} cm`)
+      fireplace.depthCm = Math.max(auto.depthCm, depthCm)
+      notes.push(`Kamin dubina (uneseno): ${depthCm} cm`)
     }
-    if (/janj|ra[zž]anj|pe[cč]enje/i.test(raw)) {
-      fireplace.lambSpit = true
-      fireplace.sideTable = true
-      fireplace.includeSlab = true
-      fireplace.fireboxWidthCm = Math.max(fireplace.fireboxWidthCm ?? 0, 130)
-      fireplace.fireboxDepthCm = Math.max(fireplace.fireboxDepthCm ?? 0, 60)
-      fireplace.widthCm = Math.max(fireplace.widthCm ?? 0, widthCm ?? 180)
-      fireplace.depthCm = Math.max(fireplace.depthCm ?? 0, depthCm ?? 90)
-      fireplace.sideTableWidthCm = 100
-      notes.push('Režim: pečenje janjeta / ražanj + bočni stolić + ploča')
-    } else if (/stoli[cć]|priprem/i.test(raw)) {
-      fireplace.sideTable = true
-      fireplace.includeSlab = true
-      fireplace.sideTableWidthCm = 100
-      notes.push('Bočni stolić + donja ploča')
+    notes.push(`Namjena: ${fireplacePurposeLabel(purpose)} — parametri automatski`)
+    for (const line of describeAutoFireplaceParams(fireplace as FireplaceParams)) {
+      notes.push(line)
     }
   }
 

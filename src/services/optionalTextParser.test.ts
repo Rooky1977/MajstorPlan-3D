@@ -44,6 +44,27 @@ describe('optionalTextParser', () => {
     expect(r.patches.fireplace?.widthCm).toBe(140)
   })
 
+  it('auto-fills lamb spit + side table without manual dims', () => {
+    const r = parseProjectHintLocally('kamin za janje i bočni stolić')
+    expect(r.moduleHint).toBe('fireplace')
+    expect(r.patches.fireplace?.lambSpit).toBe(true)
+    expect(r.patches.fireplace?.sideTable).toBe(true)
+    expect(r.patches.fireplace?.includeSlab).toBe(true)
+    expect(r.patches.fireplace?.fireboxWidthCm).toBeGreaterThanOrEqual(120)
+    expect(r.patches.fireplace?.fireboxDepthCm).toBeGreaterThanOrEqual(55)
+    expect(r.patches.fireplace?.sideTableWidthCm).toBeGreaterThanOrEqual(90)
+    expect(r.notes.some((n) => /automatski/i.test(n))).toBe(true)
+    expect(r.notes.some((n) => /ložište/i.test(n))).toBe(true)
+  })
+
+  it('auto outdoor grill from roštilj text', () => {
+    const r = parseProjectHintLocally('vanjski roštilj sa stolićem')
+    expect(r.moduleHint).toBe('fireplace')
+    expect(r.patches.fireplace?.sideTable).toBe(true)
+    expect(r.patches.fireplace?.includeSlab).toBe(true)
+    expect(r.patches.fireplace?.fireboxWidthCm).toBeGreaterThanOrEqual(95)
+  })
+
   it('parses painting room in meters', () => {
     const r = parseProjectHintLocally('krečenje soba dužina 5 m širina 4 m visina 2.7 m 2 ruke')
     expect(r.moduleHint).toBe('painting')
