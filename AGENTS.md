@@ -42,6 +42,12 @@ Primjenjuj ih pri svakoj izmjeni proračuna, specifikacije, krojne liste, nacrta
 - Specifikacija: **jedan red** po stavci — beton ploče `m³` (+ okvirne vreće), armaturna mreža `m²`, cigla/blok, šamot (bez paralelne „alternativa”), obični + vatrostalni malter `m³` (realne količine, ne `0,01`), nadvratnik, kapa dimnjaka, nosači ražnja / rešetka.
 - 2D/3D: ploča, tijelo, stolić i dimnjak **povezani** (bez lebdećih elemenata); kote izvan geometrije, bez odsječenih rubnih kota.
 
+## 4c. Web + mobilna instalacija (PWA)
+
+- Aplikacija je **web** (Firebase Hosting) i **instalabilna** (PWA): `public/manifest.webmanifest`, ikone `public/icons/`, `public/sw.js`, banner `InstallAppBanner`.
+- Korisnik skida na telefon (Android: Instaliraj; iOS: Share → Početni ekran) ili računar (Chrome/Edge → instalacija).
+- Mobilni UI: donja navigacija tabova, veći touch targeti, safe-area; bez obaveznog App Store/Play paketa.
+
 ## 5. Testovi i deploy pri izmjenama
 
 Na kraju **svake** izmjene obavezno:

@@ -1307,8 +1307,8 @@ textarea {
 
 @media (max-width: 720px) {
   .app {
-    padding: 14px 12px 40px;
-    gap: 14px;
+    padding: 12px 10px calc(72px + env(safe-area-inset-bottom, 0px));
+    gap: 12px;
   }
 
   .fields-2 {
@@ -1323,5 +1323,136 @@ textarea {
 
   .name-field {
     max-width: none;
+  }
+
+  .brand {
+    font-size: clamp(1.35rem, 6vw, 1.75rem);
+  }
+
+  .tagline {
+    font-size: 0.88rem;
+  }
+
+  .workspace-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    margin: 0;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+    background: color-mix(in srgb, var(--panel) 94%, transparent);
+    border-top: 1px solid var(--line);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.18);
+  }
+
+  .workspace-tab {
+    min-height: 48px;
+    padding: 8px 4px;
+    border-radius: 12px;
+  }
+
+  .workspace-tab-label {
+    font-size: 0.72rem;
+    line-height: 1.2;
+  }
+
+  .workspace-tab-hint {
+    display: none;
+  }
+
+  .scene-shell,
+  .scene-studio.tall .scene-shell {
+    height: min(52vh, 420px);
+  }
+
+  .scene-hud-info,
+  .scene-hud-right {
+    position: static;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+  }
+
+  .scene-studio-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .btn,
+  .workspace-tab,
+  .module-chip {
+    min-height: 44px;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .spec-table {
+    min-width: 520px;
+  }
+
+  .hint-box textarea {
+    min-height: 72px;
+    font-size: 16px; /* sprečava iOS zoom na focus */
+  }
+
+  input[type='number'],
+  input[type='text'],
+  select {
+    font-size: 16px;
+    min-height: 44px;
+  }
+}
+
+/* PWA install banner */
+.install-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: color-mix(in srgb, var(--accent-soft) 80%, var(--panel));
+  box-shadow: var(--shadow);
+}
+
+.install-banner-text {
+  display: grid;
+  gap: 4px;
+  min-width: min(100%, 240px);
+  flex: 1 1 220px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.install-banner-text strong {
+  color: var(--text);
+  font-family: var(--display);
+  font-size: 1rem;
+}
+
+.install-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (display-mode: standalone) {
+  .install-banner {
+    display: none;
+  }
+
+  body {
+    padding-top: env(safe-area-inset-top, 0px);
   }
 }

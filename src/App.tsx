@@ -3,6 +3,7 @@ import type { Group } from 'three'
 import { GateFenceForm } from './components/forms/GateFenceForm'
 import { FireplaceForm } from './components/forms/FireplaceForm'
 import { PaintingForm } from './components/forms/PaintingForm'
+import { InstallAppBanner } from './components/layout/InstallAppBanner'
 import { ModuleNav } from './components/layout/ModuleNav'
 import { PlanPanel } from './components/layout/PlanPanel'
 import { ProjectBar } from './components/layout/ProjectBar'
@@ -38,13 +39,14 @@ export default function App() {
 
   return (
     <div className={`app app-view-${view}`}>
+      <InstallAppBanner />
       <header className="hero-bar">
         <div className="hero-top">
           <div className="brand-block min-w-0">
             <p className="brand">MajstorPlan 3D</p>
             <p className="tagline">
-              PRO radni prostor — deterministički proračun, 3D studio, tehnički plan i specifikacija
-              materijala. Jedan izvor istine, bez AI-ja u runtimeu.
+              PRO radni prostor — proračun, 3D, nacrt i specifikacija. Web + instalacija na telefon /
+              računar.
             </p>
           </div>
           <div className="hero-actions">
