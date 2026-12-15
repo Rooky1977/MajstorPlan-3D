@@ -1,7 +1,15 @@
-import { moduleLabel, roundTo } from '../calculators'
+import { moduleLabel, pipeLabel, roundTo } from '../calculators'
 import { gateFenceGeometry } from '../calculators/gateFence'
+import { recommendGateProfiles } from '../calculators/profileRecommend'
 import type { ModuleResult, ProjectState } from '../types/project'
 import type { PlanDimension, PlanShape, PlanView, ProjectPlan } from './types'
+
+/** Tehnički crno-bijeli katalog stil. */
+const INK = '#111111'
+const FILL_STEEL = '#ffffff'
+const FILL_POST = '#f0f0f0'
+const FILL_INNER = '#ffffff'
+const FILL_SLAT = '#fafafa'
 
 function dimH(
   id: string,
@@ -52,8 +60,9 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
     y: 0,
     w: post,
     h: H + (isSliding ? 15 : 0),
-    fill: '#4a5d68',
-    stroke: '#1b2a33',
+    fill: FILL_POST,
+    stroke: INK,
+    strokeWidth: 1.4,
     label: 'Stub',
   })
   shapes.push({
@@ -63,32 +72,35 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
     y: 0,
     w: post,
     h: H + (isSliding ? 15 : 0),
-    fill: '#4a5d68',
-    stroke: '#1b2a33',
+    fill: FILL_POST,
+    stroke: INK,
+    strokeWidth: 1.4,
   })
 
   for (let i = 0; i < leaves; i++) {
     const x0 = isSliding ? post : post + clearance + i * (leafW + midGap)
+    const leafDrawW = Math.min(leafW, opening)
     shapes.push({
       kind: 'rect',
       id: `frame-${i}`,
       x: x0,
       y: 0,
-      w: Math.min(leafW, opening),
+      w: leafDrawW,
       h: H,
-      fill: '#6b7f8a',
-      stroke: '#24343d',
-      strokeWidth: 1.2,
+      fill: FILL_STEEL,
+      stroke: INK,
+      strokeWidth: 1.6,
     })
     shapes.push({
       kind: 'rect',
       id: `inner-${i}`,
       x: x0 + fp,
       y: fp,
-      w: Math.max(0, Math.min(leafW, opening) - 2 * fp),
+      w: Math.max(0, leafDrawW - 2 * fp),
       h: Math.max(0, H - 2 * fp),
-      fill: '#1e2a30',
-      stroke: 'none',
+      fill: FILL_INNER,
+      stroke: INK,
+      strokeWidth: 0.7,
     })
     for (let s = 0; s < slats; s++) {
       if (p.slatOrientation === 'vertical') {
@@ -100,8 +112,9 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
           y: fp,
           w: p.slatWidthCm,
           h: Math.max(0, H - 2 * fp),
-          fill: '#c4a35a',
-          stroke: '#8a7040',
+          fill: FILL_SLAT,
+          stroke: INK,
+          strokeWidth: 0.6,
         })
       } else {
         const sy = fp + s * pitch
@@ -110,33 +123,46 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
           id: `slat-${i}-${s}`,
           x: x0 + fp,
           y: sy,
-          w: Math.max(0, Math.min(leafW, opening) - 2 * fp),
+          w: Math.max(0, leafDrawW - 2 * fp),
           h: p.slatWidthCm,
-          fill: '#c4a35a',
-          stroke: '#8a7040',
+          fill: FILL_SLAT,
+          stroke: INK,
+          strokeWidth: 0.6,
         })
       }
     }
   }
 
-  // Kote — različite strane, bez preklapanja
+  if (isSliding) {
+    // Gornja vodilica skica na prihvatnom stubu
+    shapes.push({
+      kind: 'rect',
+      id: 'guide-bracket',
+      x: W - post - 2,
+      y: H - 8,
+      w: post + 4,
+      h: 6,
+      fill: FILL_STEEL,
+      stroke: INK,
+      strokeWidth: 1,
+    })
+  }
+
   const dims: PlanDimension[] = [
-    dimH('w-open', post, post + opening, 0, -48, opening, 'Otvor kapije'),
-    dimV('h-total', 0, H, 0, -48, H, 'Visina kapije'),
+    dimH('w-open', post, post + opening, 0, -48, opening, 'Otvor'),
+    dimV('h-total', 0, H, 0, -48, H, 'Visina'),
   ]
   if (p.mode !== 'fence') {
-    dims.push(dimH('leaf', post, post + Math.min(leafW, opening), H, 40, roundTo(leafW), 'Širina krila'))
+    dims.push(dimH('leaf', post, post + Math.min(leafW, opening), H, 42, roundTo(leafW), 'Krilo'))
   }
   if (slats > 0 && pitch > 0) {
-    dims.push(dimV('pitch', fp, fp + pitch, W, 40, roundTo(pitch), 'Korak ispune'))
+    dims.push(dimV('pitch', fp, fp + pitch, W, 42, roundTo(pitch), 'Korak'))
   }
-  if (isSliding) {
-    dims.push(dimH('ram', post + fp, post + Math.min(leafW, opening) - fp, H / 2, -28, roundTo(p.frameProfileCm * 10), 'Ram mm'))
-  }
+  dims.push(dimH('post-w', 0, post, H / 2, -22, roundTo(post * 10) / 10, 'Stub'))
 
   const front: PlanView = {
     id: 'front',
-    title: isSliding ? 'Prednji izgled — klizna kapija' : 'Prednji izgled',
+    title: isSliding ? '1 — Prednji izgled (klizna kapija)' : '1 — Prednji izgled',
     contentWidthCm: W,
     contentHeightCm: H + (isSliding ? 20 : 0),
     shapes,
@@ -153,8 +179,9 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
       y: 0,
       w: post,
       h: depth,
-      fill: '#4a5d68',
-      stroke: '#1b2a33',
+      fill: FILL_POST,
+      stroke: INK,
+      strokeWidth: 1.2,
     },
     {
       kind: 'rect',
@@ -163,8 +190,9 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
       y: 0,
       w: post,
       h: depth,
-      fill: '#4a5d68',
-      stroke: '#1b2a33',
+      fill: FILL_POST,
+      stroke: INK,
+      strokeWidth: 1.2,
     },
     {
       kind: 'rect',
@@ -173,8 +201,9 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
       y: (depth - p.frameThicknessCm) / 2,
       w: Math.min(leafW, opening),
       h: p.frameThicknessCm,
-      fill: '#6b7f8a',
-      stroke: '#24343d',
+      fill: FILL_STEEL,
+      stroke: INK,
+      strokeWidth: 1.2,
     },
   ]
   if (isSliding) {
@@ -185,33 +214,37 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
         x: 0,
         y: depth + 4,
         w: rail,
-        h: 10,
-        fill: '#b9b2a6',
-        stroke: '#6e675c',
+        h: 12,
+        fill: '#ffffff',
+        stroke: INK,
+        strokeWidth: 1.2,
+        hatch: 'concrete',
       },
       {
         kind: 'rect',
         id: 'top-rail',
         x: 0,
-        y: depth + 7,
+        y: depth + 8,
         w: rail,
         h: 3,
-        fill: '#2f3840',
-        stroke: '#1b2a33',
+        fill: FILL_STEEL,
+        stroke: INK,
+        strokeWidth: 1.4,
+        hatch: 'steel',
       },
     )
   }
   const top: PlanView = {
     id: 'top',
-    title: isSliding ? 'Tlocrt — šina / beton / krilo' : 'Tlocrt (gornji pogled)',
+    title: isSliding ? '2 — Tlocrt (šina / beton / krilo)' : '2 — Tlocrt',
     contentWidthCm: topW,
-    contentHeightCm: depth + (isSliding ? 28 : 12),
+    contentHeightCm: depth + (isSliding ? 32 : 14),
     shapes: topShapes,
     dimensions: [
       dimH('top-open', post, post + opening, 0, -28, opening, 'Otvor'),
       ...(isSliding
-        ? [dimH('top-rail', 0, rail, depth + 14, 22, rail, 'Šina / beton')]
-        : [dimV('top-d', 0, depth, W, 22, depth, 'Debljina')]),
+        ? [dimH('top-rail', 0, rail, depth + 16, 24, rail, 'Šina / beton')]
+        : [dimV('top-d', 0, depth, W, 24, depth, 'Debljina')]),
     ],
   }
 
@@ -223,54 +256,159 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
         id: 'side-concrete',
         x: 0,
         y: 0,
-        w: 28,
-        h: 8,
-        fill: '#b9b2a6',
-        stroke: '#6e675c',
+        w: 32,
+        h: 10,
+        fill: '#ffffff',
+        stroke: INK,
+        strokeWidth: 1.2,
+        hatch: 'concrete',
       },
       {
         kind: 'rect',
         id: 'side-rail',
-        x: 8,
-        y: 8,
-        w: 6,
+        x: 10,
+        y: 10,
+        w: 8,
         h: 3,
-        fill: '#2f3840',
-        stroke: '#1b2a33',
+        fill: FILL_STEEL,
+        stroke: INK,
+        strokeWidth: 1.2,
       },
       {
         kind: 'rect',
         id: 'side-wheel',
-        x: 7,
-        y: 11,
-        w: 8,
-        h: 8,
-        fill: '#3d4852',
-        stroke: '#1b2a33',
+        x: 9,
+        y: 13,
+        w: 10,
+        h: 10,
+        fill: FILL_STEEL,
+        stroke: INK,
+        strokeWidth: 1.2,
+      },
+      {
+        kind: 'line',
+        id: 'side-wheel-cross-a',
+        x1: 9,
+        y1: 13,
+        x2: 19,
+        y2: 23,
+        stroke: INK,
+        strokeWidth: 0.8,
+      },
+      {
+        kind: 'line',
+        id: 'side-wheel-cross-b',
+        x1: 19,
+        y1: 13,
+        x2: 9,
+        y2: 23,
+        stroke: INK,
+        strokeWidth: 0.8,
       },
       {
         kind: 'rect',
         id: 'side-frame',
-        x: 4,
-        y: 18,
-        w: 14,
-        h: H,
-        fill: '#6b7f8a',
-        stroke: '#24343d',
+        x: 6,
+        y: 22,
+        w: 16,
+        h: Math.min(H, 120),
+        fill: FILL_STEEL,
+        stroke: INK,
+        strokeWidth: 1.4,
+      },
+      {
+        kind: 'rect',
+        id: 'side-guide',
+        x: 22,
+        y: 22 + Math.min(H, 120) - 14,
+        w: 10,
+        h: 8,
+        fill: FILL_POST,
+        stroke: INK,
+        strokeWidth: 1,
       },
     ]
     const side: PlanView = {
       id: 'side',
-      title: 'Bočni detalj — točkić / šina',
-      contentWidthCm: 40,
-      contentHeightCm: H + 30,
+      title: '3 — Bočni detalj (točkić / šina / vodilica)',
+      contentWidthCm: 44,
+      contentHeightCm: Math.min(H, 120) + 36,
       shapes: sideShapes,
       dimensions: [
-        dimV('side-h', 18, 18 + H, 0, -22, H, 'Visina'),
-        dimH('side-wheel', 7, 15, 11, -16, 8, 'Točkić'),
+        dimV('side-h', 22, 22 + Math.min(H, 120), 0, -20, H, 'Visina'),
+        dimH('side-wheel', 9, 19, 13, -14, 10, 'Točkić'),
+        dimH('side-rail', 10, 18, 10, 16, 8, 'Šina'),
       ],
     }
-    return [front, top, side]
+
+    // Detalj okova — izrez
+    const detailShapes: PlanShape[] = [
+      {
+        kind: 'rect',
+        id: 'det-rail',
+        x: 0,
+        y: 8,
+        w: 60,
+        h: 4,
+        fill: FILL_STEEL,
+        stroke: INK,
+        strokeWidth: 1.2,
+      },
+      {
+        kind: 'rect',
+        id: 'det-conc',
+        x: 0,
+        y: 0,
+        w: 60,
+        h: 8,
+        fill: '#fff',
+        stroke: INK,
+        hatch: 'concrete',
+      },
+      {
+        kind: 'rect',
+        id: 'det-wheel-1',
+        x: 12,
+        y: 12,
+        w: 9,
+        h: 9,
+        fill: FILL_STEEL,
+        stroke: INK,
+      },
+      {
+        kind: 'rect',
+        id: 'det-wheel-2',
+        x: 38,
+        y: 12,
+        w: 9,
+        h: 9,
+        fill: FILL_STEEL,
+        stroke: INK,
+      },
+      {
+        kind: 'rect',
+        id: 'det-frame',
+        x: 8,
+        y: 20,
+        w: 44,
+        h: 10,
+        fill: FILL_STEEL,
+        stroke: INK,
+        strokeWidth: 1.4,
+      },
+    ]
+    const detail: PlanView = {
+      id: 'detail',
+      title: `4 — Izrez okova (${p.wheelCount}× točkić)`,
+      contentWidthCm: 70,
+      contentHeightCm: 40,
+      shapes: detailShapes,
+      dimensions: [
+        dimH('det-span', 12, 47, 12, -16, roundTo(35), 'Osovine'),
+        dimV('det-stack', 0, 30, 60, 16, 30, 'Sklop'),
+      ],
+    }
+    return [front, top, side, detail]
   }
   return [front, top]
 }
@@ -283,10 +421,11 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
   const fw = p.fireboxWidthCm
   const fh = p.fireboxHeightCm
   const fx = (W - fw) / 2
-  const fy = 20 // ložište malo iznad poda
+  const fy = 20
   const chimW = p.chimneyOuterCm
-  const chimH = Math.min(p.chimneyHeightCm, 120) // skraćen prikaz na nacrtu
+  const chimH = Math.min(p.chimneyHeightCm, 120)
   const totalH = H + (p.includeHood ? 25 : 0) + 40
+  const ink = INK
 
   const frontShapes: PlanShape[] = [
     {
@@ -296,8 +435,10 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
       y: 0,
       w: W,
       h: H,
-      fill: '#8a5a44',
-      stroke: '#5c3a2c',
+      fill: FILL_STEEL,
+      stroke: ink,
+      strokeWidth: 1.4,
+      hatch: 'concrete',
     },
     {
       kind: 'rect',
@@ -306,9 +447,9 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
       y: fy,
       w: fw,
       h: fh,
-      fill: '#1a1210',
-      stroke: '#b86b45',
-      strokeWidth: 2,
+      fill: '#ffffff',
+      stroke: ink,
+      strokeWidth: 1.6,
       label: 'Ložište',
     },
     {
@@ -318,8 +459,8 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
       y: fy + fh,
       w: fw + 8,
       h: 8,
-      fill: '#6e4535',
-      stroke: '#3d261c',
+      fill: FILL_POST,
+      stroke: ink,
       label: 'Nadvratnik',
     },
     {
@@ -329,8 +470,8 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
       y: H + (p.includeHood ? 20 : 0),
       w: chimW,
       h: chimH * 0.35,
-      fill: '#7a4e3a',
-      stroke: '#4a2e22',
+      fill: FILL_STEEL,
+      stroke: ink,
     },
   ]
   if (p.includeHood) {
@@ -343,14 +484,14 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
         { x: W * 0.62, y: H + 22 },
         { x: W * 0.38, y: H + 22 },
       ],
-      fill: '#6e4535',
-      stroke: '#3d261c',
+      fill: FILL_POST,
+      stroke: ink,
     })
   }
 
   const front: PlanView = {
     id: 'front',
-    title: 'Prednji izgled',
+    title: '1 — Prednji izgled',
     contentWidthCm: W,
     contentHeightCm: totalH,
     shapes: frontShapes,
@@ -370,8 +511,9 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
       y: 0,
       w: D,
       h: H,
-      fill: '#8a5a44',
-      stroke: '#5c3a2c',
+      fill: FILL_STEEL,
+      stroke: ink,
+      hatch: 'concrete',
     },
     {
       kind: 'rect',
@@ -380,8 +522,8 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
       y: fy,
       w: p.fireboxDepthCm,
       h: fh,
-      fill: '#1a1210',
-      stroke: '#b86b45',
+      fill: '#ffffff',
+      stroke: ink,
     },
     {
       kind: 'rect',
@@ -390,14 +532,14 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
       y: H + (p.includeHood ? 20 : 0),
       w: chimW,
       h: chimH * 0.35,
-      fill: '#7a4e3a',
-      stroke: '#4a2e22',
+      fill: FILL_STEEL,
+      stroke: ink,
     },
   ]
 
   const side: PlanView = {
     id: 'side',
-    title: 'Bočni izgled / presjek',
+    title: '2 — Bočni izgled / presjek',
     contentWidthCm: D,
     contentHeightCm: totalH,
     shapes: sideShapes,
@@ -418,8 +560,8 @@ function buildPaintingPlan(state: ProjectState, result: ModuleResult): PlanView[
     : p.roomLengthM * 100
   const W = p.useDirectArea ? L : p.roomWidthM * 100
   const H = p.useDirectArea ? 270 : p.roomHeightM * 100
+  const ink = INK
 
-  // Tlocrt
   const planShapes: PlanShape[] = [
     {
       kind: 'rect',
@@ -428,13 +570,12 @@ function buildPaintingPlan(state: ProjectState, result: ModuleResult): PlanView[
       y: 0,
       w: L,
       h: W,
-      fill: '#d9d2c5',
-      stroke: '#5a6d78',
+      fill: '#ffffff',
+      stroke: ink,
       strokeWidth: 2,
       label: 'Tlocrt',
     },
   ]
-  // vrata na donjem zidu
   if (p.doorCount > 0) {
     const dw = p.doorWidthM * 100
     planShapes.push({
@@ -444,11 +585,10 @@ function buildPaintingPlan(state: ProjectState, result: ModuleResult): PlanView[
       y1: W,
       x2: L * 0.15 + dw,
       y2: W,
-      stroke: '#1b2a33',
+      stroke: ink,
       strokeWidth: 4,
     })
   }
-  // prozori na gornjem zidu
   for (let i = 0; i < Math.min(p.windowCount, 3); i++) {
     const ww = p.windowWidthM * 100
     const x = L * 0.2 + i * (ww + 40)
@@ -459,14 +599,15 @@ function buildPaintingPlan(state: ProjectState, result: ModuleResult): PlanView[
       y1: 0,
       x2: x + ww,
       y2: 0,
-      stroke: '#7eb8c9',
-      strokeWidth: 4,
+      stroke: ink,
+      strokeWidth: 3,
+      dash: '4 3',
     })
   }
 
   const floorPlan: PlanView = {
     id: 'plan',
-    title: 'Tlocrt prostorije',
+    title: '1 — Tlocrt prostorije',
     contentWidthCm: L,
     contentHeightCm: W,
     shapes: planShapes,
@@ -476,7 +617,6 @@ function buildPaintingPlan(state: ProjectState, result: ModuleResult): PlanView[
     ],
   }
 
-  // Prednji zid (razvijeno)
   const wallShapes: PlanShape[] = [
     {
       kind: 'rect',
@@ -485,8 +625,8 @@ function buildPaintingPlan(state: ProjectState, result: ModuleResult): PlanView[
       y: 0,
       w: L,
       h: H,
-      fill: '#ece7dc',
-      stroke: '#5a6d78',
+      fill: '#ffffff',
+      stroke: ink,
       strokeWidth: 2,
       label: p.paintCeiling ? 'Zid + plafon u specifikaciji' : 'Zidovi',
     },
@@ -501,8 +641,8 @@ function buildPaintingPlan(state: ProjectState, result: ModuleResult): PlanView[
       y: H * 0.35,
       w: ww,
       h: wh,
-      fill: '#a8d4e0',
-      stroke: '#3d5a66',
+      fill: '#ffffff',
+      stroke: ink,
       label: 'Prozor (−)',
     })
   }
@@ -516,15 +656,15 @@ function buildPaintingPlan(state: ProjectState, result: ModuleResult): PlanView[
       y: H - dh,
       w: dw,
       h: dh,
-      fill: '#2a3a42',
-      stroke: '#1b2a33',
+      fill: '#f5f5f5',
+      stroke: ink,
       label: 'Vrata (−)',
     })
   }
 
   const elevation: PlanView = {
     id: 'elevation',
-    title: 'Prednji zid (shema površina)',
+    title: '2 — Prednji zid (shema površina)',
     contentWidthCm: L,
     contentHeightCm: H,
     shapes: wallShapes,
@@ -536,6 +676,34 @@ function buildPaintingPlan(state: ProjectState, result: ModuleResult): PlanView[
 
   void result
   return [floorPlan, elevation]
+}
+
+function buildGateParamRows(state: ProjectState): string[] {
+  const p = state.gateFence
+  const rec = recommendGateProfiles(p.mode, p.widthCm, p.heightCm)
+  const mode =
+    p.mode === 'sliding'
+      ? 'Klizna'
+      : p.mode === 'double'
+        ? 'Dvokrilna'
+        : p.mode === 'single'
+          ? 'Jednokrilna'
+          : 'Ograda'
+  const rows = [
+    `Tip: ${mode}`,
+    `Otvor/širina: ${roundTo(p.widthCm)} cm`,
+    `Visina: ${roundTo(p.heightCm)} cm`,
+    `Klasa: ${rec.tier} (${rec.tierLabel})`,
+    `Stub: ${pipeLabel(p.postSizeCm, p.postThicknessCm, p.wallThicknessMm)}`,
+    `Ram: ${pipeLabel(p.frameProfileCm, p.frameThicknessCm, p.wallThicknessMm)}`,
+    `Ispuna: ${pipeLabel(p.slatWidthCm, p.slatThicknessCm, p.fillWallThicknessMm)}`,
+  ]
+  if (p.mode === 'sliding') {
+    rows.push(`Šina/beton: ${roundTo(p.railLengthCm || p.widthCm * 2)} cm`)
+    rows.push(`Točkići: ${p.wheelCount} kom`)
+  }
+  rows.push(state.gateProfileManual ? 'Profili: ručno' : 'Profili: auto-preporuka')
+  return rows
 }
 
 export function buildProjectPlan(state: ProjectState, result: ModuleResult): ProjectPlan {
@@ -556,15 +724,18 @@ export function buildProjectPlan(state: ProjectState, result: ModuleResult): Pro
     }
   }
 
+  const paramNotes =
+    state.moduleId === 'gateFence' ? buildGateParamRows(state) : result.summary.slice(0, 6)
+
   return {
     projectName: state.name,
     moduleId: state.moduleId,
     moduleLabel: moduleLabel(state.moduleId),
     generatedAt: state.updatedAt,
-    summary: result.summary,
+    summary: [...paramNotes, ...result.summary.filter((s) => !paramNotes.includes(s))],
     materials: result.materials,
     cutList: result.cutList,
     views,
-    scaleNote: 'kote u cm · shematski tehnički nacrt (SSOT parametri)',
+    scaleNote: 'kote u cm · tehnički katalog / inženjerski nacrt · SSOT parametri',
   }
 }

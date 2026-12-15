@@ -34,8 +34,8 @@ export async function downloadPlanPng(
 ): Promise<void> {
   const plan = buildProjectPlan(project, result)
   const svg = renderPlanSvgClean(plan)
-  const width = 1400 * scale
-  const height = 900 * scale
+  const width = 1600 * scale
+  const height = 1100 * scale
 
   const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' })
   const url = URL.createObjectURL(blob)
@@ -52,7 +52,7 @@ export async function downloadPlanPng(
         reject(new Error('Canvas nije dostupan'))
         return
       }
-      ctx.fillStyle = '#f4f6f7'
+      ctx.fillStyle = '#f5f5f5'
       ctx.fillRect(0, 0, width, height)
       ctx.drawImage(img, 0, 0, width, height)
       canvas.toBlob((png) => {

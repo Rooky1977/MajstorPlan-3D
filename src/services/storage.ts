@@ -75,5 +75,6 @@ export function normalizeProject(raw: Record<string, unknown>): ProjectState {
     animationPlaying: false,
     gateOpenPercent: typeof raw.gateOpenPercent === 'number' ? raw.gateOpenPercent : 0,
     layers: mergeLayers(raw.layers),
+    gateProfileManual: typeof raw.gateProfileManual === 'boolean' ? raw.gateProfileManual : true,
   }
 }

@@ -15,6 +15,11 @@ export {
   withWaste,
 } from './waste'
 export { brickLabel, pipeLabel, piecesPerStock, slatLabel, stocksForPieces } from './labels'
+export {
+  applyProfileRecommendation,
+  profilesMatchRecommendation,
+  recommendGateProfiles,
+} from './profileRecommend'
 
 export function computeModuleResult(state: ProjectState): ModuleResult {
   switch (state.moduleId) {

@@ -39,6 +39,7 @@ export function Toolbar({ sceneRef }: Props) {
   const setCameraPreset = useProjectStore((s) => s.setCameraPreset)
   const setModule = useProjectStore((s) => s.setModule)
   const patchGateFence = useProjectStore((s) => s.patchGateFence)
+  const restoreAutoProfiles = useProjectStore((s) => s.restoreAutoProfiles)
   const patchFireplace = useProjectStore((s) => s.patchFireplace)
   const patchPainting = useProjectStore((s) => s.patchPainting)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -233,7 +234,10 @@ export function Toolbar({ sceneRef }: Props) {
               const parsed = parseProjectHintLocally(hint)
               setHintNotes(parsed.notes)
               if (parsed.moduleHint) setModule(parsed.moduleHint)
-              if (parsed.patches.gateFence) patchGateFence(parsed.patches.gateFence)
+              if (parsed.patches.gateFence) {
+                patchGateFence(parsed.patches.gateFence)
+                if (parsed.gatePreferAuto) restoreAutoProfiles()
+              }
               if (parsed.patches.fireplace) patchFireplace(parsed.patches.fireplace)
               if (parsed.patches.painting) patchPainting(parsed.patches.painting)
             }}

@@ -9,12 +9,18 @@ describe('optionalTextParser', () => {
     expect(r.notes.some((n) => /klizna/i.test(n))).toBe(true)
   })
 
-  it('parses klizna kapija 400x150', () => {
+  it('parses klizna kapija 400x150 with auto profile recommend', () => {
     const r = parseProjectHintLocally('klizna kapija 400x150')
     expect(r.patches.gateFence?.mode).toBe('sliding')
     expect(r.patches.gateFence?.widthCm).toBe(400)
     expect(r.patches.gateFence?.heightCm).toBe(150)
     expect(r.patches.gateFence?.railLengthCm).toBe(800)
+    expect(r.patches.gateFence?.frameProfileCm).toBeCloseTo(6, 1)
+    expect(r.patches.gateFence?.frameThicknessCm).toBeCloseTo(4, 1)
+    expect(r.patches.gateFence?.slatWidthCm).toBeCloseTo(2, 1)
+    expect(r.patches.gateFence?.wheelCount).toBe(2)
+    expect(r.gatePreferAuto).toBe(true)
+    expect(r.notes.some((n) => /auto-preporuka/i.test(n))).toBe(true)
   })
 
   it('parses double gate dimensions in BHS', () => {

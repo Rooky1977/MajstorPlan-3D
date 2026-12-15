@@ -17,9 +17,9 @@ export function SpecPanel() {
         <table className="spec-table">
           <thead>
             <tr>
-              <th>Oznaka / stavka</th>
+              <th>Profil / stavka</th>
               <th>Čisto</th>
-              <th>Otpad</th>
+              <th>Otpad / rezerva</th>
               <th>Ukupno</th>
             </tr>
           </thead>

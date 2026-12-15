@@ -118,6 +118,11 @@ export interface ProjectState {
   /** 0 = zatvoreno, 100 = potpuno otvoreno. */
   gateOpenPercent: number
   layers: SceneLayers
+  /**
+   * true = korisnik je ručno mijenjao profile/stijenku/šinu/točkiće;
+   * false = auto-preporuka aktivna pri promjeni dimenzija/tipa.
+   */
+  gateProfileManual: boolean
 }
 
 export const DEFAULT_LAYERS: SceneLayers = {

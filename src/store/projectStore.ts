@@ -1,5 +1,9 @@
 import { create } from 'zustand'
 import { computeGeometry, computeModuleResult } from '../calculators'
+import {
+  applyProfileRecommendation,
+  recommendGateProfiles,
+} from '../calculators/profileRecommend'
 import type {
   FireplaceParams,
   GateFenceParams,
@@ -14,20 +18,46 @@ import {
   DEFAULT_GATE_FENCE,
   DEFAULT_LAYERS,
   DEFAULT_PAINTING,
-  DEFAULT_SLIDING_GATE,
 } from '../types/project'
 import { loadProject, saveProject } from '../services/storage'
 
 export type CameraPreset = 'iso' | 'front' | 'side' | 'top' | 'reset'
+
+const PROFILE_KEYS: Array<keyof GateFenceParams> = [
+  'postSizeCm',
+  'postThicknessCm',
+  'wallThicknessMm',
+  'frameProfileCm',
+  'frameThicknessCm',
+  'slatWidthCm',
+  'slatThicknessCm',
+  'fillWallThicknessMm',
+  'slatGapCm',
+  'railLengthCm',
+  'wheelCount',
+  'hingeCountPerLeaf',
+  'stockLengthCm',
+]
+
+function isProfilePatch(patch: Partial<GateFenceParams>): boolean {
+  return PROFILE_KEYS.some((k) => k in patch)
+}
+
+function withAutoProfiles(gate: GateFenceParams, manual: boolean): GateFenceParams {
+  if (manual) return gate
+  return applyProfileRecommendation(gate)
+}
 
 interface ProjectStore {
   project: ProjectState
   result: ModuleResult
   geometry: ReturnType<typeof computeGeometry>
   cameraPreset: CameraPreset
+  lastProfileReason: string
   setModule: (id: ModuleId) => void
   setName: (name: string) => void
   patchGateFence: (patch: Partial<GateFenceParams>) => void
+  restoreAutoProfiles: () => void
   patchFireplace: (patch: Partial<FireplaceParams>) => void
   patchPainting: (patch: Partial<PaintingParams>) => void
   setShowDimensions: (v: boolean) => void
@@ -36,18 +66,18 @@ interface ProjectStore {
   setGateOpenPercent: (v: number) => void
   setLayer: (key: keyof SceneLayers, v: boolean) => void
   setCameraPreset: (preset: CameraPreset) => void
-  applySlidingDefaults: () => void
   persistLocal: () => void
   loadLocal: () => boolean
   replaceProject: (project: ProjectState) => void
 }
 
 function buildDefaults(): ProjectState {
+  const gateFence = withAutoProfiles({ ...DEFAULT_GATE_FENCE }, false)
   return {
     name: 'Novi projekat',
     moduleId: 'gateFence',
     updatedAt: new Date().toISOString(),
-    gateFence: { ...DEFAULT_GATE_FENCE },
+    gateFence,
     fireplace: { ...DEFAULT_FIREPLACE },
     painting: { ...DEFAULT_PAINTING },
     showDimensions: true,
@@ -55,6 +85,7 @@ function buildDefaults(): ProjectState {
     animationPlaying: false,
     gateOpenPercent: 0,
     layers: { ...DEFAULT_LAYERS },
+    gateProfileManual: false,
   }
 }
 
@@ -71,12 +102,18 @@ function touch(project: ProjectState): ProjectState {
 
 const initial = buildDefaults()
 const initialDerived = derive(initial)
+const initialReason = recommendGateProfiles(
+  initial.gateFence.mode,
+  initial.gateFence.widthCm,
+  initial.gateFence.heightCm,
+).reason
 
 export const useProjectStore = create<ProjectStore>((set, get) => ({
   project: initial,
   result: initialDerived.result,
   geometry: initialDerived.geometry,
   cameraPreset: 'iso',
+  lastProfileReason: initialReason,
 
   setModule: (id) => {
     const project = touch({ ...get().project, moduleId: id })
@@ -88,21 +125,50 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   },
 
   patchGateFence: (patch) => {
-    let next = { ...get().project.gateFence, ...patch }
-    if (patch.mode === 'sliding') {
-      next = { ...next, ...DEFAULT_SLIDING_GATE, ...patch, mode: 'sliding' }
+    const prev = get().project
+    let manual = prev.gateProfileManual
+    let next = { ...prev.gateFence, ...patch }
+
+    const dimOrModeChanged = 'widthCm' in patch || 'heightCm' in patch || 'mode' in patch
+    const profileTouched = isProfilePatch(patch) && !dimOrModeChanged
+
+    if (profileTouched) {
+      manual = true
     }
-    const project = touch({ ...get().project, gateFence: next })
-    set({ project, ...derive(project) })
+
+    if (dimOrModeChanged && !manual) {
+      const auto = withAutoProfiles(next, false)
+      // Parsirane / eksplicitne vrijednosti profila iz istog patch-a (preko dimenzija)
+      const overlay = {} as Partial<GateFenceParams>
+      for (const k of PROFILE_KEYS) {
+        const val = patch[k]
+        if (typeof val === 'number') {
+          ;(overlay as Record<string, number>)[k] = val
+        }
+      }
+      next = { ...auto, ...overlay }
+      const recVals = recommendGateProfiles(next.mode, next.widthCm, next.heightCm).values
+      const diverged = PROFILE_KEYS.some((k) => {
+        if (!(k in overlay)) return false
+        const a = next[k]
+        const b = recVals[k as keyof typeof recVals]
+        if (typeof a !== 'number' || typeof b !== 'number') return a !== b
+        return Math.abs(a - b) >= 0.06
+      })
+      if (diverged) manual = true
+    }
+
+    const rec = recommendGateProfiles(next.mode, next.widthCm, next.heightCm)
+    const project = touch({ ...prev, gateFence: next, gateProfileManual: manual })
+    set({ project, ...derive(project), lastProfileReason: rec.reason })
   },
 
-  applySlidingDefaults: () => {
-    const project = touch({
-      ...get().project,
-      moduleId: 'gateFence',
-      gateFence: { ...DEFAULT_GATE_FENCE, ...DEFAULT_SLIDING_GATE, mode: 'sliding' },
-    })
-    set({ project, ...derive(project) })
+  restoreAutoProfiles: () => {
+    const prev = get().project
+    const gateFence = withAutoProfiles(prev.gateFence, false)
+    const rec = recommendGateProfiles(gateFence.mode, gateFence.widthCm, gateFence.heightCm)
+    const project = touch({ ...prev, gateFence, gateProfileManual: false })
+    set({ project, ...derive(project), lastProfileReason: rec.reason })
   },
 
   patchFireplace: (patch) => {
@@ -141,7 +207,6 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
 
   setGateOpenPercent: (v) => {
     const pct = Math.max(0, Math.min(100, v))
-    // Ne gasi animaciju — slider ručno je već isključuje preko onChange + setAnimationPlaying
     set({ project: { ...get().project, gateOpenPercent: pct } })
   },
 
@@ -167,7 +232,12 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   loadLocal: () => {
     const loaded = loadProject()
     if (!loaded) return false
-    set({ project: loaded, ...derive(loaded) })
+    const rec = recommendGateProfiles(
+      loaded.gateFence.mode,
+      loaded.gateFence.widthCm,
+      loaded.gateFence.heightCm,
+    )
+    set({ project: loaded, ...derive(loaded), lastProfileReason: rec.reason })
     return true
   },
 
@@ -177,7 +247,13 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       animationPlaying: false,
       layers: { ...DEFAULT_LAYERS, ...project.layers },
       gateOpenPercent: project.gateOpenPercent ?? 0,
+      gateProfileManual: project.gateProfileManual ?? true,
     })
-    set({ project: next, ...derive(next) })
+    const rec = recommendGateProfiles(
+      next.gateFence.mode,
+      next.gateFence.widthCm,
+      next.gateFence.heightCm,
+    )
+    set({ project: next, ...derive(next), lastProfileReason: rec.reason })
   },
 }))

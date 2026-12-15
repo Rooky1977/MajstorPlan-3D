@@ -1,10 +1,16 @@
+import { pipeLabel } from '../../calculators/labels'
+import { recommendGateProfiles } from '../../calculators/profileRecommend'
 import { useProjectStore } from '../../store/projectStore'
 import { NumberField } from './NumberField'
 
 export function GateFenceForm() {
   const p = useProjectStore((s) => s.project.gateFence)
+  const manual = useProjectStore((s) => s.project.gateProfileManual)
+  const reason = useProjectStore((s) => s.lastProfileReason)
   const patch = useProjectStore((s) => s.patchGateFence)
+  const restoreAuto = useProjectStore((s) => s.restoreAutoProfiles)
   const isSliding = p.mode === 'sliding'
+  const rec = recommendGateProfiles(p.mode, p.widthCm, p.heightCm)
 
   return (
     <div className="form-grid">
@@ -41,9 +47,35 @@ export function GateFenceForm() {
             onChange={(v) => patch({ widthCm: v })}
             min={50}
           />
-          <NumberField label="Visina" unit="cm" value={p.heightCm} onChange={(v) => patch({ heightCm: v })} min={50} />
+          <NumberField
+            label="Visina"
+            unit="cm"
+            value={p.heightCm}
+            onChange={(v) => patch({ heightCm: v })}
+            min={50}
+          />
         </div>
       </fieldset>
+
+      <div className={manual ? 'auto-banner manual' : 'auto-banner'}>
+        <div>
+          <strong>{manual ? 'Ručni profili' : 'Auto-preporuka prema dimenzijama'}</strong>
+          <p>
+            Klasa {rec.tier} — {rec.tierLabel}. {reason}
+          </p>
+          <p className="auto-chips">
+            Stub {pipeLabel(p.postSizeCm, p.postThicknessCm, p.wallThicknessMm)} · Ram{' '}
+            {pipeLabel(p.frameProfileCm, p.frameThicknessCm, p.wallThicknessMm)} · Ispuna{' '}
+            {pipeLabel(p.slatWidthCm, p.slatThicknessCm, p.fillWallThicknessMm)}
+            {isSliding ? ` · Šina ${p.railLengthCm || p.widthCm * 2} cm · Točkići ${p.wheelCount}` : ''}
+          </p>
+        </div>
+        {manual && (
+          <button type="button" className="btn accent" onClick={() => restoreAuto()}>
+            Vrati auto-preporuku
+          </button>
+        )}
+      </div>
 
       {isSliding && (
         <fieldset className="fieldset">
@@ -54,7 +86,7 @@ export function GateFenceForm() {
               unit="cm"
               value={p.railLengthCm || p.widthCm * 2}
               onChange={(v) => patch({ railLengthCm: v })}
-              hint="tipično ≈ 2× otvor (npr. 800 cm)"
+              hint="auto ≈ 2× otvor (XH 2.2×)"
             />
             <NumberField
               label="Točkići na ležajevima"
@@ -70,32 +102,11 @@ export function GateFenceForm() {
       <fieldset className="fieldset">
         <legend>Stubovi i ram (PRO oznaka)</legend>
         <div className="fields-2">
-          <NumberField label="Stub — širina" unit="cm" value={p.postSizeCm} onChange={(v) => patch({ postSizeCm: v })} step={0.5} />
-          <NumberField label="Stub — debljina" unit="cm" value={p.postThicknessCm} onChange={(v) => patch({ postThicknessCm: v })} step={0.5} />
-          <NumberField
-            label="Ram — profil"
-            unit="cm"
-            value={p.frameProfileCm}
-            onChange={(v) => patch({ frameProfileCm: v })}
-            step={0.1}
-            hint="npr. 6 = 60 mm"
-          />
-          <NumberField
-            label="Ram — debljina"
-            unit="cm"
-            value={p.frameThicknessCm}
-            onChange={(v) => patch({ frameThicknessCm: v })}
-            step={0.1}
-            hint="npr. 4 = 40 mm"
-          />
-          <NumberField
-            label="Stijenka rama"
-            unit="mm"
-            value={p.wallThicknessMm}
-            onChange={(v) => patch({ wallThicknessMm: v })}
-            step={0.1}
-            min={0.5}
-          />
+          <NumberField label="Stub — širina" unit="cm" value={p.postSizeCm} onChange={(v) => patch({ postSizeCm: v })} step={0.1} />
+          <NumberField label="Stub — debljina" unit="cm" value={p.postThicknessCm} onChange={(v) => patch({ postThicknessCm: v })} step={0.1} />
+          <NumberField label="Ram — profil" unit="cm" value={p.frameProfileCm} onChange={(v) => patch({ frameProfileCm: v })} step={0.1} />
+          <NumberField label="Ram — debljina" unit="cm" value={p.frameThicknessCm} onChange={(v) => patch({ frameThicknessCm: v })} step={0.1} />
+          <NumberField label="Stijenka rama" unit="mm" value={p.wallThicknessMm} onChange={(v) => patch({ wallThicknessMm: v })} step={0.1} min={0.5} />
         </div>
       </fieldset>
 
@@ -118,7 +129,7 @@ export function GateFenceForm() {
           </button>
         </div>
         <div className="fields-2">
-          <NumberField label="Ispuna — širina" unit="cm" value={p.slatWidthCm} onChange={(v) => patch({ slatWidthCm: v })} step={0.1} hint="npr. 2 = 20 mm" />
+          <NumberField label="Ispuna — širina" unit="cm" value={p.slatWidthCm} onChange={(v) => patch({ slatWidthCm: v })} step={0.1} />
           <NumberField label="Ispuna — debljina" unit="cm" value={p.slatThicknessCm} onChange={(v) => patch({ slatThicknessCm: v })} step={0.1} />
           <NumberField label="Stijenka ispune" unit="mm" value={p.fillWallThicknessMm} onChange={(v) => patch({ fillWallThicknessMm: v })} step={0.1} min={0.5} />
           <NumberField label="Razmak / korak" unit="cm" value={p.slatGapCm} onChange={(v) => patch({ slatGapCm: v })} step={0.5} />

@@ -2,13 +2,13 @@
  * OPCIONI lokalni parser (BHS) — bez AI. Nikad ne blokira ručni unos.
  */
 
+import { recommendGateProfiles } from '../calculators/profileRecommend'
 import type {
   FireplaceParams,
   GateFenceParams,
   ModuleId,
   PaintingParams,
 } from '../types/project'
-import { DEFAULT_SLIDING_GATE } from '../types/project'
 
 export interface ParseResult {
   moduleHint?: ModuleId
@@ -19,6 +19,8 @@ export interface ParseResult {
   }
   notes: string[]
   usedExternalLlm: false
+  /** true = dimenzije/tip pokreću auto-preporuku (bez ručnih profila u tekstu). */
+  gatePreferAuto?: boolean
 }
 
 function num(s: string): number {
@@ -37,11 +39,12 @@ function matchNum(text: string, patterns: RegExp[]): number | undefined {
 function parsePairCm(text: string): { w?: number; h?: number } {
   const mCm = text.match(/(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*cm/i)
   if (mCm) return { w: num(mCm[1]), h: num(mCm[2]) }
-  const mBare = text.match(/(?:kapij[ae]?|ograd[ae]?|klizn\w*)\s+(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)/i)
+  const mBare = text.match(
+    /(?:kapij[ae]?|ograd[ae]?|klizn\w*)\s+(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)/i,
+  )
   if (mBare) {
     let w = num(mBare[1])
     let h = num(mBare[2])
-    // ako izgleda kao metri (npr. 4x1.5)
     if (w <= 12 && h <= 5) {
       w *= 100
       h *= 100
@@ -78,6 +81,7 @@ export function parseProjectHintLocally(text: string): ParseResult {
   const gateFence: Partial<GateFenceParams> = {}
   const fireplace: Partial<FireplaceParams> = {}
   const painting: Partial<PaintingParams> = {}
+  let explicitProfiles = false
 
   const isSliding = /klizn/i.test(raw)
   const isDouble = /dvokril/i.test(raw)
@@ -92,11 +96,13 @@ export function parseProjectHintLocally(text: string): ParseResult {
   if (moduleHint === 'fireplace') notes.push('Modul: Zidani kamin / Roštilj')
   if (moduleHint === 'painting') notes.push('Modul: Krečenje / Farbanje')
 
-  // Tip kapije — klizna IMA prioritet
   if (isSliding) {
-    Object.assign(gateFence, DEFAULT_SLIDING_GATE)
     gateFence.mode = 'sliding'
-    notes.push('Režim: klizna kapija (primijenjeni PRO defaulti: ram 60×40, ispuna 20×20, šina ≈2× otvor)')
+    if (!/(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)/.test(raw)) {
+      gateFence.widthCm = 400
+      gateFence.heightCm = 150
+    }
+    notes.push('Režim: klizna kapija')
   } else if (isDouble) {
     gateFence.mode = 'double'
     notes.push('Režim: dvokrilna kapija')
@@ -122,7 +128,6 @@ export function parseProjectHintLocally(text: string): ParseResult {
       /(\d+(?:[.,]\d+)?)\s*cm\s*(?:visina)/i,
     ])
 
-  // Dimenzije u metrima bez "cm"
   const widthM = matchNum(raw, [/(?:širina|sirina|otvor)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*m(?![²2])/i])
   const heightMGate = matchNum(raw, [/(?:visina)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*m(?![²2])/i])
 
@@ -141,43 +146,33 @@ export function parseProjectHintLocally(text: string): ParseResult {
     notes.push(`Visina: ${gateFence.heightCm} cm (iz metara)`)
   }
 
-  if (isSliding && gateFence.widthCm) {
-    gateFence.railLengthCm = round2(gateFence.widthCm * 2)
-    notes.push(`Šina/beton: ${gateFence.railLengthCm} cm (2× otvor)`)
-  }
-
   const rail = matchNum(raw, [
     /(?:šina|sina|traka|šina\/traka)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*cm/i,
     /(\d+(?:[.,]\d+)?)\s*cm\s*(?:šina|sina|traka)/i,
   ])
-  if (rail !== undefined) {
-    gateFence.railLengthCm = rail
-    notes.push(`Šina: ${rail} cm`)
-  }
-
   const wheels = matchNum(raw, [
     /(\d+)\s*(?:točki[cć]a|tockica|točka|tocka|kotač|kotac)/i,
     /(?:točki[cć]i|tockici)\s*[:=]?\s*(\d+)/i,
   ])
-  if (wheels !== undefined) {
-    gateFence.wheelCount = Math.max(2, Math.round(wheels))
-    notes.push(`Točkići: ${gateFence.wheelCount}`)
-  }
 
-  // Profili "60x40", "ram 60x40", "ispuna 20x20"
   const ram = raw.match(/(?:ram|okvir|profil)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)/i)
+  let ramOverride: { a: number; b: number } | undefined
   if (ram) {
     let a = num(ram[1])
     let b = num(ram[2])
     if (a > 15) {
       a /= 10
       b /= 10
-    } // mm → cm
-    gateFence.frameProfileCm = a
-    gateFence.frameThicknessCm = b
-    notes.push(`Ram: ${a * 10}×${b * 10} mm`)
+    }
+    ramOverride = { a, b }
+    explicitProfiles = true
+    notes.push(`Ram (ručno): ${a * 10}×${b * 10} mm`)
   }
-  const fill = raw.match(/(?:ispuna|letv\w*|rešetk\w*|resetk\w*)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)/i)
+
+  const fill = raw.match(
+    /(?:ispuna|letv\w*|rešetk\w*|resetk\w*)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)/i,
+  )
+  let fillOverride: { a: number; b: number } | undefined
   if (fill) {
     let a = num(fill[1])
     let b = num(fill[2])
@@ -185,9 +180,9 @@ export function parseProjectHintLocally(text: string): ParseResult {
       a /= 10
       b /= 10
     }
-    gateFence.slatWidthCm = a
-    gateFence.slatThicknessCm = b
-    notes.push(`Ispuna: ${a * 10}×${b * 10} mm`)
+    fillOverride = { a, b }
+    explicitProfiles = true
+    notes.push(`Ispuna (ručno): ${a * 10}×${b * 10} mm`)
   }
 
   const wallMm = matchNum(raw, [
@@ -195,10 +190,49 @@ export function parseProjectHintLocally(text: string): ParseResult {
     /(\d+(?:[.,]\d+)?)\s*mm\s*(?:stijenka|stijenke)/i,
   ])
   if (wallMm !== undefined) {
+    explicitProfiles = true
+    notes.push(`Stijenka (ručno): ${wallMm} mm`)
+  }
+
+  if (rail !== undefined) {
+    explicitProfiles = true
+    notes.push(`Šina (ručno): ${rail} cm`)
+  }
+  if (wheels !== undefined) {
+    explicitProfiles = true
+    notes.push(`Točkići (ručno): ${Math.max(2, Math.round(wheels))}`)
+  }
+
+  // Auto-preporuka profila prema dimenzijama / tipu
+  if (moduleHint === 'gateFence' && (gateFence.mode || gateFence.widthCm || gateFence.heightCm)) {
+    const mode = gateFence.mode ?? 'sliding'
+    const w = gateFence.widthCm ?? (mode === 'sliding' ? 400 : 300)
+    const h = gateFence.heightCm ?? (mode === 'sliding' ? 150 : 180)
+    gateFence.mode = mode
+    gateFence.widthCm = w
+    gateFence.heightCm = h
+    const rec = recommendGateProfiles(mode, w, h)
+    Object.assign(gateFence, rec.values)
+    notes.push(`Auto-preporuka: klasa ${rec.tier} (${rec.tierLabel})`)
+    if (mode === 'sliding') {
+      notes.push(`Šina/beton: ${rec.values.railLengthCm} cm · točkići ${rec.values.wheelCount}`)
+    }
+  }
+
+  if (ramOverride) {
+    gateFence.frameProfileCm = ramOverride.a
+    gateFence.frameThicknessCm = ramOverride.b
+  }
+  if (fillOverride) {
+    gateFence.slatWidthCm = fillOverride.a
+    gateFence.slatThicknessCm = fillOverride.b
+  }
+  if (wallMm !== undefined) {
     gateFence.wallThicknessMm = wallMm
     gateFence.fillWallThicknessMm = wallMm
-    notes.push(`Stijenka: ${wallMm} mm`)
   }
+  if (rail !== undefined) gateFence.railLengthCm = rail
+  if (wheels !== undefined) gateFence.wheelCount = Math.max(2, Math.round(wheels))
 
   const gap = matchNum(raw, [
     /(?:razmak|korak|međuprostor|meduprostor)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*cm/i,
@@ -229,7 +263,6 @@ export function parseProjectHintLocally(text: string): ParseResult {
     /(\d+(?:[.,]\d+)?)\s*%\s*(?:otpada|rezerve|loma)/i,
   ])
 
-  // Kamin
   const depthCm = matchNum(raw, [/(?:dubina)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*cm/i])
   if (moduleHint === 'fireplace' || /kamin|ro[sš]tilj/i.test(raw)) {
     moduleHint = 'fireplace'
@@ -247,7 +280,6 @@ export function parseProjectHintLocally(text: string): ParseResult {
     }
   }
 
-  // Krečenje
   if (moduleHint === 'painting' || /kre[cč]|farb|boj/i.test(raw)) {
     moduleHint = 'painting'
     const lengthM = matchNum(raw, [/(?:dužina|duzina|duljina)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*m/i])
@@ -280,7 +312,6 @@ export function parseProjectHintLocally(text: string): ParseResult {
     notes.push(`Otpad/rezerva: ${waste}%`)
   }
 
-  // Ako je samo "klizna kapija" bez dimenzija — i dalje primijeni tip
   if (isSliding && !notes.some((n) => n.startsWith('Režim: klizna'))) {
     notes.unshift('Režim: klizna kapija')
   }
@@ -299,11 +330,13 @@ export function parseProjectHintLocally(text: string): ParseResult {
     notes.push('Primijenjeno na formu i 3D scenu. Ručni unos može dodatno korigovati vrijednosti.')
   }
 
-  return { moduleHint, patches, notes, usedExternalLlm: false }
-}
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100
+  return {
+    moduleHint,
+    patches,
+    notes,
+    usedExternalLlm: false,
+    gatePreferAuto: moduleHint === 'gateFence' && !explicitProfiles,
+  }
 }
 
 export async function parseProjectHintOptionalLlm(

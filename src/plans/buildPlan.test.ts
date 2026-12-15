@@ -28,6 +28,7 @@ function baseProject(partial: Partial<ProjectState> = {}): ProjectState {
       concrete: true,
       dimensions: true,
     },
+    gateProfileManual: false,
     ...partial,
   }
 }
@@ -72,6 +73,28 @@ describe('project plan builder', () => {
     expect(svg).toContain('<svg')
     expect(svg).toContain('Kapija dvorište')
     expect(svg).toContain('class="dim"')
-    expect(svg).toContain('Prednji izgled')
+    expect(svg).toContain('PREDNJI IZGLED')
+    expect(svg).toContain('hatch-concrete')
+    expect(svg).toContain('arrow-end')
+  })
+
+  it('sliding gate plan includes front, top, side and hardware detail', () => {
+    const project = baseProject({
+      gateFence: {
+        ...DEFAULT_GATE_FENCE,
+        mode: 'sliding',
+        widthCm: 400,
+        heightCm: 150,
+        frameProfileCm: 6,
+        frameThicknessCm: 4,
+        slatWidthCm: 2,
+        slatThicknessCm: 2,
+        railLengthCm: 800,
+        wheelCount: 2,
+      },
+    })
+    const plan = buildProjectPlan(project, computeModuleResult(project))
+    expect(plan.views.map((v) => v.id)).toEqual(['front', 'top', 'side', 'detail'])
+    expect(plan.summary.some((s) => /auto-preporuka|klasa|Cijev/i.test(s))).toBe(true)
   })
 })

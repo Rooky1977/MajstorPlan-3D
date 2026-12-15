@@ -252,6 +252,43 @@ textarea {
   max-width: 100%;
 }
 
+.auto-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-start;
+  justify-content: space-between;
+  border: 1px solid rgba(126, 184, 201, 0.35);
+  background: rgba(126, 184, 201, 0.1);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.auto-banner.manual {
+  border-color: rgba(232, 160, 74, 0.45);
+  background: rgba(232, 160, 74, 0.1);
+}
+
+.auto-banner strong {
+  display: block;
+  font-size: 0.82rem;
+  margin-bottom: 4px;
+  color: #e8eef1;
+}
+
+.auto-banner p {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #9ab0ba;
+  line-height: 1.35;
+}
+
+.auto-chips {
+  margin-top: 6px !important;
+  color: #cfe3ea !important;
+  font-variant-numeric: tabular-nums;
+}
+
 .workspace {
   display: grid;
   grid-template-columns: minmax(280px, 340px) minmax(0, 1fr) minmax(280px, 360px);

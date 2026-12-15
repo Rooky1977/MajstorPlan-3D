@@ -21,10 +21,11 @@ export function PlanPanel() {
     <section className="panel plan-panel">
       <div className="panel-head">
         <h2>Plan projekta</h2>
-        <span className="badge">2D nacrt + kote</span>
+        <span className="badge">Katalog / inženjerski nacrt</span>
       </div>
       <p className="plan-hint">
-        Tehnički nacrt sa dimenzijama dijeli iste parametre kao kalkulator i 3D skica.
+        Crno-bijeli tehnički plan sa kotama, šrafurom betona i specifikacijom — isti SSOT
+        parametri kao kalkulator i 3D.
       </p>
       <div className="plan-preview" dangerouslySetInnerHTML={{ __html: svg }} />
       <div className="btn-row plan-actions">
@@ -42,10 +43,10 @@ export function PlanPanel() {
             void downloadPlanPng(project, result)
           }}
         >
-          PNG
+          PNG nacrt
         </button>
         <button type="button" className="btn" onClick={() => downloadPlanSvg(project, result)}>
-          SVG
+          SVG nacrt
         </button>
       </div>
     </section>
