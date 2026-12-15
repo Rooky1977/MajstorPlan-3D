@@ -1,4 +1,5 @@
 import { moduleLabel, pipeLabel, roundTo } from '../calculators'
+import { resolveFireplaceLayout } from '../calculators/fireplace'
 import { gateFenceGeometry } from '../calculators/gateFence'
 import { recommendGateProfiles } from '../calculators/profileRecommend'
 import type { ModuleResult, ProjectState } from '../types/project'
@@ -542,24 +543,49 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
 
 function buildFireplacePlan(state: ProjectState): PlanView[] {
   const p = state.fireplace
-  const W = p.widthCm
-  const H = p.heightCm
-  const D = p.depthCm
-  const fw = p.fireboxWidthCm
-  const fh = p.fireboxHeightCm
-  const fx = (W - fw) / 2
-  const fy = 20
-  const chimW = p.chimneyOuterCm
-  const chimH = Math.min(p.chimneyHeightCm, 120)
-  const totalH = H + (p.includeHood ? 25 : 0) + 40
+  const layout = resolveFireplaceLayout(p)
+  const W = layout.bodyWidthCm
+  const H = layout.bodyHeightCm
+  const D = layout.bodyDepthCm
+  const tableW = layout.sideTableWidthCm
+  const overallW = layout.overallWidthCm
+  const slabT = layout.includeSlab ? layout.slabThicknessCm : 0
+  const slabL = layout.includeSlab ? layout.slabLengthCm : overallW
+  const slabD = layout.includeSlab ? layout.slabWidthCm : D
+  const fw = layout.fireboxWidthCm
+  const fh = layout.fireboxHeightCm
+  const bodyX = layout.includeSlab ? Math.max(0, (slabL - overallW) / 2) : 0
+  const fx = bodyX + (W - fw) / 2
+  const fy = slabT + 20
+  const chimW = layout.chimneyOuterCm
+  const chimH = Math.min(layout.chimneyHeightCm, 120)
+  const hoodH = layout.includeHood ? 25 : 0
+  const totalH = slabT + H + hoodH + chimH * 0.35 + 48
   const ink = INK
 
-  const frontShapes: PlanShape[] = [
+  const frontShapes: PlanShape[] = []
+  if (layout.includeSlab) {
+    frontShapes.push({
+      kind: 'rect',
+      id: 'slab',
+      x: 0,
+      y: 0,
+      w: slabL,
+      h: slabT,
+      fill: FILL_POST,
+      stroke: ink,
+      strokeWidth: 1.5,
+      hatch: 'concrete',
+      label: 'Ploča',
+    })
+  }
+
+  frontShapes.push(
     {
       kind: 'rect',
       id: 'body',
-      x: 0,
-      y: 0,
+      x: bodyX,
+      y: slabT,
       w: W,
       h: H,
       fill: FILL_STEEL,
@@ -593,49 +619,117 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
     {
       kind: 'rect',
       id: 'chimney',
-      x: (W - chimW) / 2,
-      y: H + (p.includeHood ? 20 : 0),
+      x: bodyX + (W - chimW) / 2,
+      y: slabT + H + hoodH,
       w: chimW,
       h: chimH * 0.35,
       fill: FILL_STEEL,
       stroke: ink,
     },
-  ]
-  if (p.includeHood) {
+  )
+
+  if (layout.sideTable && tableW > 0) {
+    const th = Math.min(layout.sideTableHeightCm, H * 0.7)
+    frontShapes.push(
+      {
+        kind: 'rect',
+        id: 'side-table',
+        x: bodyX + W,
+        y: slabT,
+        w: tableW,
+        h: th,
+        fill: FILL_INNER,
+        stroke: ink,
+        strokeWidth: 1.3,
+        hatch: 'concrete',
+        label: 'Stolić',
+      },
+      {
+        kind: 'rect',
+        id: 'side-table-top',
+        x: bodyX + W,
+        y: slabT + th,
+        w: tableW,
+        h: 4,
+        fill: FILL_POST,
+        stroke: ink,
+        label: 'Radna ploha',
+      },
+    )
+  }
+
+  if (layout.includeHood) {
     frontShapes.push({
       kind: 'poly',
       id: 'hood',
       points: [
-        { x: W * 0.12, y: H },
-        { x: W * 0.88, y: H },
-        { x: W * 0.62, y: H + 22 },
-        { x: W * 0.38, y: H + 22 },
+        { x: bodyX + W * 0.12, y: slabT + H },
+        { x: bodyX + W * 0.88, y: slabT + H },
+        { x: bodyX + W * 0.62, y: slabT + H + 22 },
+        { x: bodyX + W * 0.38, y: slabT + H + 22 },
       ],
       fill: FILL_POST,
       stroke: ink,
     })
   }
 
+  if (layout.lambSpit) {
+    frontShapes.push({
+      kind: 'line',
+      id: 'spit',
+      x1: fx + 6,
+      y1: fy + fh * 0.55,
+      x2: fx + fw - 6,
+      y2: fy + fh * 0.55,
+      stroke: ink,
+      strokeWidth: 2.2,
+    })
+  }
+
+  const frontWidth = Math.max(slabL, overallW + bodyX)
   const front: PlanView = {
     id: 'front',
     title: '1 — Prednji izgled',
-    contentWidthCm: W,
+    contentWidthCm: frontWidth,
     contentHeightCm: totalH,
     shapes: frontShapes,
     dimensions: [
-      dimH('w', 0, W, 0, -36, W, 'Širina'),
-      dimV('h-body', 0, H, 0, -36, H, 'Visina tijela'),
-      dimH('fb-w', fx, fx + fw, 0, -52, fw, 'Ložište širina'),
-      dimV('fb-h', fy, fy + fh, 0, -52, fh, 'Ložište visina'),
+      dimH('w-overall', bodyX, bodyX + overallW, 0, -40, overallW, 'Sklop'),
+      dimH('w-body', bodyX, bodyX + W, slabT, -58, W, 'Tijelo'),
+      dimV('h-body', slabT, slabT + H, 0, -40, H, 'Visina tijela'),
+      dimH('fb-w', fx, fx + fw, 0, -76, fw, 'Ložište'),
+      dimV('fb-h', fy, fy + fh, 0, -58, fh, 'Ložište H'),
+      ...(layout.includeSlab
+        ? [dimH('slab-l', 0, slabL, 0, -94, slabL, 'Ploča L'), dimV('slab-t', 0, slabT, frontWidth, 40, slabT, 'Ploča')]
+        : []),
+      ...(layout.sideTable
+        ? [dimH('table-w', bodyX + W, bodyX + W + tableW, slabT, -58, tableW, 'Stolić')]
+        : []),
     ],
   }
 
-  const sideShapes: PlanShape[] = [
+  const sideBodyX = layout.includeSlab ? Math.max(0, (slabD - D) / 2) : 0
+  const sideShapes: PlanShape[] = []
+  if (layout.includeSlab) {
+    sideShapes.push({
+      kind: 'rect',
+      id: 'side-slab',
+      x: 0,
+      y: 0,
+      w: slabD,
+      h: slabT,
+      fill: FILL_POST,
+      stroke: ink,
+      hatch: 'concrete',
+      label: 'Ploča',
+    })
+  }
+  sideShapes.push(
     {
       kind: 'rect',
       id: 'side-body',
-      x: 0,
-      y: 0,
+      x: sideBodyX,
+      y: slabT,
       w: D,
       h: H,
       fill: FILL_STEEL,
@@ -645,9 +739,9 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
     {
       kind: 'rect',
       id: 'side-fb',
-      x: D - p.fireboxDepthCm,
+      x: sideBodyX + D - layout.fireboxDepthCm,
       y: fy,
-      w: p.fireboxDepthCm,
+      w: layout.fireboxDepthCm,
       h: fh,
       fill: '#ffffff',
       stroke: ink,
@@ -655,25 +749,37 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
     {
       kind: 'rect',
       id: 'side-chim',
-      x: (D - chimW) / 2,
-      y: H + (p.includeHood ? 20 : 0),
+      x: sideBodyX + (D - chimW) / 2,
+      y: slabT + H + hoodH,
       w: chimW,
       h: chimH * 0.35,
       fill: FILL_STEEL,
       stroke: ink,
     },
-  ]
+  )
 
+  const sideWidth = Math.max(slabD, D + sideBodyX)
   const side: PlanView = {
     id: 'side',
     title: '2 — Bočni izgled / presjek',
-    contentWidthCm: D,
+    contentWidthCm: sideWidth,
     contentHeightCm: totalH,
     shapes: sideShapes,
     dimensions: [
-      dimH('d', 0, D, 0, -36, D, 'Dubina'),
-      dimV('h', 0, H, 0, -36, H, 'Visina'),
-      dimH('fd', D - p.fireboxDepthCm, D, 0, -52, p.fireboxDepthCm, 'Dubina ložišta'),
+      dimH('d', sideBodyX, sideBodyX + D, 0, -40, D, 'Dubina'),
+      dimV('h', slabT, slabT + H, 0, -40, H, 'Visina'),
+      dimH(
+        'fd',
+        sideBodyX + D - layout.fireboxDepthCm,
+        sideBodyX + D,
+        0,
+        -58,
+        layout.fireboxDepthCm,
+        'Dubina ložišta',
+      ),
+      ...(layout.includeSlab
+        ? [dimH('slab-d', 0, slabD, 0, -76, slabD, 'Ploča')]
+        : []),
     ],
   }
 

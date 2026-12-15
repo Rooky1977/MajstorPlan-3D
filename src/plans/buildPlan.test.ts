@@ -57,7 +57,9 @@ describe('project plan builder', () => {
     const project = baseProject({ moduleId: 'fireplace' })
     const plan = buildProjectPlan(project, computeModuleResult(project))
     expect(plan.views.map((v) => v.id)).toEqual(['front', 'side'])
-    expect(plan.views[0].dimensions.some((d) => d.id === 'w')).toBe(true)
+    expect(plan.views[0].dimensions.some((d) => d.id === 'w-overall' || d.id === 'w-body')).toBe(
+      true,
+    )
   })
 
   it('builds painting plan/elevation', () => {

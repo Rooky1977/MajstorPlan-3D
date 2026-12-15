@@ -4,7 +4,12 @@ import { calcGateFence, gateFenceGeometry } from './gateFence'
 import { calcPainting, paintingGeometry } from './painting'
 import { normalizeModuleResult } from './validateResult'
 
-export { calcFireplace, fireplaceGeometry } from './fireplace'
+export {
+  applyLambGrillPreset,
+  calcFireplace,
+  fireplaceGeometry,
+  resolveFireplaceLayout,
+} from './fireplace'
 export { calcGateFence, gateFenceGeometry } from './gateFence'
 export { calcPainting, paintingGeometry } from './painting'
 export {

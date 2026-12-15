@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { computeGeometry, computeModuleResult } from '../calculators'
+import { applyLambGrillPreset } from '../calculators/fireplace'
 import {
   applyProfileRecommendation,
   recommendGateProfiles,
@@ -172,10 +173,16 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   },
 
   patchFireplace: (patch) => {
-    const project = touch({
-      ...get().project,
-      fireplace: { ...get().project.fireplace, ...patch },
-    })
+    const prev = get().project.fireplace
+    const toggledLayout =
+      patch.lambSpit === true ||
+      patch.sideTable === true ||
+      (typeof patch.fireboxWidthCm === 'number' && patch.fireboxWidthCm >= 120) ||
+      (typeof patch.fireboxDepthCm === 'number' && patch.fireboxDepthCm >= 55)
+    const fireplace = toggledLayout
+      ? applyLambGrillPreset(prev, patch)
+      : { ...prev, ...patch }
+    const project = touch({ ...get().project, fireplace })
     set({ project, ...derive(project) })
   },
 

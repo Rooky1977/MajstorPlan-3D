@@ -52,7 +52,11 @@ export function SceneStudio({ sceneRef, tall = false }: Props) {
   const openCm = Math.round((project.gateOpenPercent / 100) * travelCm)
 
   const modelTitle = useMemo(() => {
-    if (project.moduleId === 'fireplace') return 'Zidani kamin — 3D skica'
+    if (project.moduleId === 'fireplace') {
+      return project.fireplace.lambSpit
+        ? 'Roštilj / kamin za janje — 3D skica'
+        : 'Zidani kamin / roštilj — 3D skica'
+    }
     if (project.moduleId === 'painting') return 'Prostorija — 3D skica'
     if (geometry.moduleId === 'gateFence') {
       if (geometry.mode === 'sliding') return 'Klasična klizna kapija na šini — 3D skica'

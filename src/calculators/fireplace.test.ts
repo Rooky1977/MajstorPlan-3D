@@ -1,6 +1,42 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_FIREPLACE } from '../types/project'
-import { calcFireplace, fireplaceGeometry } from './fireplace'
+import { computeModuleResult } from './index'
+import {
+  DEFAULT_FIREPLACE,
+  DEFAULT_GATE_FENCE,
+  DEFAULT_PAINTING,
+  LAMB_GRILL_PRESET,
+  type ProjectState,
+} from '../types/project'
+import {
+  applyLambGrillPreset,
+  calcFireplace,
+  fireplaceGeometry,
+  resolveFireplaceLayout,
+} from './fireplace'
+import { validateModuleResult, validateNoDuplicatePurchases } from './validateResult'
+
+function baseProject(fireplace = DEFAULT_FIREPLACE): ProjectState {
+  return {
+    name: 'Kamin test',
+    moduleId: 'fireplace',
+    updatedAt: '2026-03-15T10:00:00.000Z',
+    gateFence: { ...DEFAULT_GATE_FENCE },
+    fireplace: { ...fireplace },
+    painting: { ...DEFAULT_PAINTING },
+    showDimensions: true,
+    showLayers: true,
+    animationPlaying: false,
+    gateOpenPercent: 0,
+    layers: {
+      gate: true,
+      wheelsRail: true,
+      postsGuides: true,
+      concrete: true,
+      dimensions: true,
+    },
+    gateProfileManual: false,
+  }
+}
 
 describe('fireplace calculator', () => {
   it('returns brick and mortar totals with waste', () => {
@@ -10,7 +46,10 @@ describe('fireplace calculator', () => {
     expect(bricks.wasteQty).toBeGreaterThan(0)
 
     const mortar = result.materials.find((m) => m.id === 'mortar')!
-    expect(mortar.totalQty).toBeGreaterThan(0)
+    expect(mortar.unit).toBe('m³')
+    expect(mortar.totalQty).toBeGreaterThanOrEqual(0.05)
+    // Bez mikroskopske 0,01 greške
+    expect(mortar.totalQty).toBeGreaterThan(0.05)
 
     const geo = fireplaceGeometry(DEFAULT_FIREPLACE)
     expect(geo.widthCm).toBe(DEFAULT_FIREPLACE.widthCm)
@@ -25,5 +64,75 @@ describe('fireplace calculator', () => {
     const a = withHood.materials.find((m) => m.id === 'bricks')!.cleanQty
     const b = noHood.materials.find((m) => m.id === 'bricks')!.cleanQty
     expect(a).toBeGreaterThanOrEqual(b)
+  })
+
+  it('does not duplicate chamotte as separate plate purchase row', () => {
+    const result = calcFireplace(DEFAULT_FIREPLACE)
+    expect(result.materials.filter((m) => m.id === 'chamotte-bricks')).toHaveLength(1)
+    expect(result.materials.find((m) => m.id === 'chamotte-plates')).toBeUndefined()
+  })
+})
+
+describe('lamb spit + side table + slab', () => {
+  it('applyLambGrillPreset widens firebox and enables table/slab', () => {
+    const next = applyLambGrillPreset(DEFAULT_FIREPLACE, { lambSpit: true })
+    expect(next.lambSpit).toBe(true)
+    expect(next.sideTable).toBe(true)
+    expect(next.includeSlab).toBe(true)
+    expect(next.fireboxWidthCm).toBeGreaterThanOrEqual(120)
+    expect(next.fireboxDepthCm).toBeGreaterThanOrEqual(55)
+    expect(next.sideTableWidthCm).toBeGreaterThanOrEqual(90)
+    expect(next.widthCm).toBeGreaterThanOrEqual(LAMB_GRILL_PRESET.widthCm!)
+  })
+
+  it('resolveFireplaceLayout auto slab covers body + table', () => {
+    const p = applyLambGrillPreset(DEFAULT_FIREPLACE, { lambSpit: true })
+    const layout = resolveFireplaceLayout(p)
+    expect(layout.sideTable).toBe(true)
+    expect(layout.includeSlab).toBe(true)
+    expect(layout.overallWidthCm).toBe(layout.bodyWidthCm + layout.sideTableWidthCm)
+    expect(layout.slabLengthCm).toBeGreaterThanOrEqual(layout.overallWidthCm)
+    expect(layout.slabThicknessCm).toBe(15)
+  })
+
+  it('spec has slab m³, mesh, bricks, chamotte, mortars, spit steel — one row each', () => {
+    const p = applyLambGrillPreset(DEFAULT_FIREPLACE, { lambSpit: true })
+    const result = computeModuleResult(baseProject(p))
+    const ids = result.materials.map((m) => m.id)
+    expect(ids).toContain('slab-concrete')
+    expect(ids).toContain('slab-mesh')
+    expect(ids).toContain('bricks')
+    expect(ids).toContain('chamotte-bricks')
+    expect(ids).toContain('mortar')
+    expect(ids).toContain('fire-mortar')
+    expect(ids).toContain('lintel')
+    expect(ids).toContain('chimney-cap')
+    expect(ids).toContain('spit-supports')
+    expect(ids).toContain('grill-grate')
+    expect(ids).toContain('table-top')
+
+    const slab = result.materials.find((m) => m.id === 'slab-concrete')!
+    expect(slab.unit).toBe('m³')
+    expect(slab.cleanQty).toBeGreaterThan(0.1)
+    expect(slab.totalQty).toBeGreaterThanOrEqual(slab.cleanQty)
+    expect(slab.note).toMatch(/\d+×\d+×\d+ cm/)
+
+    const mortar = result.materials.find((m) => m.id === 'mortar')!
+    expect(mortar.totalQty).toBeGreaterThan(0.05)
+
+    // Jedinstveni id-jevi / bez duplog reda iste nabavke
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(validateNoDuplicatePurchases(result.materials)).toEqual([])
+    expect(validateModuleResult(result)).toEqual([])
+  })
+
+  it('geometry exposes connected slab/table/spit flags for 3D', () => {
+    const p = applyLambGrillPreset(DEFAULT_FIREPLACE, { lambSpit: true })
+    const geo = fireplaceGeometry(p)
+    expect(geo.lambSpit).toBe(true)
+    expect(geo.sideTable).toBe(true)
+    expect(geo.includeSlab).toBe(true)
+    expect(geo.overallWidthCm).toBeGreaterThan(geo.widthCm)
+    expect(geo.slabLengthCm).toBeGreaterThan(0)
   })
 })

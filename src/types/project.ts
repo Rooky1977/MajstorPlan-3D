@@ -62,6 +62,22 @@ export interface FireplaceParams {
   chimneyOuterCm: number
   chimneyInnerCm: number
   includeHood: boolean
+  /** Pečenje janjeta / ražanj — širi ložište + nosači. */
+  lambSpit: boolean
+  /** Bočni stolić za pripremu hrane. */
+  sideTable: boolean
+  /** Širina stolića (cm); 0 = auto 100 cm. */
+  sideTableWidthCm: number
+  /** Visina radne plohe stolića (cm); 0 = auto 90 cm. */
+  sideTableHeightCm: number
+  /** Donja betonska ploča ispod sklopa. */
+  includeSlab: boolean
+  /** Dužina ploče (cm); 0 = auto = ukupna širina + prepusti. */
+  slabLengthCm: number
+  /** Širina/dubina ploče (cm); 0 = auto. */
+  slabWidthCm: number
+  /** Debljina ploče (cm); 0 = auto 15 cm. */
+  slabThicknessCm: number
   wastePercent: number
 }
 
@@ -207,7 +223,37 @@ export const DEFAULT_FIREPLACE: FireplaceParams = {
   chimneyOuterCm: 40,
   chimneyInnerCm: 20,
   includeHood: true,
+  lambSpit: false,
+  sideTable: false,
+  sideTableWidthCm: 0,
+  sideTableHeightCm: 0,
+  includeSlab: false,
+  slabLengthCm: 0,
+  slabWidthCm: 0,
+  slabThicknessCm: 0,
   wastePercent: 10,
+}
+
+/** Preporuka za roštilj / kamin za janje (ražanj) + bočni stolić. */
+export const LAMB_GRILL_PRESET: Partial<FireplaceParams> = {
+  lambSpit: true,
+  sideTable: true,
+  includeSlab: true,
+  includeHood: true,
+  fireboxWidthCm: 130,
+  fireboxDepthCm: 60,
+  fireboxHeightCm: 55,
+  widthCm: 180,
+  depthCm: 90,
+  heightCm: 160,
+  sideTableWidthCm: 100,
+  sideTableHeightCm: 90,
+  slabThicknessCm: 15,
+  slabLengthCm: 0,
+  slabWidthCm: 0,
+  chimneyOuterCm: 45,
+  chimneyInnerCm: 22,
+  chamotteThicknessCm: 5,
 }
 
 export const DEFAULT_PAINTING: PaintingParams = {

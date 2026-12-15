@@ -58,7 +58,8 @@ function parsePairCm(text: string): { w?: number; h?: number } {
 
 function detectModule(text: string): ModuleId | undefined {
   const t = text.toLowerCase()
-  if (/kamin|ro[sš]tilj|lož|loziste|šamot|shamot|dimnjak|cigl/.test(t)) return 'fireplace'
+  if (/kamin|ro[sš]tilj|lož|loziste|šamot|shamot|dimnjak|cigl|janj|ra[zž]anj|stoli[cć]/.test(t))
+    return 'fireplace'
   if (/kre[cč]|farb|boj|plafon|prostorij|zidov|grund|podlog/.test(t)) return 'painting'
   if (/klizn|kapij|ograd|kril|letv|stub|profil|šark|shark|šina|sina|točki|tocki/.test(t)) {
     return 'gateFence'
@@ -264,7 +265,7 @@ export function parseProjectHintLocally(text: string): ParseResult {
   ])
 
   const depthCm = matchNum(raw, [/(?:dubina)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*cm/i])
-  if (moduleHint === 'fireplace' || /kamin|ro[sš]tilj/i.test(raw)) {
+  if (moduleHint === 'fireplace' || /kamin|ro[sš]tilj|janj|ra[zž]anj/i.test(raw)) {
     moduleHint = 'fireplace'
     if (widthCm !== undefined) {
       fireplace.widthCm = widthCm
@@ -277,6 +278,22 @@ export function parseProjectHintLocally(text: string): ParseResult {
     if (depthCm !== undefined) {
       fireplace.depthCm = depthCm
       notes.push(`Kamin dubina: ${depthCm} cm`)
+    }
+    if (/janj|ra[zž]anj|pe[cč]enje/i.test(raw)) {
+      fireplace.lambSpit = true
+      fireplace.sideTable = true
+      fireplace.includeSlab = true
+      fireplace.fireboxWidthCm = Math.max(fireplace.fireboxWidthCm ?? 0, 130)
+      fireplace.fireboxDepthCm = Math.max(fireplace.fireboxDepthCm ?? 0, 60)
+      fireplace.widthCm = Math.max(fireplace.widthCm ?? 0, widthCm ?? 180)
+      fireplace.depthCm = Math.max(fireplace.depthCm ?? 0, depthCm ?? 90)
+      fireplace.sideTableWidthCm = 100
+      notes.push('Režim: pečenje janjeta / ražanj + bočni stolić + ploča')
+    } else if (/stoli[cć]|priprem/i.test(raw)) {
+      fireplace.sideTable = true
+      fireplace.includeSlab = true
+      fireplace.sideTableWidthCm = 100
+      notes.push('Bočni stolić + donja ploča')
     }
   }
 

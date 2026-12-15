@@ -35,6 +35,12 @@ Primjenjuj ih pri svakoj izmjeni proračuna, specifikacije, krojne liste, nacrta
 - Plutajuće dimenzije prate SSOT kao plan/spec.
 - Sloj „Mjere i dimenzije” uključuje/isključuje kote; bez AI u runtimeu.
 
+## 4b. Kamin / roštilj (janje + stolić + ploča)
+
+- Opcija **pečenje janjeta / ražanj** i/ili **bočni stolić** automatski širi ložište (≥120×55 cm), uključuje stolić (~100 cm) i donju betonsku ploču (`applyLambGrillPreset` / `resolveFireplaceLayout`).
+- Specifikacija: **jedan red** po stavci — beton ploče `m³`, armaturna mreža `m²`, cigla/blok, šamot (bez paralelne „alternativa ploča”), obični + vatrostalni malter `m³` (realne količine, ne `0,01`), nadvratnik, kapa dimnjaka, nosači ražnja / rešetka.
+- 2D/3D: ploča, tijelo, stolić i dimnjak moraju biti **povezani** (bez lebdećih elemenata); kote izvan geometrije, `contentWidth/Height` dovoljni da rubne kote ne budu odsječene.
+
 ## 5. Testovi i deploy pri izmjenama
 
 Na kraju **svake** izmjene obavezno:
@@ -47,5 +53,5 @@ git add -A && git commit && git push origin HEAD
 npm run firebase:deploy
 ```
 
-Obavezni slučajevi: stubovi 2×170 cm / šipka 600 cm → 1 šipka; šina 700 cm → 1 kom; bez duplog reda stub+šipka.
-Ažuriraj `src/calculators/validateResult.test.ts`, `gateFence.test.ts`, `sanitizePlan.test.ts`.
+Obavezni slučajevi: stubovi 2×170 cm / šipka 600 cm → 1 šipka; šina 700 cm → 1 kom; bez duplog reda stub+šipka; kamin janje → ploča m³ + stolić + šamot bez duplikata.
+Ažuriraj `src/calculators/validateResult.test.ts`, `gateFence.test.ts`, `fireplace.test.ts`, `sanitizePlan.test.ts`.

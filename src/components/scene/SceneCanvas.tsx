@@ -60,10 +60,14 @@ function modelBounds(geometry: ReturnType<typeof useProjectStore.getState>['geom
     return { cx, cy: h / 2, cz: 0, sx: w, sy: h, sz: d }
   }
   if (geometry.moduleId === 'fireplace') {
-    const w = geometry.widthCm * S * 1.35
-    const h = (geometry.heightCm + geometry.chimneyHeightCm * 0.45) * S + 0.35
-    const d = geometry.depthCm * S
-    return { cx: w * 0.08, cy: h / 2, cz: 0, sx: w, sy: h, sz: d }
+    const g = geometry
+    const overallW = g.overallWidthCm ?? g.widthCm
+    const overallD = g.overallDepthCm ?? g.depthCm
+    const slabT = g.includeSlab ? g.slabThicknessCm : 0
+    const w = Math.max(overallW, g.widthCm) * S * 1.15
+    const h = (g.heightCm + g.chimneyHeightCm * 0.45 + slabT) * S + 0.35
+    const d = Math.max(overallD, g.depthCm) * S * 1.1
+    return { cx: 0, cy: h / 2, cz: 0, sx: w, sy: h, sz: d }
   }
   return {
     cx: 0,
