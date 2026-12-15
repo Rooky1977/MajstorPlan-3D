@@ -1,12 +1,51 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { ContactShadows, Environment, OrbitControls } from '@react-three/drei'
-import { Suspense, useEffect, useMemo, useRef, type RefObject } from 'react'
+import { ContactShadows, OrbitControls } from '@react-three/drei'
+import {
+  Component,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  type ErrorInfo,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import type { Group, PerspectiveCamera } from 'three'
 import { useProjectStore, type CameraPreset } from '../../store/projectStore'
 import { useUiStore } from '../../store/uiStore'
 import { GateFenceScene } from './GateFenceScene'
 import { FireplaceScene } from './FireplaceScene'
 import { PaintingScene } from './PaintingScene'
+
+class SceneErrorBoundary extends Component<
+  { children: ReactNode },
+  { error: string | null }
+> {
+  state = { error: null as string | null }
+
+  static getDerivedStateFromError(err: Error) {
+    return { error: err.message || '3D greška' }
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('[SceneCanvas]', error, info.componentStack)
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="scene-error" role="alert">
+          <strong>3D prikaz nije uspio.</strong>
+          <p>{this.state.error}</p>
+          <button type="button" className="btn accent" onClick={() => this.setState({ error: null })}>
+            Pokušaj ponovo
+          </button>
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
 
 function modelBounds(geometry: ReturnType<typeof useProjectStore.getState>['geometry']) {
   const S = 0.01
@@ -53,13 +92,14 @@ function CameraRig() {
 
   useEffect(() => {
     if (playing) return
-    const key: Exclude<CameraPreset, 'reset'> = preset === 'reset' ? 'iso' : preset
+    const key: CameraPreset = preset === 'reset' ? 'iso' : preset
     const maxDim = Math.max(bounds.sx, bounds.sy, bounds.sz, 1)
     const dist = Math.max(2.4, maxDim * 1.85)
     const { cx, cy, cz } = bounds
     let x = cx
     let y = cy
     let z = cz
+
     if (key === 'iso') {
       x = cx + dist * 0.72
       y = cy + dist * 0.48
@@ -73,17 +113,25 @@ function CameraRig() {
       x = cx + dist * 1.15
       y = cy
       angle.current = 0
+    } else if (key === 'wheels') {
+      x = cx + dist * 0.35
+      y = Math.max(0.35, cy * 0.22)
+      z = cz + dist * 0.55
+      angle.current = Math.atan2(z - cz, x - cx)
     } else {
       x = cx + 0.01
       y = cy + dist * 1.35
       z = cz + 0.01
     }
+
     camera.position.set(x, y, z)
     camera.near = 0.05
     camera.far = Math.max(40, dist * 8)
     camera.updateProjectionMatrix()
     if (controls) {
-      controls.target.set(cx, cy * 0.85, cz)
+      const lookY = key === 'wheels' ? 0.12 : cy * 0.85
+      const lookZ = key === 'wheels' ? 0.12 : cz
+      controls.target.set(cx, lookY, lookZ)
       controls.update()
     }
   }, [preset, bounds, camera, controls, playing])
@@ -153,49 +201,62 @@ export function SceneCanvas({ exportRef }: { exportRef: RefObject<Group | null> 
 
   return (
     <div className="scene-shell">
-      <Canvas
-        key={theme}
-        shadows
-        camera={{ position: [3.6, 2.6, 3.6], fov: 42 }}
-        dpr={[1, 2]}
-        gl={{ antialias: true, toneMappingExposure: theme === 'light' ? 1.15 : 1.08 }}
-      >
-        <color attach="background" args={[bg]} />
-        <fog attach="fog" args={[bg, 12, fogFar]} />
-        <hemisphereLight
-          args={theme === 'light' ? ['#f4f7f9', '#9aa8b0', 0.62] : ['#d7e7ee', '#1b2a33', 0.5]}
-        />
-        <ambientLight intensity={theme === 'light' ? 0.4 : 0.25} />
-        <directionalLight
-          castShadow
-          position={[6, 10, 5]}
-          intensity={theme === 'light' ? 1.15 : 1.4}
-          shadow-mapSize={[2048, 2048]}
-          shadow-camera-far={40}
-          shadow-camera-left={-12}
-          shadow-camera-right={12}
-          shadow-camera-top={12}
-          shadow-camera-bottom={-12}
-          shadow-bias={-0.00025}
-        />
-        <directionalLight
-          position={[-5, 4, -3]}
-          intensity={0.32}
-          color={theme === 'light' ? '#5a8f9c' : '#7eb8c9'}
-        />
-        <Suspense fallback={null}>
-          <SceneContent exportRef={exportRef} />
-          <ContactShadows
-            opacity={theme === 'light' ? 0.28 : 0.4}
-            scale={18}
-            blur={2.6}
-            far={12}
-            color="#080d10"
+      <SceneErrorBoundary>
+        <Canvas
+          key={theme}
+          shadows
+          camera={{ position: [3.6, 2.6, 3.6], fov: 42, near: 0.05, far: 80 }}
+          dpr={[1, 1.75]}
+          gl={{
+            antialias: true,
+            preserveDrawingBuffer: true,
+            powerPreference: 'high-performance',
+            alpha: false,
+            failIfMajorPerformanceCaveat: false,
+            toneMappingExposure: theme === 'light' ? 1.15 : 1.08,
+          }}
+          style={{ width: '100%', height: '100%', display: 'block' }}
+          onCreated={({ gl }) => {
+            gl.setClearColor(bg, 1)
+          }}
+        >
+          <color attach="background" args={[bg]} />
+          <fog attach="fog" args={[bg, 12, fogFar]} />
+          <hemisphereLight
+            args={theme === 'light' ? ['#f4f7f9', '#9aa8b0', 0.62] : ['#d7e7ee', '#1b2a33', 0.5]}
           />
-          <Environment preset="warehouse" />
-        </Suspense>
-        <CameraRig />
-      </Canvas>
+          <ambientLight intensity={theme === 'light' ? 0.48 : 0.38} />
+          <directionalLight
+            castShadow
+            position={[6, 10, 5]}
+            intensity={theme === 'light' ? 1.15 : 1.4}
+            shadow-mapSize={[1024, 1024]}
+            shadow-camera-far={40}
+            shadow-camera-left={-12}
+            shadow-camera-right={12}
+            shadow-camera-top={12}
+            shadow-camera-bottom={-12}
+            shadow-bias={-0.00025}
+          />
+          <directionalLight
+            position={[-5, 4, -3]}
+            intensity={0.38}
+            color={theme === 'light' ? '#5a8f9c' : '#7eb8c9'}
+          />
+          <Suspense fallback={null}>
+            <SceneContent exportRef={exportRef} />
+            <ContactShadows
+              opacity={theme === 'light' ? 0.28 : 0.4}
+              scale={18}
+              blur={2.6}
+              far={12}
+              frames={1}
+              color="#080d10"
+            />
+          </Suspense>
+          <CameraRig />
+        </Canvas>
+      </SceneErrorBoundary>
     </div>
   )
 }

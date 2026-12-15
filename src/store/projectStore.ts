@@ -21,7 +21,7 @@ import {
 } from '../types/project'
 import { loadProject, saveProject } from '../services/storage'
 
-export type CameraPreset = 'iso' | 'front' | 'side' | 'top' | 'reset'
+export type CameraPreset = 'iso' | 'front' | 'side' | 'top' | 'wheels' | 'reset'
 
 const PROFILE_KEYS: Array<keyof GateFenceParams> = [
   'postSizeCm',

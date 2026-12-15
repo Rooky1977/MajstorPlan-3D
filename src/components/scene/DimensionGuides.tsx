@@ -1,4 +1,4 @@
-import { Line, Text } from '@react-three/drei'
+import { Html, Line, Text } from '@react-three/drei'
 
 type Vec3 = [number, number, number]
 
@@ -7,6 +7,12 @@ interface ExtraDim {
   from: Vec3
   to: Vec3
   color?: string
+}
+
+export interface FloatLabel {
+  text: string
+  position: Vec3
+  tone?: 'dim' | 'part'
 }
 
 interface Props {
@@ -18,11 +24,14 @@ interface Props {
   depth?: number
   visible: boolean
   extras?: ExtraDim[]
+  floatLabels?: FloatLabel[]
   unitScale?: number
   /** Vertikalni pomak cijelog seta kota (npr. postolje kamina). */
   yOffset?: number
   /** Centar modela u X/Z. */
   origin?: Vec3
+  widthLabel?: string
+  heightLabel?: string
 }
 
 function DimLine({
@@ -43,7 +52,6 @@ function DimLine({
   const dy = b[1] - a[1]
   const dz = b[2] - a[2]
   const len = Math.hypot(dx, dy, dz) || 1
-  // okomita na liniju u XZ ili XY
   let nx = 0
   let ny = 0
   let nz = 0
@@ -90,9 +98,12 @@ export function DimensionGuides({
   depth = 0,
   visible,
   extras = [],
+  floatLabels = [],
   unitScale = 0.01,
   yOffset = 0,
   origin = [0, 0, 0],
+  widthLabel,
+  heightLabel,
 }: Props) {
   if (!visible) return null
 
@@ -104,17 +115,21 @@ export function DimensionGuides({
   const oz = origin[2]
   const frontZ = oz + d / 2 + 0.22
   const leftX = ox - w / 2 - 0.22
+  const wText = widthLabel
+    ? `${widthLabel} · ${Math.round(width)} cm`
+    : `${Math.round(width)} cm`
+  const hText = heightLabel
+    ? `${heightLabel} · ${Math.round(height)} cm`
+    : `${Math.round(height)} cm`
 
   return (
     <group>
-      {/* ukupna širina */}
       <DimLine
         a={[ox - w / 2, oy + 0.02, frontZ]}
         b={[ox + w / 2, oy + 0.02, frontZ]}
-        label={`${Math.round(width)} cm`}
+        label={wText}
         color="#e8a04a"
       />
-      {/* produžne do modela */}
       <Line
         points={[
           [ox - w / 2, oy, oz + d / 2],
@@ -132,11 +147,10 @@ export function DimensionGuides({
         lineWidth={1}
       />
 
-      {/* ukupna visina */}
       <DimLine
         a={[leftX, oy, oz + d / 2]}
         b={[leftX, oy + h, oz + d / 2]}
-        label={`${Math.round(height)} cm`}
+        label={hText}
         color="#7eb8c9"
       />
       <Line
@@ -185,6 +199,18 @@ export function DimensionGuides({
 
       {extras.map((e) => (
         <DimLine key={e.label} a={e.from} b={e.to} label={e.label} color={e.color ?? '#d7c39a'} />
+      ))}
+
+      {floatLabels.map((f, i) => (
+        <Html
+          key={`fl-${i}`}
+          position={f.position}
+          center
+          distanceFactor={10}
+          style={{ pointerEvents: 'none' }}
+        >
+          <div className={f.tone === 'part' ? 'part-chip' : 'dim-chip'}>{f.text}</div>
+        </Html>
       ))}
     </group>
   )

@@ -1,12 +1,19 @@
-import { useProjectStore } from '../../store/projectStore'
+import { useProjectStore, type CameraPreset } from '../../store/projectStore'
 import type { SceneLayers } from '../../types/project'
 
 const LAYER_LABELS: Array<{ key: keyof SceneLayers; label: string }> = [
-  { key: 'gate', label: 'Kapija' },
-  { key: 'wheelsRail', label: 'Točkići / šina' },
-  { key: 'postsGuides', label: 'Stubovi' },
-  { key: 'concrete', label: 'Beton' },
-  { key: 'dimensions', label: 'Dimenzije' },
+  { key: 'gate', label: 'Kapija (ram i ispuna)' },
+  { key: 'wheelsRail', label: 'Točkići i šina' },
+  { key: 'postsGuides', label: 'Stubovi i vodilice' },
+  { key: 'concrete', label: 'Beton / staza' },
+  { key: 'dimensions', label: 'Mjere i dimenzije' },
+]
+
+const CAMERA_BTNS: Array<{ id: CameraPreset; label: string }> = [
+  { id: 'iso', label: '3D Izgled' },
+  { id: 'side', label: 'Bok (Skica)' },
+  { id: 'top', label: 'Odozgo (Tlocrt)' },
+  { id: 'wheels', label: 'Točkić i šina' },
 ]
 
 interface Props {
@@ -14,37 +21,33 @@ interface Props {
   className?: string
 }
 
+/** Rezervne kontrole (npr. drugi layouti). Studio koristi ugrađeni HUD. */
 export function SceneControls({ compact = false, className = '' }: Props) {
   const project = useProjectStore((s) => s.project)
+  const geometry = useProjectStore((s) => s.geometry)
   const setShowLayers = useProjectStore((s) => s.setShowLayers)
   const setAnimationPlaying = useProjectStore((s) => s.setAnimationPlaying)
   const setGateOpenPercent = useProjectStore((s) => s.setGateOpenPercent)
   const setLayer = useProjectStore((s) => s.setLayer)
   const setCameraPreset = useProjectStore((s) => s.setCameraPreset)
 
+  const travelCm = geometry.moduleId === 'gateFence' ? geometry.openingWidthCm : 0
+  const openCm = Math.round((project.gateOpenPercent / 100) * Math.max(0, travelCm))
+
   return (
     <div className={`scene-controls ${compact ? 'compact' : ''} ${className}`.trim()}>
       <div className="btn-row">
-        <span className="toolbar-label">Kamera</span>
-        {(
-          [
-            ['iso', '3D'],
-            ['front', 'Prednji'],
-            ['side', 'Bok'],
-            ['top', 'Tlocrt'],
-            ['reset', 'Reset'],
-          ] as const
-        ).map(([id, label]) => (
-          <button key={id} type="button" className="btn ghost" onClick={() => setCameraPreset(id)}>
-            {label}
+        <span className="toolbar-label">Brzi uglovi kamere</span>
+        {CAMERA_BTNS.map((b) => (
+          <button key={b.id} type="button" className="btn ghost" onClick={() => setCameraPreset(b.id)}>
+            {b.label}
           </button>
         ))}
       </div>
 
       <div className="open-control">
         <span className="toolbar-label">
-          Otvaranje {Math.round(project.gateOpenPercent)}%
-          {project.gateOpenPercent < 5 ? ' · Zatvoreno' : project.gateOpenPercent > 95 ? ' · Otvoreno' : ''}
+          Otvaranje / zatvaranje · {Math.round(project.gateOpenPercent)}% · {openCm} cm
         </span>
         <input
           type="range"
@@ -63,7 +66,7 @@ export function SceneControls({ compact = false, className = '' }: Props) {
           className={project.animationPlaying ? 'btn accent' : 'btn'}
           onClick={() => setAnimationPlaying(!project.animationPlaying)}
         >
-          {project.animationPlaying ? 'Pauza' : 'Play'}
+          {project.animationPlaying ? 'Zaustavi' : 'Pokreni'}
         </button>
       </div>
 

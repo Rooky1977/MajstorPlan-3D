@@ -37,9 +37,9 @@ export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
   const slatT = Math.max(0.015, geo.slatThicknessCm * S)
   const gap = geo.slatGapCm * S
   const clearance = geo.clearanceCm * S
-  const railLen = geo.railLengthCm * S
-  const opening = geo.openingWidthCm * S
-  const leafW = geo.leafWidthCm * S
+  const railLen = Math.max(0.2, geo.railLengthCm * S)
+  const opening = Math.max(0.2, geo.openingWidthCm * S)
+  const leafW = Math.max(0.2, geo.leafWidthCm * S)
   const metalFill = geo.slatWidthCm <= 3
 
   const showGate = showLayers && layers.gate
@@ -87,10 +87,7 @@ export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
 
   const posts = useMemo(() => {
     if (geo.mode === 'sliding') {
-      return [
-        { x: -opening / 2 - post / 2 },
-        { x: opening / 2 + post / 2 },
-      ]
+      return [{ x: -opening / 2 - post / 2 }, { x: opening / 2 + post / 2 }]
     }
     const halfW = (geo.widthCm * S) / 2
     const count = Math.max(2, geo.posts)
@@ -162,35 +159,77 @@ export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
     )
   }
 
+  const railCenterX = railLen / 2 - opening / 2
+
   const extras = useMemo(() => {
-    const list = [
+    if (geo.mode !== 'sliding') return []
+    return [
       {
-        label: `otvor ${Math.round(geo.openingWidthCm)} cm`,
-        from: [-opening / 2, h + 0.2, 0.22] as [number, number, number],
-        to: [opening / 2, h + 0.2, 0.22] as [number, number, number],
-        color: '#d7c39a',
+        label: `Šina i beton · ${Math.round(geo.railLengthCm)} cm`,
+        from: [railCenterX - railLen / 2, 0.02, 0.48] as [number, number, number],
+        to: [railCenterX + railLen / 2, 0.02, 0.48] as [number, number, number],
+        color: '#9ad0b0',
       },
     ]
-    if (geo.mode === 'sliding') {
-      list.push({
-        label: `šina ${Math.round(geo.railLengthCm)} cm`,
-        from: [-railLen / 2 + (railLen / 2 - opening / 2), 0.02, 0.42] as [
-          number,
-          number,
-          number,
-        ],
-        to: [railLen / 2 + (railLen / 2 - opening / 2), 0.02, 0.42] as [number, number, number],
-        color: '#9ad0b0',
+  }, [geo.mode, geo.railLengthCm, railCenterX, railLen])
+
+  const floatLabels = useMemo(() => {
+    if (!showDims) return []
+    const labels = [
+      {
+        text: 'Ram / ispuna',
+        position: [0, h * 0.55, 0.22] as [number, number, number],
+        tone: 'part' as const,
+      },
+    ]
+    if (showPosts && posts[0]) {
+      labels.push({
+        text: 'Stubovi',
+        position: [posts[0].x, h + 0.22, 0] as [number, number, number],
+        tone: 'part',
       })
     }
-    return list
-  }, [geo, opening, h, railLen])
-
-  const railCenterX = railLen / 2 - opening / 2
+    if (geo.mode === 'sliding') {
+      if (showWheels) {
+        labels.push({
+          text: 'Točkić na ležaju',
+          position: [-opening / 2 + leafW * 0.28, 0.22, 0.28] as [number, number, number],
+          tone: 'part',
+        })
+      }
+      if (showPosts) {
+        labels.push({
+          text: 'Gornja vodilica',
+          position: [-opening / 2 - post * 0.2, h - 0.02, 0.18] as [number, number, number],
+          tone: 'part',
+        })
+      }
+      if (showConcrete) {
+        labels.push({
+          text: 'Beton / staza',
+          position: [railCenterX, -0.02, 0.42] as [number, number, number],
+          tone: 'part',
+        })
+      }
+    }
+    return labels
+  }, [
+    showDims,
+    showPosts,
+    showWheels,
+    showConcrete,
+    posts,
+    geo.mode,
+    h,
+    opening,
+    leafW,
+    railCenterX,
+    post,
+  ])
 
   return (
     <group>
-      <Ground size={Math.max(14, Math.max(geo.widthCm, geo.railLengthCm) * S * 1.35)} />
+      <Ground size={Math.max(14, Math.max(geo.widthCm, geo.railLengthCm, geo.openingWidthCm) * S * 1.35)} />
 
       {showConcrete && geo.mode === 'sliding' && (
         <mesh position={[railCenterX, 0.04, 0.14]} receiveShadow castShadow>
@@ -231,8 +270,9 @@ export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
           {renderFrame(leafW)}
           {renderFill(leafW)}
           {showWheels &&
-            Array.from({ length: geo.wheelCount }, (_, i) => {
-              const t = geo.wheelCount === 1 ? 0.5 : i / (geo.wheelCount - 1)
+            Array.from({ length: Math.max(1, geo.wheelCount) }, (_, i) => {
+              const n = Math.max(1, geo.wheelCount)
+              const t = n === 1 ? 0.5 : i / (n - 1)
               const x = -leafW / 2 + 0.25 + t * (leafW - 0.5)
               return (
                 <group key={`wheel-${i}`} position={[x, 0.085, 0.14]}>
@@ -285,6 +325,9 @@ export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
         depth={Math.max(geo.postThicknessCm, geo.frameThicknessCm)}
         visible={showDims}
         extras={extras}
+        floatLabels={floatLabels}
+        widthLabel="Otvor kapije"
+        heightLabel="Visina kapije"
       />
     </group>
   )
