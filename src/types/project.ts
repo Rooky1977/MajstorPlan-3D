@@ -242,7 +242,15 @@ export type ElectricalScope = 'bathroom' | 'room' | 'garage' | 'byPoints'
 /** Izolovani SSOT parametri za modul Elektroinstalacije. */
 export interface ElectricalParams {
   scope: ElectricalScope
+  /** Dužina prostorije / stana (cm) — korisnik unosi. */
+  lengthCm: number
+  /** Širina prostorije / stana (cm). */
+  widthCm: number
+  /** Visina (cm) — predloženo 250 (standard), uredivo. */
+  heightCm: number
+  /** Izvedeno iz L×W (m²); čuva se radi SSOT/kablova. */
   areaM2: number
+  /** Izvedeno iz obima (m); čuva se radi SSOT/kablova. */
   routeLengthM: number
   socketsNormal: number
   socketsMulti: number
@@ -503,6 +511,9 @@ export const DEFAULT_BATHROOM: BathroomParams = {
 export const DEFAULT_ELECTRICAL: ElectricalParams = {
   /** CAD tlocrt stana (kao tehnički primjer) — tačke + GRO. */
   scope: 'byPoints',
+  lengthCm: 1000,
+  widthCm: 550,
+  heightCm: 250,
   areaM2: 55,
   routeLengthM: 90,
   socketsNormal: 10,

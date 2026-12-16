@@ -63,7 +63,24 @@ function mergeBathroom(raw: unknown): BathroomParams {
 }
 
 function mergeElectrical(raw: unknown): ElectricalParams {
-  return { ...DEFAULT_ELECTRICAL, ...(isObject(raw) ? (raw as Partial<ElectricalParams>) : {}) }
+  const partial = isObject(raw) ? (raw as Partial<ElectricalParams>) : {}
+  const merged: ElectricalParams = { ...DEFAULT_ELECTRICAL, ...partial }
+  // Stari save bez L×Š×V — izvedi iz areaM2 ili ostavi default
+  if (!(partial.lengthCm! > 0) || !(partial.widthCm! > 0)) {
+    const area = Math.max(4, merged.areaM2 || DEFAULT_ELECTRICAL.areaM2)
+    const side = Math.round(Math.sqrt(area) * 100)
+    merged.lengthCm = partial.lengthCm! > 0 ? partial.lengthCm! : side
+    merged.widthCm = partial.widthCm! > 0 ? partial.widthCm! : Math.max(100, Math.round((area * 10000) / merged.lengthCm))
+  }
+  if (!(partial.heightCm! > 0)) merged.heightCm = 250
+  merged.areaM2 = Math.round(((merged.lengthCm * merged.widthCm) / 10000) * 100) / 100
+  if (!(partial.routeLengthM! > 0)) {
+    merged.routeLengthM = Math.max(
+      8,
+      Math.round(((2 * (merged.lengthCm + merged.widthCm)) / 100) * 2.5 * 10) / 10,
+    )
+  }
+  return merged
 }
 
 function mergeLayers(raw: unknown): SceneLayers {

@@ -121,6 +121,7 @@ Pravila: kote samo iz aktivnog `ProjectState` / layout kalkulatora; margine + au
 ## 4f. Elektroinstalacije (izolovani modul)
 
 - Vlastiti slice `electrical` — scope `bathroom|room|garage|byPoints`; krugovi rasvjeta / opšte utičnice / namjenski (bojler, veš, pećnica, klima, indukcija 3f).
+- Parametri sobe: **Dužina × Širina × Visina** (cm); visina predložena **250 cm** (standard), urediva; `areaM2` i `routeLengthM` auto iz L×Š (`syncElectricalRoomMetrics`).
 - Default CAD tlocrt stana (`byPoints`): prostorije + simboli (rasvjeta ○×, prekidač, utičnica, GRO) s brojevima legende — bez trasa kablova; `resolveElectricalFloorLayout`.
 - Spec **jedan red**: PP-Y/NYM 3×1,5 / 3×2,5 / 5×2,5|5×4 (+rezerva); P/F; bužiri; dozne Ø60; WAGO; ormar 12/18/24/36 (+20% rezervе); FID 40A/30mA; B10/B16/C16; SPD Tip 2; galanterija.
 - Warnings: Zone 0/1/2 u kupatilu; potrošači >2 kW na zasebnom krugu; duboke dozne.

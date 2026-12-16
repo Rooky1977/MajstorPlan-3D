@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { computeGeometry, computeModuleResult } from '../calculators'
 import { applyBathroomLayoutPreset } from '../calculators/bathroom'
+import { syncElectricalRoomMetrics } from '../calculators/electrical'
 import { applyFireplacePurpose, applyLambGrillPreset } from '../calculators/fireplace'
 import type { FireplacePurpose } from '../types/project'
 import {
@@ -229,9 +230,13 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   },
 
   patchElectrical: (patch) => {
+    const merged = { ...get().project.electrical, ...patch }
+    const needsSync =
+      patch.lengthCm != null || patch.widthCm != null || patch.heightCm != null || patch.scope != null
+    const electrical = needsSync ? syncElectricalRoomMetrics(merged) : merged
     const project = touch({
       ...get().project,
-      electrical: { ...get().project.electrical, ...patch },
+      electrical,
     })
     set({ project, ...derive(project) })
   },

@@ -10,8 +10,12 @@ import {
 import {
   calcElectrical,
   detectElectricalIntent,
+  electricalAreaM2,
   resolveElectricalCircuits,
   resolveElectricalFloorLayout,
+  STANDARD_CEILING_CM,
+  suggestedElectricalRoomDims,
+  syncElectricalRoomMetrics,
 } from './electrical'
 import { computeModuleResult } from './index'
 import { buildMasterWarnings } from './masterWarnings'
@@ -47,6 +51,22 @@ describe('electrical', () => {
   it('detects electrical intent', () => {
     expect(detectElectricalIntent('elektroinstalacije FID i utičnice')).toBe(true)
     expect(detectElectricalIntent('kupatilo tuš')).toBe(false)
+  })
+
+  it('room dims L×W×H sync area and route; height defaults to standard', () => {
+    expect(STANDARD_CEILING_CM).toBe(250)
+    expect(electricalAreaM2(1000, 550)).toBe(55)
+    const synced = syncElectricalRoomMetrics({
+      ...DEFAULT_ELECTRICAL,
+      lengthCm: 400,
+      widthCm: 350,
+      heightCm: 0 as unknown as number,
+    })
+    expect(synced.heightCm).toBe(250)
+    expect(synced.areaM2).toBe(14)
+    expect(synced.routeLengthM).toBeGreaterThan(8)
+    expect(suggestedElectricalRoomDims('bathroom').heightCm).toBe(250)
+    expect(suggestedElectricalRoomDims('room').lengthCm).toBe(400)
   })
 
   it('CAD apartment layout has rooms, GRO, lights and sockets', () => {

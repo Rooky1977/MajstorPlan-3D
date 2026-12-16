@@ -38,9 +38,14 @@ export {
 export {
   calcElectrical,
   detectElectricalIntent,
+  electricalAreaM2,
   electricalGeometry,
+  electricalRouteM,
   resolveElectricalCircuits,
   resolveElectricalFloorLayout,
+  STANDARD_CEILING_CM,
+  suggestedElectricalRoomDims,
+  syncElectricalRoomMetrics,
 } from './electrical'
 export {
   applyDrywallDefaults,

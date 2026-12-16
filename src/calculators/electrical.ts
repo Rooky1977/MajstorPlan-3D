@@ -3,8 +3,47 @@
  * Potpuno izolovan od kupatila / kapije / kamina / farbanja.
  */
 
-import type { CutListItem, ElectricalParams, MaterialLine, ModuleResult } from '../types/project'
+import type { CutListItem, ElectricalParams, ElectricalScope, MaterialLine, ModuleResult } from '../types/project'
 import { roundTo, withPurchase } from './waste'
+
+/** Standardna svijetla visina prostorije (BiH) — predlog, korisnik može mijenjati. */
+export const STANDARD_CEILING_CM = 250
+
+export function electricalAreaM2(lengthCm: number, widthCm: number): number {
+  return roundTo((Math.max(50, lengthCm) * Math.max(50, widthCm)) / 10000, 2)
+}
+
+/** Trasa kablova ≈ obim × 2,5 (zidovi + plafon / usponi). */
+export function electricalRouteM(lengthCm: number, widthCm: number): number {
+  return Math.max(8, roundTo((2 * (Math.max(50, lengthCm) + Math.max(50, widthCm)) / 100) * 2.5, 1))
+}
+
+/** Sinkronizuj areaM2 + routeLengthM iz L×Š (visina ostaje SSOT za 3D/visine). */
+export function syncElectricalRoomMetrics(p: ElectricalParams): ElectricalParams {
+  const lengthCm = Math.max(50, p.lengthCm || 0)
+  const widthCm = Math.max(50, p.widthCm || 0)
+  const heightCm = Math.max(200, p.heightCm || STANDARD_CEILING_CM)
+  return {
+    ...p,
+    lengthCm,
+    widthCm,
+    heightCm,
+    areaM2: electricalAreaM2(lengthCm, widthCm),
+    routeLengthM: electricalRouteM(lengthCm, widthCm),
+  }
+}
+
+/** Predložene dimenzije po tipu zahvata (visina uvijek standard). */
+export function suggestedElectricalRoomDims(scope: ElectricalScope): {
+  lengthCm: number
+  widthCm: number
+  heightCm: number
+} {
+  if (scope === 'bathroom') return { lengthCm: 140, widthCm: 225, heightCm: STANDARD_CEILING_CM }
+  if (scope === 'garage') return { lengthCm: 600, widthCm: 400, heightCm: STANDARD_CEILING_CM }
+  if (scope === 'room') return { lengthCm: 400, widthCm: 350, heightCm: STANDARD_CEILING_CM }
+  return { lengthCm: 1000, widthCm: 550, heightCm: STANDARD_CEILING_CM }
+}
 
 export interface ElectricalCircuit {
   id: string
@@ -116,7 +155,8 @@ export function resolveElectricalCircuits(p: ElectricalParams): ElectricalPlan {
   const moduleCount = 1 + 1 + 1 + circuits.length + 2
   const panelModules = pickPanel(moduleCount)
 
-  const route = Math.max(8, p.routeLengthM || p.areaM2 * 4)
+  const synced = syncElectricalRoomMetrics(p)
+  const route = Math.max(8, synced.routeLengthM || synced.areaM2 * 4)
   const wasteFactor = 1 + Math.max(0, p.wastePercent) / 100
   const cable15M = roundTo(Math.max(lights * 4, route * 0.35) * wasteFactor, 1)
   const cable25M = roundTo(
@@ -140,7 +180,7 @@ export function resolveElectricalCircuits(p: ElectricalParams): ElectricalPlan {
     `Rasvjeta ${lights} · utičnice ${sockets}+IP44 ${ip44} · namjenski ${circuits.filter((c) => c.dedicated).length}`,
     p.scope === 'bathroom'
       ? 'Kupatilo: FID 30 mA obavezan · zone 0/1/2 · izjednačavanje potencijala'
-      : `Scope: ${p.scope} · površina ≈ ${p.areaM2} m²`,
+      : `Scope: ${p.scope} · ${synced.lengthCm}×${synced.widthCm}×${synced.heightCm} cm ≈ ${synced.areaM2} m²`,
   ]
 
   return {
@@ -782,20 +822,24 @@ function buildSingleRoomLayout(
 }
 
 export function electricalGeometry(p: ElectricalParams) {
-  const plan = resolveElectricalCircuits(p)
-  const layout = resolveElectricalFloorLayout(p)
+  const synced = syncElectricalRoomMetrics(p)
+  const plan = resolveElectricalCircuits(synced)
+  const layout = resolveElectricalFloorLayout(synced)
   const wallW = Math.max(3, layout.outerWCm / 100)
   return {
-    areaM2: p.areaM2,
+    areaM2: synced.areaM2,
+    lengthCm: synced.lengthCm,
+    widthCm: synced.widthCm,
+    heightCm: synced.heightCm,
     wallWidthM: wallW,
-    wallHeightM: 2.5,
-    scope: p.scope,
+    wallHeightM: synced.heightCm / 100,
+    scope: synced.scope,
     circuits: plan.circuits,
     panelModules: plan.panelModules,
-    socketsNormal: p.socketsNormal,
-    socketsIp44: p.socketsIp44,
-    lights: p.lights,
-    switches: p.switchesSimple + p.switchesSeries + p.switchesAlternating,
+    socketsNormal: synced.socketsNormal,
+    socketsIp44: synced.socketsIp44,
+    lights: synced.lights,
+    switches: synced.switchesSimple + synced.switchesSeries + synced.switchesAlternating,
     socketHeightCm: 30,
     switchHeightCm: 110,
     counterHeightCm: 112,
