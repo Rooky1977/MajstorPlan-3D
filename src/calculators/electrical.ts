@@ -557,16 +557,16 @@ export function resolveElectricalFloorLayout(p: ElectricalParams): ElectricalFlo
   ]
   const outerWCm = 690
   const outerHCm = 640
-  const openings: ElecOpening[] = [
+  const openingsRaw: ElecOpening[] = [
     { id: 'door-ulaz', kind: 'door', xCm: 220, yCm: 640, wCm: 90, wall: 's', swing: 1 },
     { id: 'door-wc', kind: 'door', xCm: 170, yCm: 520, wCm: 70, wall: 'e', swing: -1 },
     { id: 'door-radna', kind: 'door', xCm: 210, yCm: 160, wCm: 80, wall: 'e', swing: 1 },
     { id: 'door-kuhinja', kind: 'door', xCm: 430, yCm: 180, wCm: 80, wall: 'w', swing: 1 },
     { id: 'win-radna', kind: 'window', xCm: 40, yCm: 0, wCm: 120, wall: 'n' },
-    { id: 'win-dnevni', kind: 'window', xCm: 80, yCm: 500, wCm: 0, wall: 's' },
     { id: 'win-dnevni-s', kind: 'window', xCm: 250, yCm: 500, wCm: 140, wall: 's' },
     { id: 'win-kuhinja', kind: 'window', xCm: 480, yCm: 0, wCm: 140, wall: 'n' },
-  ].filter((o) => o.wCm > 0)
+  ]
+  const openings = openingsRaw.filter((o) => o.wCm > 0)
 
   const devices: ElecDevice[] = []
   let cat = 1
