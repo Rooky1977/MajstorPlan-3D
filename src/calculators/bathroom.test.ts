@@ -48,12 +48,20 @@ describe('bathroom', () => {
     expect(detectBathroomIntent('klizna kapija')).toBe(false)
   })
 
-  it('default layout keeps wet fixtures near stack with clearance rules', () => {
+  it('default CAD layout: tub top, sink right, WC bottom-right, washer left', () => {
     const layout = resolveBathroomLayout(DEFAULT_BATHROOM)
-    expect(layout.lengthCm).toBe(DEFAULT_BATHROOM.lengthCm)
-    expect(layout.widthCm).toBe(DEFAULT_BATHROOM.widthCm)
-    expect(layout.fixtures.some((f) => f.id === 'wet')).toBe(true)
-    expect(layout.fixtures.some((f) => f.id === 'wc')).toBe(true)
+    expect(layout.lengthCm).toBe(140)
+    expect(layout.widthCm).toBe(225)
+    const wet = layout.fixtures.find((f) => f.id === 'wet')!
+    const sink = layout.fixtures.find((f) => f.id === 'sink')!
+    const wc = layout.fixtures.find((f) => f.id === 'wc')!
+    const washer = layout.fixtures.find((f) => f.id === 'washer')!
+    expect(wet.label).toMatch(/Kada/)
+    expect(wet.wCm).toBeGreaterThanOrEqual(120)
+    expect(wet.yCm).toBeLessThan(20)
+    expect(sink.xCm).toBeGreaterThan(layout.lengthCm / 2)
+    expect(wc.yCm).toBeGreaterThan(layout.widthCm / 2)
+    expect(washer.xCm).toBeLessThan(layout.lengthCm / 2)
     expect(layout.summary[0]).toMatch(/Najbolji prijedlog/i)
     expect(layout.fallCmPerM).toBe(2)
     expect(layout.wetHeightCm).toBe(200)

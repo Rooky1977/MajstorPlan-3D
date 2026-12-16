@@ -104,7 +104,7 @@ Pravila: kote samo iz aktivnog `ProjectState` / layout kalkulatora; margine + au
 ## 4e. Kupatilo (izolovani modul)
 
 - Vlastiti slice `bathroom` u `ProjectState` — **bez sprege** s kapijom / kaminom / farbanjem / elektro.
-- Default **180×220×250** cm; `resolveBathroomLayout` / `applyBathroomLayoutPreset` — mokri čvorovi uz vertikalu, prolaz ≥ 75 cm, prostor ispred WC ≥ 60 / umivaonik ≥ 70; sažetak „Najbolji prijedlog izgleda”.
+- Default **140×225×250** cm (CAD tlocrt); `resolveBathroomLayout` / `applyBathroomLayoutPreset` — kada uz zadnji zid (puna širina), umivaonik desno, WC dolje-desno, veš lijevo, vrata 75 cm s lukom; prolaz ≥ 75 cm, prostor ispred WC ≥ 60 / umivaonik ≥ 70; sažetak „Najbolji prijedlog izgleda”.
 - Spec **jedan red** po stavci: PPR/Alupex Ø20/Ø25 šipke 400 cm, koljena/T/prelazi/ventili; PVC/HT Ø110+Ø50 (koljena 45/87, bez horizontalnih 90); prajmer + tečna hidro + brtvena traka/manžetne; pločice m² + 12% otpad; ljepilo kg → `≈ N vreća (25 kg)` u napomeni (bez novog nabavnog reda); fuga, silikon.
 - Pad kanalizacije **1,5–2%/m**; hidro tuš zona ≥ 200 cm + manžetne (`masterWarnings`).
 - Kupovina: grupe `plumbing` / `ceramics`; 2D/3D kote van geometrije.

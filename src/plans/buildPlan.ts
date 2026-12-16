@@ -1787,107 +1787,409 @@ function buildCatalogData(
   }
 }
 
+function arcPoints(
+  cx: number,
+  cy: number,
+  r: number,
+  startDeg: number,
+  endDeg: number,
+  steps = 14,
+): Array<{ x: number; y: number }> {
+  const pts: Array<{ x: number; y: number }> = []
+  for (let i = 0; i <= steps; i++) {
+    const t = startDeg + ((endDeg - startDeg) * i) / steps
+    const rad = (t * Math.PI) / 180
+    pts.push({ x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) })
+  }
+  return pts
+}
+
 function buildBathroomPlan(state: ProjectState, _result: ModuleResult): PlanView[] {
   const geo = bathroomGeometry(state.bathroom)
   const layout = resolveBathroomLayout(state.bathroom)
   const L = geo.lengthCm
   const W = geo.widthCm
   const ink = INK
-  const PAD = 36
+  const WALL = 6
+  const PAD = 48
+  const FILL_WALL = '#9ca3af'
+  const FILL_DOOR = '#c4a574'
+  const FILL_FIX = '#ffffff'
+  const OX = PAD + WALL
+  const OY = PAD + WALL
+  const outerW = L + WALL * 2
+  const outerH = W + WALL * 2
+
+  const doorW = Math.max(60, Math.min(L - 10, geo.doorWidthCm))
+  const doorX = Math.max(0, Math.min(L - doorW, geo.doorPosCm))
+  const leftStub = doorX
+  const rightStub = L - doorX - doorW
 
   const shapes: PlanShape[] = [
+    // Sivi zidovi (CAD) — 4 segmenta s otvorom za vrata
+    {
+      kind: 'rect',
+      id: 'wall-top',
+      x: PAD,
+      y: PAD,
+      w: outerW,
+      h: WALL,
+      fill: FILL_WALL,
+      stroke: ink,
+      strokeWidth: 1.1,
+    },
+    {
+      kind: 'rect',
+      id: 'wall-left',
+      x: PAD,
+      y: PAD + WALL,
+      w: WALL,
+      h: W,
+      fill: FILL_WALL,
+      stroke: ink,
+      strokeWidth: 1.1,
+    },
+    {
+      kind: 'rect',
+      id: 'wall-right',
+      x: PAD + WALL + L,
+      y: PAD + WALL,
+      w: WALL,
+      h: W,
+      fill: FILL_WALL,
+      stroke: ink,
+      strokeWidth: 1.1,
+    },
+    {
+      kind: 'rect',
+      id: 'wall-bot-l',
+      x: PAD,
+      y: PAD + WALL + W,
+      w: WALL + leftStub,
+      h: WALL,
+      fill: FILL_WALL,
+      stroke: ink,
+      strokeWidth: 1.1,
+    },
+    {
+      kind: 'rect',
+      id: 'wall-bot-r',
+      x: OX + doorX + doorW,
+      y: PAD + WALL + W,
+      w: rightStub + WALL,
+      h: WALL,
+      fill: FILL_WALL,
+      stroke: ink,
+      strokeWidth: 1.1,
+    },
+    // Pod
     {
       kind: 'rect',
       id: 'room',
-      x: PAD,
-      y: PAD,
+      x: OX,
+      y: OY,
       w: L,
       h: W,
       fill: '#ffffff',
       stroke: ink,
-      strokeWidth: 2,
+      strokeWidth: 1.2,
       label: 'Kupatilo',
     },
+    // Vertikala / instalacijski šaht (desno)
     {
       kind: 'line',
       id: 'stack',
-      x1: PAD + geo.stackPosCm,
-      y1: PAD,
-      x2: PAD + geo.stackPosCm,
-      y2: PAD + W,
+      x1: OX + geo.stackPosCm,
+      y1: OY,
+      x2: OX + geo.stackPosCm,
+      y2: OY + W,
       stroke: ink,
-      strokeWidth: 1.5,
-      dash: '6 4',
+      strokeWidth: 1.2,
+      dash: '7 4',
     },
   ]
 
   const fixtureDims: PlanDimension[] = []
+  const wet = layout.fixtures.find((f) => f.id === 'wet')
+  const sink = layout.fixtures.find((f) => f.id === 'sink')
+  const wc = layout.fixtures.find((f) => f.id === 'wc')
+  const washer = layout.fixtures.find((f) => f.id === 'washer')
+
   for (const f of layout.fixtures) {
-    shapes.push({
-      kind: 'rect',
-      id: `fx-${f.id}`,
-      x: PAD + f.xCm,
-      y: PAD + f.yCm,
-      w: f.wCm,
-      h: f.dCm,
-      fill: FILL_INNER,
-      stroke: ink,
-      strokeWidth: 1.2,
-      label: f.label,
-    })
+    const fx = OX + f.xCm
+    const fy = OY + f.yCm
     if (f.id === 'wet') {
+      shapes.push({
+        kind: 'rect',
+        id: 'fx-wet',
+        x: fx,
+        y: fy,
+        w: f.wCm,
+        h: f.dCm,
+        fill: FILL_FIX,
+        stroke: ink,
+        strokeWidth: 1.35,
+        label: f.label,
+      })
+      // Unutrašnji obrub kade / tuša
+      shapes.push({
+        kind: 'rect',
+        id: 'fx-wet-inner',
+        x: fx + 4,
+        y: fy + 4,
+        w: Math.max(20, f.wCm - 8),
+        h: Math.max(20, f.dCm - 8),
+        fill: '#eef2f7',
+        stroke: ink,
+        strokeWidth: 0.9,
+      })
+      // Baterija na zadnjem zidu
+      shapes.push({
+        kind: 'circle',
+        id: 'fx-wet-faucet',
+        cx: fx + f.wCm / 2,
+        cy: fy + 7,
+        r: 2.2,
+        fill: FILL_FIX,
+        stroke: ink,
+        strokeWidth: 1,
+      })
+      shapes.push({
+        kind: 'circle',
+        id: 'fx-wet-head',
+        cx: fx + f.wCm / 2,
+        cy: fy + 14,
+        r: 3.2,
+        fill: FILL_FIX,
+        stroke: ink,
+        strokeWidth: 1,
+      })
       fixtureDims.push(
-        dimH(`fx-${f.id}-w`, PAD + f.xCm, PAD + f.xCm + f.wCm, PAD, -54, roundTo(f.wCm), f.label),
-        dimV(`fx-${f.id}-d`, PAD + f.yCm, PAD + f.yCm + f.dCm, PAD + L, 54, roundTo(f.dCm), 'Mokra D'),
+        dimH('fx-wet-w', fx, fx + f.wCm, OY, -28, roundTo(f.wCm), f.label),
+        dimV('fx-wet-d', fy, fy + f.dCm, OX + L, 28, roundTo(f.dCm), 'Kada D'),
       )
-    }
-    if (f.id === 'wc') {
-      fixtureDims.push(
-        dimH(`fx-wc-w`, PAD + f.xCm, PAD + f.xCm + f.wCm, PAD + W, 36, roundTo(f.wCm), 'WC'),
-      )
+    } else if (f.id === 'sink') {
+      shapes.push({
+        kind: 'rect',
+        id: 'fx-sink',
+        x: fx,
+        y: fy,
+        w: f.wCm,
+        h: f.dCm,
+        fill: FILL_FIX,
+        stroke: ink,
+        strokeWidth: 1.25,
+        label: f.label,
+      })
+      shapes.push({
+        kind: 'rect',
+        id: 'fx-sink-bowl',
+        x: fx + 6,
+        y: fy + 8,
+        w: f.wCm - 12,
+        h: Math.max(16, f.dCm - 18),
+        fill: '#f8fafc',
+        stroke: ink,
+        strokeWidth: 1,
+      })
+      shapes.push({
+        kind: 'circle',
+        id: 'fx-sink-faucet',
+        cx: fx + f.wCm / 2,
+        cy: fy + 6,
+        r: 2,
+        fill: FILL_FIX,
+        stroke: ink,
+        strokeWidth: 1,
+      })
+    } else if (f.id === 'wc') {
+      // Predzid / ugradbeni okvir
+      shapes.push({
+        kind: 'rect',
+        id: 'fx-wc-frame',
+        x: fx + f.wCm - 12,
+        y: fy,
+        w: 12,
+        h: f.dCm,
+        fill: FILL_POST,
+        stroke: ink,
+        strokeWidth: 1.1,
+      })
+      shapes.push({
+        kind: 'rect',
+        id: 'fx-wc',
+        x: fx,
+        y: fy + 6,
+        w: f.wCm - 10,
+        h: f.dCm - 12,
+        fill: FILL_FIX,
+        stroke: ink,
+        strokeWidth: 1.25,
+        label: f.label,
+      })
+      shapes.push({
+        kind: 'circle',
+        id: 'fx-wc-bowl',
+        cx: fx + (f.wCm - 10) / 2,
+        cy: fy + f.dCm / 2,
+        r: Math.min(11, f.wCm * 0.28),
+        fill: '#f8fafc',
+        stroke: ink,
+        strokeWidth: 1,
+      })
+    } else if (f.id === 'washer') {
+      shapes.push({
+        kind: 'rect',
+        id: 'fx-washer',
+        x: fx,
+        y: fy,
+        w: f.wCm,
+        h: f.dCm,
+        fill: FILL_FIX,
+        stroke: ink,
+        strokeWidth: 1.25,
+        label: f.label,
+      })
+      shapes.push({
+        kind: 'circle',
+        id: 'fx-washer-drum',
+        cx: fx + f.wCm / 2,
+        cy: fy + f.dCm / 2,
+        r: Math.min(18, f.wCm * 0.32),
+        fill: '#f1f5f9',
+        stroke: ink,
+        strokeWidth: 1,
+      })
+    } else {
+      shapes.push({
+        kind: 'rect',
+        id: `fx-${f.id}`,
+        x: fx,
+        y: fy,
+        w: f.wCm,
+        h: f.dCm,
+        fill: FILL_INNER,
+        stroke: ink,
+        strokeWidth: 1.2,
+        label: f.label,
+      })
     }
   }
 
-  const doorX = Math.max(5, Math.min(L - geo.doorWidthCm - 5, geo.doorPosCm))
+  // Podni sifon / kanalica u sredini prolaza
+  if (state.bathroom.drainType === 'floorTrap') {
+    const dx = OX + L * 0.42
+    const dy = OY + (washer ? washer.yCm + washer.dCm / 2 : W * 0.48)
+    shapes.push({
+      kind: 'rect',
+      id: 'drain',
+      x: dx - 8,
+      y: dy - 5,
+      w: 16,
+      h: 10,
+      fill: FILL_FIX,
+      stroke: ink,
+      strokeWidth: 1,
+    })
+    shapes.push({
+      kind: 'circle',
+      id: 'drain-a',
+      cx: dx - 3,
+      cy: dy,
+      r: 2.2,
+      fill: FILL_FIX,
+      stroke: ink,
+      strokeWidth: 0.9,
+    })
+    shapes.push({
+      kind: 'circle',
+      id: 'drain-b',
+      cx: dx + 3,
+      cy: dy,
+      r: 2.2,
+      fill: FILL_FIX,
+      stroke: ink,
+      strokeWidth: 0.9,
+    })
+  } else if (wet) {
+    shapes.push({
+      kind: 'line',
+      id: 'drain-channel',
+      x1: OX + wet.xCm + 8,
+      y1: OY + wet.yCm + wet.dCm - 6,
+      x2: OX + wet.xCm + wet.wCm - 8,
+      y2: OY + wet.yCm + wet.dCm - 6,
+      stroke: ink,
+      strokeWidth: 2.2,
+    })
+  }
+
+  // Vrata: šarka lijevo, krilo + luk (CAD)
+  const hingeX = OX + doorX
+  const hingeY = OY + W
+  const leafOpen = doorW * 0.92
+  shapes.push({
+    kind: 'rect',
+    id: 'door-leaf',
+    x: hingeX,
+    y: hingeY - leafOpen,
+    w: 4.5,
+    h: leafOpen,
+    fill: FILL_DOOR,
+    stroke: ink,
+    strokeWidth: 1.1,
+  })
+  const swing = arcPoints(hingeX, hingeY, doorW, -90, 0, 16)
+  for (let i = 0; i < swing.length - 1; i++) {
+    shapes.push({
+      kind: 'line',
+      id: `door-arc-${i}`,
+      x1: swing[i].x,
+      y1: swing[i].y,
+      x2: swing[i + 1].x,
+      y2: swing[i + 1].y,
+      stroke: ink,
+      strokeWidth: 0.85,
+      dash: '3 2',
+    })
+  }
   shapes.push({
     kind: 'line',
-    id: 'door',
-    x1: PAD + doorX,
-    y1: PAD + W,
-    x2: PAD + doorX + geo.doorWidthCm,
-    y2: PAD + W,
+    id: 'door-threshold',
+    x1: hingeX,
+    y1: hingeY,
+    x2: hingeX + doorW,
+    y2: hingeY,
     stroke: ink,
-    strokeWidth: 4,
+    strokeWidth: 1.4,
   })
 
   if (geo.windowWidthCm > 0) {
     const wx = Math.max(5, Math.min(L - geo.windowWidthCm - 5, geo.windowPosCm))
     shapes.push({
-      kind: 'line',
+      kind: 'rect',
       id: 'window',
-      x1: PAD + wx,
-      y1: PAD,
-      x2: PAD + wx + geo.windowWidthCm,
-      y2: PAD,
+      x: OX + wx,
+      y: PAD + 1,
+      w: geo.windowWidthCm,
+      h: WALL - 2,
+      fill: '#dbeafe',
       stroke: ink,
-      strokeWidth: 3,
-      dash: '4 3',
+      strokeWidth: 1.2,
     })
   }
 
-  // Prolaz ispred WC (ergonomija)
-  const wc = layout.fixtures.find((f) => f.id === 'wc')
   if (wc) {
-    const clearY1 = Math.max(PAD, PAD + wc.yCm - 60)
+    const clearY1 = Math.max(OY, OY + wc.yCm - 60)
     shapes.push({
       kind: 'line',
       id: 'clear-wc',
-      x1: PAD + wc.xCm + wc.wCm / 2,
+      x1: OX + wc.xCm + wc.wCm / 2,
       y1: clearY1,
-      x2: PAD + wc.xCm + wc.wCm / 2,
-      y2: PAD + wc.yCm,
+      x2: OX + wc.xCm + wc.wCm / 2,
+      y2: OY + wc.yCm,
       stroke: ink,
-      strokeWidth: 0.8,
+      strokeWidth: 0.75,
       dash: '3 2',
       arrow: true,
     })
@@ -1895,15 +2197,41 @@ function buildBathroomPlan(state: ProjectState, _result: ModuleResult): PlanView
 
   const floorPlan: PlanView = {
     id: 'bath-plan',
-    title: '1 — Tlocrt kupatila (ergonomija)',
-    contentWidthCm: PAD + L + 72,
-    contentHeightCm: PAD + W + 72,
+    title: '1 — Tlocrt kupatila (CAD)',
+    contentWidthCm: PAD + outerW + 96,
+    contentHeightCm: PAD + outerH + 88,
     shapes,
     dimensions: onlyValidDims(
-      dimH('bath-len', PAD, PAD + L, PAD, -36, roundTo(L), 'Dužina'),
-      dimV('bath-wid', PAD, PAD + W, PAD, -36, roundTo(W), 'Širina'),
-      dimH('bath-stack', PAD, PAD + geo.stackPosCm, PAD + W, 54, roundTo(geo.stackPosCm), 'Vertikala'),
-      dimH('bath-door', PAD + doorX, PAD + doorX + geo.doorWidthCm, PAD + W, 36, roundTo(geo.doorWidthCm), 'Vrata'),
+      dimH('bath-len-outer', PAD, PAD + outerW, PAD, -36, roundTo(outerW), 'Spolja'),
+      dimH('bath-len', OX, OX + L, PAD, -58, roundTo(L), 'Unutra'),
+      dimV('bath-wid-outer', PAD, PAD + outerH, PAD, -36, roundTo(outerH), 'Spolja'),
+      dimV('bath-wid', OY, OY + W, PAD, -58, roundTo(W), 'Unutra'),
+      wet && sink
+        ? dimV(
+            'bath-seg-wet-sink',
+            OY,
+            OY + sink.yCm + sink.dCm,
+            OX + L,
+            52,
+            roundTo(sink.yCm + sink.dCm),
+            'Do umivaonika',
+          )
+        : false,
+      wc
+        ? dimV('bath-seg-wc', OY + wc.yCm, OY + W, OX + L, 76, roundTo(W - wc.yCm), 'WC zona')
+        : false,
+      dimH('bath-door-left', OX, OX + doorX, OY + W, 36, roundTo(Math.max(doorX, WALL)), 'Zid'),
+      dimH('bath-door', OX + doorX, OX + doorX + doorW, OY + W, 36, roundTo(doorW), 'Vrata'),
+      dimH(
+        'bath-door-right',
+        OX + doorX + doorW,
+        OX + L,
+        OY + W,
+        36,
+        roundTo(rightStub),
+        'Zid',
+      ),
+      dimH('bath-stack', OX, OX + geo.stackPosCm, OY + W, 58, roundTo(geo.stackPosCm), 'Vertikala'),
       ...fixtureDims,
     ),
   }
@@ -1925,9 +2253,9 @@ function buildBathroomPlan(state: ProjectState, _result: ModuleResult): PlanView
     {
       kind: 'rect',
       id: 'wet-zone',
-      x: PAD + 5,
+      x: PAD + (wet?.xCm ?? 5),
       y: PAD,
-      w: Math.min(L - 10, state.bathroom.wetZone === 'bathtub' ? 170 : 90),
+      w: Math.min(L - 8, wet?.wCm ?? (state.bathroom.wetZone === 'bathtub' ? L - 8 : 90)),
       h: Math.min(H, layout.wetHeightCm),
       fill: FILL_SLAT,
       stroke: ink,

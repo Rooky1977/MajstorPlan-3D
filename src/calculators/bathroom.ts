@@ -47,26 +47,37 @@ export function detectBathroomIntent(text: string): boolean {
   )
 }
 
-/** Deterministički „najbolji prijedlog” rasporeda uz vertikalu. */
+/** Deterministički CAD raspored: kada gore, umivaonik desno, WC dolje-desno, veš lijevo. */
 export function resolveBathroomLayout(p: BathroomParams): BathroomLayout {
-  const L = Math.max(140, p.lengthCm)
-  const W = Math.max(120, p.widthCm)
+  const L = Math.max(130, p.lengthCm)
+  const W = Math.max(180, p.widthCm)
   const H = Math.max(220, p.heightCm)
-  const stack = Math.max(20, Math.min(L - 20, p.stackPosCm || 30))
-  const wetW = p.wetZone === 'bathtub' ? 170 : 90
-  const wetD = p.wetZone === 'bathtub' ? Math.min(80, W - 10) : Math.min(90, W - 10)
+  const isTub = p.wetZone === 'bathtub'
+  const stackDefault = isTub ? Math.min(L - 8, Math.round(L * 0.92)) : 30
+  const stack = Math.max(20, Math.min(L - 8, p.stackPosCm > 0 ? p.stackPosCm : stackDefault))
 
-  const wetX = p.layoutWetXCm > 0 ? p.layoutWetXCm : Math.max(5, stack - 5)
-  const wetY = p.layoutWetYCm > 0 ? p.layoutWetYCm : 5
-  const wcX = p.layoutWcXCm > 0 ? p.layoutWcXCm : Math.min(L - 45, stack + wetW * 0.15)
-  const wcY = p.layoutWcYCm > 0 ? p.layoutWcYCm : W - 55
-  const sinkX = p.layoutSinkXCm > 0 ? p.layoutSinkXCm : Math.min(L - 70, Math.max(wetX + wetW + 10, stack + 40))
-  const sinkY = p.layoutSinkYCm > 0 ? p.layoutSinkYCm : 8
+  const wetW = isTub ? Math.max(110, L - 8) : Math.min(90, L - 10)
+  const wetD = isTub
+    ? Math.min(72, Math.max(60, Math.round(W * 0.31)))
+    : Math.min(100, Math.max(80, W - 100))
+
+  const wetX = p.layoutWetXCm > 0 ? p.layoutWetXCm : isTub ? 4 : Math.max(5, Math.min(stack - 5, L - wetW - 5))
+  const wetY = p.layoutWetYCm > 0 ? p.layoutWetYCm : 4
+
+  const sinkW = 50
+  const sinkD = 48
+  const sinkX = p.layoutSinkXCm > 0 ? p.layoutSinkXCm : L - sinkW - 4
+  const sinkY = p.layoutSinkYCm > 0 ? p.layoutSinkYCm : wetY + wetD + 8
+
+  const wcW = 40
+  const wcD = 55
+  const wcX = p.layoutWcXCm > 0 ? p.layoutWcXCm : L - wcW - 6
+  const wcY = p.layoutWcYCm > 0 ? p.layoutWcYCm : Math.max(sinkY + sinkD + 12, W - wcD - 6)
 
   const fixtures: BathroomFixtureBox[] = [
     {
       id: 'wet',
-      label: p.wetZone === 'bathtub' ? 'Kada' : 'Tuš walk-in',
+      label: isTub ? 'Kada' : 'Tuš walk-in',
       xCm: wetX,
       yCm: wetY,
       wCm: wetW,
@@ -77,29 +88,38 @@ export function resolveBathroomLayout(p: BathroomParams): BathroomLayout {
       label: p.wcType === 'wallHung' ? 'WC ugradbeni' : 'WC klasični',
       xCm: wcX,
       yCm: wcY,
-      wCm: 40,
-      dCm: 50,
+      wCm: wcW,
+      dCm: wcD,
     },
   ]
   if (p.sinkCabinet) {
-    fixtures.push({ id: 'sink', label: 'Umivaonik + ormarić', xCm: sinkX, yCm: sinkY, wCm: 60, dCm: 45 })
+    fixtures.push({
+      id: 'sink',
+      label: 'Umivaonik + ormarić',
+      xCm: sinkX,
+      yCm: sinkY,
+      wCm: sinkW,
+      dCm: sinkD,
+    })
   }
   if (p.boiler) {
     fixtures.push({
       id: 'boiler',
       label: 'Bojler',
-      xCm: Math.max(5, stack - 15),
+      xCm: Math.max(5, Math.min(L - 40, stack - 18)),
       yCm: Math.min(W - 40, wetY + wetD + 5),
       wCm: 35,
       dCm: 35,
     })
   }
   if (p.washingMachine) {
+    const washerX = 6
+    const washerY = Math.min(W - 70, Math.max(wetY + wetD + 12, sinkY))
     fixtures.push({
       id: 'washer',
       label: 'Veš mašina',
-      xCm: Math.min(L - 65, sinkX + 65),
-      yCm: sinkY,
+      xCm: washerX,
+      yCm: washerY,
       wCm: 60,
       dCm: 60,
     })
@@ -108,16 +128,17 @@ export function resolveBathroomLayout(p: BathroomParams): BathroomLayout {
     fixtures.push({
       id: 'towel',
       label: 'Ljestve radijator',
-      xCm: L - 15,
-      yCm: W / 2 - 25,
+      xCm: L - 14,
+      yCm: Math.min(W - 60, Math.max(wetY + wetD + 20, 80)),
       wCm: 10,
       dCm: 50,
     })
   }
 
-  const wcToStackM = roundTo(Math.abs(wcX + 20 - stack) / 100, 2)
+  const wcToStackM = roundTo(Math.abs(wcX + wcW / 2 - stack) / 100, 2)
   const summary = [
-    `Najbolji prijedlog izgleda: mokri čvorovi uz vertikalu (na ${roundTo(stack)} cm)`,
+    `Najbolji prijedlog izgleda: CAD tlocrt ${roundTo(L)}×${roundTo(W)} cm · vertikala na ${roundTo(stack)} cm`,
+    `Kada/tuš uz zadnji zid · umivaonik desno · WC dolje-desno · veš lijevo (ako je uključena)`,
     `Prostor ispred WC ≥ ${MIN_CLEAR_WC_CM} cm · umivaonik ≥ ${MIN_CLEAR_SINK_CM} cm · prolaz ≥ ${MIN_PASSAGE_CM} cm`,
     `Pad kanalizacije ≈ ${FALL_PCT}% (${FALL_PCT} cm/m) · trasa WC→vertikala ${wcToStackM} m`,
     `Mokra zona hidroizolacije do ${Math.min(H, 200)} cm visine`,

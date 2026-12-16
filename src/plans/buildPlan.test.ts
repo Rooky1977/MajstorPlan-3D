@@ -203,14 +203,24 @@ describe('project plan builder', () => {
     expect(detailWheel.valueCm).toBe(sideWheel.valueCm)
   })
 
-  it('bathroom plan has floor, hydro and MEP with SSOT dims', () => {
+  it('bathroom plan has CAD floor, hydro and MEP with SSOT dims', () => {
     const project = baseProject({ moduleId: 'bathroom', bathroom: { ...DEFAULT_BATHROOM } })
     const plan = buildProjectPlan(project, computeModuleResult(project))
     expect(plan.views.map((v) => v.id)).toEqual(['bath-plan', 'bath-elev', 'bath-mep'])
     expect(plan.moduleId).toBe('bathroom')
     expect(plan.catalogRows?.[0]?.[0]).toContain('MP-KUP')
-    const len = plan.views[0].dimensions.find((d) => d.id === 'bath-len')!
+    const floor = plan.views[0]
+    expect(floor.title).toMatch(/CAD/i)
+    expect(floor.shapes.some((s) => s.id === 'wall-top')).toBe(true)
+    expect(floor.shapes.some((s) => s.id === 'door-leaf')).toBe(true)
+    expect(floor.shapes.some((s) => s.id === 'fx-wet')).toBe(true)
+    expect(floor.shapes.some((s) => s.id === 'fx-washer')).toBe(true)
+    expect(floor.shapes.some((s) => s.id === 'drain')).toBe(true)
+    const len = floor.dimensions.find((d) => d.id === 'bath-len')!
     expect(len.valueCm).toBe(DEFAULT_BATHROOM.lengthCm)
+    expect(floor.dimensions.find((d) => d.id === 'bath-door')!.valueCm).toBe(
+      DEFAULT_BATHROOM.doorWidthCm,
+    )
     expect(plan.views.find((v) => v.id === 'bath-mep')!.shapes.some((s) => s.id === 'mep-pvc110')).toBe(
       true,
     )
