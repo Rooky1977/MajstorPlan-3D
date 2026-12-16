@@ -76,6 +76,17 @@ describe('fireplace calculator', () => {
     expect(result.materials.filter((m) => m.id === 'chamotte-bricks')).toHaveLength(1)
     expect(result.materials.find((m) => m.id === 'chamotte-plates')).toBeUndefined()
   })
+
+  it('pečenjara adds lift doors, damper, hearth, ash drawer once each', () => {
+    const result = calcFireplace(DEFAULT_FIREPLACE)
+    expect(DEFAULT_FIREPLACE.pecenjara).toBe(true)
+    expect(result.materials.find((m) => m.id === 'lift-doors')?.totalQty).toBe(1)
+    expect(result.materials.find((m) => m.id === 'damper')?.totalQty).toBe(1)
+    expect(result.materials.find((m) => m.id === 'hearth-plate')?.totalQty).toBe(1)
+    expect(result.materials.find((m) => m.id === 'ash-drawer')?.totalQty).toBe(1)
+    const ids = result.materials.map((m) => m.id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
 })
 
 describe('lamb spit + side table + slab', () => {

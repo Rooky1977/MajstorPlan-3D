@@ -87,6 +87,10 @@ const BY_MATERIAL_ID: Record<string, number> = {
   'spit-supports': 55,
   'grill-grate': 85,
   'table-top': 120,
+  'lift-doors': 380,
+  damper: 65,
+  'hearth-plate': 95,
+  'ash-drawer': 85,
 
   // Farbanje / rigips
   paint: 6.5,

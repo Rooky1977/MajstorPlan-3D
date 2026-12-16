@@ -57,14 +57,19 @@ describe('project plan builder', () => {
     expect(plan.cutList.length).toBe(result.cutList.length)
   })
 
-  it('builds fireplace front/side/top plans', () => {
+  it('builds pečenjara CAD: front/side/top/detail (+slab)', () => {
     const project = baseProject({ moduleId: 'fireplace' })
     const plan = buildProjectPlan(project, computeModuleResult(project))
-    expect(plan.views.map((v) => v.id)).toEqual(['front', 'side', 'top'])
-    expect(plan.views[0].dimensions.some((d) => d.id === 'w-overall' || d.id === 'w-body')).toBe(
+    expect(plan.views.map((v) => v.id)).toEqual(['front', 'side', 'top', 'detail', 'foundation'])
+    expect(plan.views[0].title).toMatch(/pečenjara|Sprednji/i)
+    expect(plan.views[0].shapes.some((s) => s.id === 'ash')).toBe(true)
+    expect(plan.views[0].shapes.some((s) => s.id === 'wood')).toBe(true)
+    expect(plan.views[0].shapes.some((s) => s.id === 'pizza')).toBe(true)
+    expect(plan.views.find((v) => v.id === 'side')!.shapes.some((s) => s.id === 'damper')).toBe(true)
+    expect(plan.views.find((v) => v.id === 'top')!.shapes.some((s) => s.id === 'top-fb')).toBe(true)
+    expect(plan.views.find((v) => v.id === 'detail')!.shapes.some((s) => s.id === 'det-hearth')).toBe(
       true,
     )
-    expect(plan.views.find((v) => v.id === 'top')!.shapes.some((s) => s.id === 'top-fb')).toBe(true)
   })
 
   it('fireplace front left height dims stay inside content frame', () => {
@@ -72,11 +77,13 @@ describe('project plan builder', () => {
       moduleId: 'fireplace',
       fireplace: {
         ...DEFAULT_FIREPLACE,
+        pecenjara: false,
         lambSpit: true,
         sideTable: true,
         includeSlab: true,
         fireboxWidthCm: 130,
         widthCm: 180,
+        heightCm: 160,
         sideTableWidthCm: 100,
       },
     })
@@ -146,18 +153,16 @@ describe('project plan builder', () => {
         ...DEFAULT_FIREPLACE,
         includeSlab: true,
         slabThicknessCm: 15,
-        lambSpit: true,
-        sideTable: true,
       },
     })
     const plan = buildProjectPlan(project, computeModuleResult(project))
-    expect(plan.views.map((v) => v.id)).toEqual(['front', 'side', 'top', 'foundation'])
+    expect(plan.views.map((v) => v.id)).toEqual(['front', 'side', 'top', 'detail', 'foundation'])
     expect(plan.catalogHeaders?.[0]).toBe('KIT')
     expect(plan.catalogRows?.[0]?.[0]).toContain('★')
     const svg = renderPlanSvgClean(plan)
     expect(svg).toContain('armaturna mreža')
     expect(svg).toContain('PRESJEK DONJE PLOČE')
-    expect(svg).toContain('Šamot')
+    expect(svg).toMatch(/Šamot|ŠAMOT/i)
   })
 
   it('sliding gate plan includes front, top, side and hardware detail', () => {

@@ -89,11 +89,12 @@ Pravila: kote samo iz aktivnog `ProjectState` / layout kalkulatora; margine + au
 - Spec / kroj: profili ulaza u istim nabavnim redovima (packing, bez duplikata); beton temelja stubova u `m³` + `≈ N vreća (25 kg)`; kupovina raspoređuje metal / građevina / potrošni.
 - 2D plan i 3D: klizna + vratanca (stubovi, krilo, stope betona) bez preklapanja / odsječenih kota.
 
-## 4b. Kamin / roštilj (janje + stolić + ploča)
+## 4b. Kamin / roštilj (janje + stolić + ploča + pečenjara)
 
-- Korisnik **ne mora** unositi tehničke gabarite: namjena (forma ili tekst) pokreće majstorski preset (`detectFireplacePurpose` / `applyFireplacePurpose` / `LAMB_GRILL_PRESET` …).
+- Korisnik **ne mora** unositi tehničke gabarite: namjena (forma ili tekst) pokreće majstorski preset (`detectFireplacePurpose` / `applyFireplacePurpose` / `LAMB_GRILL_PRESET` / `PECENJARA_PRESET` …).
+- Default **pečenjara** (198×124): prednji · bočni prerez · tlocrt · detalj opeklaganja — pepeo, pizza, drva, dvižna vrata, damper, zračnik, šamot 6 cm (`buildPecenjaraPlan`).
 - Tekst npr. „kamin za janje i bočni stolić” → ložište ~130×60 cm, stolić ~100 cm, ploča auto, dimnjak prilagođen; svi auto-parametri idu u **sažetak/napomene** (`describeAutoFireplaceParams`).
-- Specifikacija: **jedan red** po stavci — beton ploče `m³` (+ `≈ N vreća (25 kg)`), armaturna mreža `m²`, cigla/blok, šamot (bez paralelne „alternativa”), obični + vatrostalni malter `m³` (+ vreće), nadvratnik (L = otvor + 2× oslonac), kapa dimnjaka (mm dimenzije), nosači ražnja / rešetka s realnim cm u nazivu i krojnoj listi.
+- Specifikacija: **jedan red** po stavci — beton ploče `m³` (+ `≈ N vreća (25 kg)`), armaturna mreža `m²`, cigla/blok, šamot (bez paralelne „alternativa”), obični + vatrostalni malter `m³` (+ vreće), nadvratnik (L = otvor + 2× oslonac), kapa dimnjaka, dvižna vrata / damper / šač / predal pepeo (pečenjara), nosači ražnja / rešetka s realnim cm u nazivu i krojnoj listi.
 - 2D/3D: ploča, tijelo, stolić i dimnjak **povezani** (bez lebdećih elemenata); kote izvan geometrije, bez odsječenih rubnih kota.
 
 ## 4c. Suva gradnja / rigips (zatvaranje otvora)

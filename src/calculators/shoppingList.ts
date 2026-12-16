@@ -17,8 +17,11 @@ export const SHOP_GROUP_LABELS: Record<ShopGroupId, string> = {
 function classifyMaterial(m: MaterialLine, moduleId: ModuleId): ShopGroupId {
   const t = `${m.id} ${m.name} ${m.note ?? ''}`.toLowerCase()
   if (
-    /šamot|samot|vatrostal|fire-mortar|chamotte|ložioni/i.test(t) ||
-    (moduleId === 'fireplace' && /fire-mortar|chamotte/.test(m.id))
+    /šamot|samot|vatrostal|fire-mortar|chamotte|ložioni|hearth|damper|lift-doors|ash-drawer|dvižn|predal|šač|spac/i.test(
+      t,
+    ) ||
+    (moduleId === 'fireplace' &&
+      /fire-mortar|chamotte|lift-doors|damper|hearth-plate|ash-drawer/.test(m.id))
   ) {
     return 'fire'
   }

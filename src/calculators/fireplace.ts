@@ -11,6 +11,7 @@ import {
   DEFAULT_FIREPLACE,
   LAMB_GRILL_PRESET,
   OUTDOOR_GRILL_PRESET,
+  PECENJARA_PRESET,
   SIDE_TABLE_PRESET,
 } from '../types/project'
 import { appendConcreteBagsNote, appendMortarBagsNote } from './concreteBags'
@@ -51,6 +52,19 @@ export interface FireplaceLayout {
   chimneyOuterCm: number
   chimneyInnerCm: number
   chamotteThicknessCm: number
+  /** Pečenjara CAD (pepeo / pizza / drva / dvižna / damper). */
+  pecenjara: boolean
+  baseHeightCm: number
+  hoodHeightCm: number
+  wallThicknessCm: number
+  ashDrawerWCm: number
+  ashDrawerHCm: number
+  pizzaWCm: number
+  pizzaHCm: number
+  woodWCm: number
+  woodHCm: number
+  ventWCm: number
+  ventHCm: number
 }
 
 const SLAB_OVERHANG_CM = 10
@@ -58,10 +72,13 @@ const DEFAULT_TABLE_W = 100
 const DEFAULT_TABLE_H = 90
 const DEFAULT_SLAB_T = 15
 
-/** Prepoznaj namjenu iz teksta (janje, roštilj, stolić, kamin). */
+/** Prepoznaj namjenu iz teksta (janje, roštilj, stolić, kamin, pečenjara). */
 export function detectFireplacePurpose(text: string): FireplacePurpose | null {
   const t = text.toLowerCase().normalize('NFC')
-  if (/janj|ra[zž]anj|pe[cč]enj/.test(t)) return 'lambSpit'
+  if (/pe[cč]enjar|šamotn(ih|a)\s+opek|dvi[zž]n|predal\s*pepel|prostor\s+za\s+drva/.test(t))
+    return 'pečenjara'
+  if (/janj|ra[zž]anj/.test(t)) return 'lambSpit'
+  if (/pe[cč]enj/.test(t) && !/pe[cč]enjar/.test(t)) return 'lambSpit'
   if (/ro[sš]tilj|vanjsk|ve[cć]i\s*ro|bbq|grill/.test(t)) return 'outdoorGrill'
   if (/stoli[cć]|priprem|radn[ia]\s*(dio|deo|povr)/.test(t)) return 'sideTable'
   if (/kamin|lož|loziste|šamot|dimnjak/.test(t)) return 'standard'
@@ -70,6 +87,8 @@ export function detectFireplacePurpose(text: string): FireplacePurpose | null {
 
 export function fireplacePurposeLabel(purpose: FireplacePurpose): string {
   switch (purpose) {
+    case 'pečenjara':
+      return 'Pečenjara iz šamotnih opeka'
     case 'lambSpit':
       return 'Pečenje janjeta / ražanj'
     case 'outdoorGrill':
@@ -101,6 +120,8 @@ export function applyFireplacePurpose(
     wastePercent: current.wastePercent,
   }
   switch (purpose) {
+    case 'pečenjara':
+      return fitBodyAroundFirebox({ ...current, ...PECENJARA_PRESET, ...keep })
     case 'lambSpit':
       return fitBodyAroundFirebox({ ...current, ...LAMB_GRILL_PRESET, ...keep })
     case 'outdoorGrill':
@@ -117,16 +138,17 @@ export function applyFireplacePurpose(
       return {
         ...current,
         ...keep,
-        widthCm: DEFAULT_FIREPLACE.widthCm,
-        depthCm: DEFAULT_FIREPLACE.depthCm,
-        heightCm: DEFAULT_FIREPLACE.heightCm,
-        fireboxWidthCm: DEFAULT_FIREPLACE.fireboxWidthCm,
-        fireboxHeightCm: DEFAULT_FIREPLACE.fireboxHeightCm,
-        fireboxDepthCm: DEFAULT_FIREPLACE.fireboxDepthCm,
-        chamotteThicknessCm: DEFAULT_FIREPLACE.chamotteThicknessCm,
-        chimneyHeightCm: DEFAULT_FIREPLACE.chimneyHeightCm,
-        chimneyOuterCm: DEFAULT_FIREPLACE.chimneyOuterCm,
-        chimneyInnerCm: DEFAULT_FIREPLACE.chimneyInnerCm,
+        pecenjara: false,
+        widthCm: 140,
+        depthCm: 70,
+        heightCm: 160,
+        fireboxWidthCm: 60,
+        fireboxHeightCm: 50,
+        fireboxDepthCm: 40,
+        chamotteThicknessCm: 4,
+        chimneyHeightCm: 250,
+        chimneyOuterCm: 40,
+        chimneyInnerCm: 20,
         includeHood: true,
         lambSpit: false,
         sideTable: false,
@@ -254,6 +276,7 @@ export function resolveFireplaceLayout(p: FireplaceParams): FireplaceLayout {
       : overallDepthCm + 2 * SLAB_OVERHANG_CM
     : 0
 
+  const pecenjara = !!p.pecenjara
   return {
     bodyWidthCm: p.widthCm,
     bodyDepthCm: p.depthCm,
@@ -276,6 +299,18 @@ export function resolveFireplaceLayout(p: FireplaceParams): FireplaceLayout {
     chimneyOuterCm: p.chimneyOuterCm,
     chimneyInnerCm: p.chimneyInnerCm,
     chamotteThicknessCm: p.chamotteThicknessCm,
+    pecenjara,
+    baseHeightCm: pecenjara ? 100 : Math.min(80, Math.round(p.heightCm * 0.35)),
+    hoodHeightCm: p.includeHood ? (pecenjara ? 50 : 25) : 0,
+    wallThicknessCm: pecenjara ? 24 : Math.max(12, p.brickLengthCm),
+    ashDrawerWCm: pecenjara ? 80 : 0,
+    ashDrawerHCm: pecenjara ? 30 : 0,
+    pizzaWCm: pecenjara ? 40 : 0,
+    pizzaHCm: pecenjara ? 20 : 0,
+    woodWCm: pecenjara ? 60 : 0,
+    woodHCm: pecenjara ? 80 : 0,
+    ventWCm: pecenjara ? 10 : 0,
+    ventHCm: pecenjara ? 20 : 0,
   }
 }
 
@@ -496,6 +531,49 @@ export function calcFireplace(p: FireplaceParams): ModuleResult {
       totalQty: 1,
       wastePercent: 0,
       note: `U ložište ${roundTo(layout.fireboxWidthCm)}×${roundTo(layout.fireboxDepthCm)} cm`,
+    })
+  }
+
+  if (layout.pecenjara) {
+    materials.push({
+      id: 'lift-doors',
+      name: `Kovinska dvižna vrata ${roundTo(layout.fireboxWidthCm)}×${roundTo(layout.fireboxHeightCm)} cm`,
+      unit: 'komplet',
+      cleanQty: 1,
+      wasteQty: 0,
+      totalQty: 1,
+      wastePercent: 0,
+      note: 'Prednji otvor ložišta pečenjare',
+    })
+    materials.push({
+      id: 'damper',
+      name: 'Željezna premicna loputa (damper) u napi',
+      unit: 'kom',
+      cleanQty: 1,
+      wasteQty: 0,
+      totalQty: 1,
+      wastePercent: 0,
+      note: 'Regulacija dima u kapici / dimnjaku',
+    })
+    materials.push({
+      id: 'hearth-plate',
+      name: `Kujna šporetova šač / pod ložišta ${roundTo(layout.fireboxWidthCm)}×${roundTo(layout.fireboxDepthCm)} cm`,
+      unit: 'kom',
+      cleanQty: 1,
+      wasteQty: 0,
+      totalQty: 1,
+      wastePercent: 0,
+      note: 'Vatrostalni pod kurišča',
+    })
+    materials.push({
+      id: 'ash-drawer',
+      name: `Predal pepeo ${roundTo(layout.ashDrawerWCm)}×${roundTo(layout.ashDrawerHCm)} cm`,
+      unit: 'kom',
+      cleanQty: 1,
+      wasteQty: 0,
+      totalQty: 1,
+      wastePercent: 0,
+      note: `Ispod · zračnik ${roundTo(layout.ventWCm)}×${roundTo(layout.ventHCm)} cm`,
     })
   }
 

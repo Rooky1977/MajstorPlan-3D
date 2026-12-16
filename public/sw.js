@@ -1,5 +1,5 @@
 /* MajstorPlan 3D — PWA Service Worker (web + mobilna instalacija) */
-const CACHE = 'majstorplan3d-v2.21.0'
+const CACHE = 'majstorplan3d-v2.22.0'
 
 const PRECACHE = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png']
 

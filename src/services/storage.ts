@@ -51,7 +51,12 @@ function mergeGate(raw: unknown): GateFenceParams {
 }
 
 function mergeFireplace(raw: unknown): FireplaceParams {
-  return { ...DEFAULT_FIREPLACE, ...(isObject(raw) ? (raw as Partial<FireplaceParams>) : {}) }
+  const partial = isObject(raw) ? (raw as Partial<FireplaceParams>) : {}
+  return {
+    ...DEFAULT_FIREPLACE,
+    ...partial,
+    pecenjara: partial.pecenjara ?? DEFAULT_FIREPLACE.pecenjara,
+  }
 }
 
 function mergePainting(raw: unknown): PaintingParams {

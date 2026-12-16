@@ -6,6 +6,7 @@ import { useProjectStore } from '../../store/projectStore'
 import { NumberField } from './NumberField'
 
 const PURPOSES: Array<{ id: FireplacePurpose; label: string; hint: string }> = [
+  { id: 'pečenjara', label: 'Pečenjara (šamot)', hint: 'Pepeo, pizza, drva, dvižna vrata, damper' },
   { id: 'standard', label: 'Standardni kamin', hint: 'Klasično ložište' },
   { id: 'outdoorGrill', label: 'Vanjski roštilj', hint: 'Veće ložište + stolić' },
   { id: 'lambSpit', label: 'Janje / ražanj', hint: 'Široko ložište + nosači' },

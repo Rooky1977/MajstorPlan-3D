@@ -9,6 +9,7 @@ import {
   type ElecWall,
 } from '../calculators/electrical'
 import { resolveFireplaceLayout } from '../calculators/fireplace'
+import { buildPecenjaraPlan } from './pecenjaraPlan'
 import {
   concreteVolumeM3,
   effectiveStripDepthCm,
@@ -857,6 +858,15 @@ function buildGateFoundationSection(state: ProjectState): PlanView {
 function buildFireplacePlan(state: ProjectState): PlanView[] {
   const p = state.fireplace
   const layout = resolveFireplaceLayout(p)
+  if (layout.pecenjara) {
+    const views = buildPecenjaraPlan(layout)
+    if (layout.includeSlab && layout.slabThicknessCm > 0) {
+      views.push(
+        buildFireplaceFoundationSection(layout.slabLengthCm, layout.slabWidthCm, layout.slabThicknessCm),
+      )
+    }
+    return views
+  }
   const W = layout.bodyWidthCm
   const H = layout.bodyHeightCm
   const D = layout.bodyDepthCm

@@ -85,6 +85,11 @@ export interface FireplaceParams {
   slabWidthCm: number
   /** Debljina ploče (cm); 0 = auto 15 cm. */
   slabThicknessCm: number
+  /**
+   * Pečenjara iz šamotnih opeka (CAD: pepeo, pizza, drva, dvižna vrata, damper, zračnik).
+   * Nacrt: prednji · bočni prerez · tlocrt · detalj opeklaganja.
+   */
+  pecenjara: boolean
   wastePercent: number
 }
 
@@ -352,36 +357,67 @@ export const DEFAULT_SLIDING_GATE: Partial<GateFenceParams> = {
 }
 
 export const DEFAULT_FIREPLACE: FireplaceParams = {
-  widthCm: 140,
-  depthCm: 70,
-  heightCm: 160,
-  brickLengthCm: 25,
+  /** Default = pečenjara CAD (198×124) kao tehnički list. */
+  widthCm: 198,
+  depthCm: 124,
+  heightCm: 210,
+  brickLengthCm: 24,
   brickWidthCm: 12,
-  brickHeightCm: 6.5,
-  jointCm: 1,
-  fireboxWidthCm: 60,
-  fireboxHeightCm: 50,
-  fireboxDepthCm: 40,
-  chamotteThicknessCm: 4,
-  chimneyHeightCm: 250,
-  chimneyOuterCm: 40,
-  chimneyInnerCm: 20,
+  brickHeightCm: 6,
+  jointCm: 0.5,
+  fireboxWidthCm: 150,
+  fireboxHeightCm: 60,
+  fireboxDepthCm: 100,
+  chamotteThicknessCm: 6,
+  chimneyHeightCm: 220,
+  chimneyOuterCm: 62,
+  chimneyInnerCm: 50,
   includeHood: true,
   lambSpit: false,
   sideTable: false,
   sideTableWidthCm: 0,
   sideTableHeightCm: 0,
-  includeSlab: false,
+  includeSlab: true,
   slabLengthCm: 0,
   slabWidthCm: 0,
-  slabThicknessCm: 0,
+  slabThicknessCm: 15,
+  pecenjara: true,
   wastePercent: 10,
 }
 
-export type FireplacePurpose = 'standard' | 'outdoorGrill' | 'lambSpit' | 'sideTable'
+export type FireplacePurpose = 'standard' | 'outdoorGrill' | 'lambSpit' | 'sideTable' | 'pečenjara'
+
+/** Pečenjara iz šamotnih opeka — SSOT kao tehnički nacrt (pepeo / pizza / drva / dvižna / damper). */
+export const PECENJARA_PRESET: Partial<FireplaceParams> = {
+  pecenjara: true,
+  lambSpit: false,
+  sideTable: false,
+  includeSlab: true,
+  includeHood: true,
+  widthCm: 198,
+  depthCm: 124,
+  heightCm: 210,
+  fireboxWidthCm: 150,
+  fireboxHeightCm: 60,
+  fireboxDepthCm: 100,
+  chamotteThicknessCm: 6,
+  chimneyHeightCm: 220,
+  chimneyOuterCm: 62,
+  chimneyInnerCm: 50,
+  brickLengthCm: 24,
+  brickWidthCm: 12,
+  brickHeightCm: 6,
+  jointCm: 0.5,
+  slabThicknessCm: 15,
+  slabLengthCm: 0,
+  slabWidthCm: 0,
+  sideTableWidthCm: 0,
+  sideTableHeightCm: 0,
+}
 
 /** Preporuka za roštilj / kamin za janje (ražanj) + bočni stolić. */
 export const LAMB_GRILL_PRESET: Partial<FireplaceParams> = {
+  pecenjara: false,
   lambSpit: true,
   sideTable: true,
   includeSlab: true,
@@ -405,6 +441,7 @@ export const LAMB_GRILL_PRESET: Partial<FireplaceParams> = {
 
 /** Vanjski / veći roštilj (bez ražnja) + stolić + ploča. */
 export const OUTDOOR_GRILL_PRESET: Partial<FireplaceParams> = {
+  pecenjara: false,
   lambSpit: false,
   sideTable: true,
   includeSlab: true,
@@ -428,6 +465,7 @@ export const OUTDOOR_GRILL_PRESET: Partial<FireplaceParams> = {
 
 /** Samo bočni stolić + ploča uz postojeće tijelo. */
 export const SIDE_TABLE_PRESET: Partial<FireplaceParams> = {
+  pecenjara: false,
   sideTable: true,
   includeSlab: true,
   sideTableWidthCm: 100,
