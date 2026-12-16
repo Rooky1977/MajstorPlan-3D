@@ -15,12 +15,60 @@ export function formatCm(v: number): string {
   return Number.isInteger(r) ? `${r}` : r.toFixed(1).replace('.', ',')
 }
 
-/** Skala: cm → px (prilagodi da stane u viewport). */
+/** Unutrašnji rub okvira nacrta — tanak da geometrija ispuni pozadinu. */
+const VIEW_FRAME_PAD = 18
+const VIEW_TITLE_H = 26
+/** Gornja granica skale (cm→px) — tlocrti smiju biti veliki unutar okvira. */
+const VIEW_SCALE_CAP = 14
+
+/** Skala: cm → px (prilagodi da stane u viewport, bez velikog praznog ruba). */
 export function viewScale(view: PlanView, maxW: number, maxH: number): number {
-  const pad = 88
-  const sx = (maxW - pad * 2) / Math.max(1, view.contentWidthCm)
-  const sy = (maxH - pad * 2 - 28) / Math.max(1, view.contentHeightCm)
-  return Math.min(sx, sy, 5)
+  const sx = (maxW - VIEW_FRAME_PAD * 2) / Math.max(1, view.contentWidthCm)
+  const sy = (maxH - VIEW_TITLE_H - VIEW_FRAME_PAD * 1.4) / Math.max(1, view.contentHeightCm)
+  return Math.min(sx, sy, VIEW_SCALE_CAP)
+}
+
+/** Visina pojasa da nacrt iskoristi širinu okvira (bez izlaska). */
+export function fittedBandHeight(
+  view: PlanView,
+  boxW: number,
+  minH = 520,
+  maxH = 1600,
+): number {
+  const usableW = Math.max(80, boxW - VIEW_FRAME_PAD * 2)
+  const scaleByW = usableW / Math.max(1, view.contentWidthCm)
+  const needed = view.contentHeightCm * scaleByW + VIEW_TITLE_H + VIEW_FRAME_PAD * 1.8
+  return Math.round(Math.min(maxH, Math.max(minH, needed)))
+}
+
+/** Primarni = tlocrt/prednji; sekundarni = presjek/hidro/visine — svi moduli. */
+export function pickHeroViews(plan: ProjectPlan): {
+  primary: PlanView | undefined
+  secondary: PlanView | undefined
+} {
+  const byId = (id: string) => plan.views.find((v) => v.id === id)
+  const primary =
+    byId('bath-plan') ??
+    byId('elec-plan') ??
+    byId('plan') ??
+    byId('front') ??
+    byId('top') ??
+    byId('elevation') ??
+    plan.views[0]
+
+  const secondaryPool = [
+    byId('bath-elev'),
+    byId('elec-elev'),
+    byId('foundation'),
+    byId('side'),
+    byId('elevation'),
+    byId('top'),
+    byId('drywall'),
+    byId('bath-mep'),
+    byId('elec-circuits'),
+  ].filter((v): v is PlanView => v != null && v.id !== primary?.id)
+
+  return { primary, secondary: secondaryPool[0] }
 }
 
 function hatchAttr(s: PlanRect): string {
@@ -95,7 +143,7 @@ function renderDimension(d: PlanDimension): string {
     </g>`
 }
 
-/** Nacrt u fiksnom okviru (bez praznog prostora ispod geometrije). */
+/** Nacrt u fiksnom okviru — geometrija maksimalno u pozadini, bez izlaska. */
 function renderView(
   view: PlanView,
   originX: number,
@@ -104,16 +152,16 @@ function renderView(
   boxW?: number,
   boxH?: number,
 ): string {
-  const pad = 72
+  const pad = VIEW_FRAME_PAD
   const contentW = view.contentWidthCm * scale
   const contentH = view.contentHeightCm * scale
   const gw = boxW ?? contentW + pad * 2
-  const gh = boxH ?? contentH + pad * 2 + 28
-  const titleH = 26
+  const gh = boxH ?? contentH + pad * 1.6 + VIEW_TITLE_H
+  const titleH = VIEW_TITLE_H
   const innerW = gw - pad * 2
-  const innerH = gh - titleH - pad
+  const innerH = gh - titleH - pad * 1.15
   const ox = pad + Math.max(0, (innerW - contentW) / 2)
-  const oy = titleH + pad * 0.55 + Math.max(0, (innerH - contentH) / 2) + contentH
+  const oy = titleH + pad * 0.45 + Math.max(0, (innerH - contentH) / 2) + contentH
 
   const shapes = view.shapes
     .map((s) => {
@@ -421,7 +469,6 @@ function renderCatalogSvg(
 ): string {
   const gap = 14
   const headerH = 78
-  const elevH = 460
   const tableH = Math.max(88, 48 + (plan.catalogRows?.length ?? 1) * 22)
   const detailH = 200
   const specH = withSpec ? specBlockHeight(plan) : 0
@@ -429,22 +476,22 @@ function renderCatalogSvg(
   const contentW = pageW - gap * 2
   let y = headerH + gap
 
-  const elevView =
-    plan.views.find((v) => v.id === 'front') ??
-    plan.views.find((v) => v.id === 'elevation') ??
-    plan.views.find((v) => v.id === 'plan') ??
-    plan.views[0]
-  const sectionView =
-    plan.views.find((v) => v.id === 'foundation') ??
-    plan.views.find((v) => v.id === 'side') ??
-    plan.views.find((v) => v.id === 'top')
+  const { primary: elevView, secondary: sectionView } = pickHeroViews(plan)
 
   const usedViewIds = new Set<string>()
   if (elevView) usedViewIds.add(elevView.id)
   if (sectionView) usedViewIds.add(sectionView.id)
 
-  const elevW = sectionView ? contentW * 0.64 - gap / 2 : contentW
+  const elevW = sectionView ? contentW * 0.66 - gap / 2 : contentW
   const secW = contentW - elevW - gap
+  // Visina pojasa: iskoristi širinu okvira (tlocrt/prednji), bez izlaska iz okvira
+  const elevH = elevView
+    ? Math.max(
+        fittedBandHeight(elevView, elevW, 520, sectionView ? 1280 : 1600),
+        sectionView ? fittedBandHeight(sectionView, secW, 420, 960) : 0,
+      )
+    : 520
+
   let elevMarkup = ''
   if (elevView) {
     const scale = viewScale(elevView, elevW, elevH)

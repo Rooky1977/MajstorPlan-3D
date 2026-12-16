@@ -75,6 +75,7 @@ Isti čisti katalog stil (`buildPlan.ts` → `sanitizeProjectPlan` → SVG/PDF) 
 | Elektro | Tlocrt razvoda (tačke + ormar) · zid s visinama · pregled krugova |
 
 Pravila: kote samo iz aktivnog `ProjectState` / layout kalkulatora; margine + auto-razmak offseta da se kote ne sijeku na ivicama niti preklapaju.
+- **Preglednost u okviru** (`renderSvg.ts`): tlocrt/prednji pojas skalira se da **iskoristi širinu pozadine** (`fittedBandHeight` + tanak `VIEW_FRAME_PAD`) — bez izlaska iz okvira; važi za **sve** module.
 
 ## 4. 3D oznake
 
