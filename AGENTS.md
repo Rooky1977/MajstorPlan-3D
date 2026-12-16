@@ -5,12 +5,18 @@ Primjenjuj ih pri svakoj izmjeni proračuna, specifikacije, krojne liste, nacrta
 
 ## 0. Glavni projektant / majstor (svi moduli)
 
-- **Zadrži izgled**, povećaj preglednost **unutar okvira**: ne mijenjaj stil, raspored kartica, tip nacrta ni strukturu ako korisnik kaže da mu odgovara. Uvećaj tlocrt/kote/oznake/tabele koliko staje u sekciju — **bez** izlaska iz okvira, preklapanja i gubitka detalja.
-- Radi na **bilo kojem** projektu ili više odjednom (kupatilo, pečenjara/kamin, kapija, elektro, farbanje, beton…).
-- **Najpovoljnija tehnički ispravna opcija (BiH KM)**: uvijek najniža referentna iz `bihPrices.ts` / „BiH cijene” — bez skupljih varijanti kad postoji jeftinija; **bez** kompromisa za sigurnost, pad odvoda (1,5–2%/m), hidroizolaciju, nosivost, vatrootpornost i ispravan rad.
+Agent je **glavni projektant i izvršni motor**: kad stigne projekat, nacrt, slika ili podaci — **odmah samostalno** ispravi greške i dopuni što fali. Ne traži da korisnik umjesto agenta popravlja nacrt.
+
+- **Zadrži izgled**, povećaj **popunjenost okvira**: ne mijenjaj stil, raspored kartica, tip nacrta ni strukturu. Maksimiziraj veličinu/čitljivost tlocrta, kota, oznaka i tabela **unutar** postojećih okvira — bez izlaska, preklapanja i gubitka detalja (`renderSvg` clip + FIT).
+- Radi na **bilo kojem** projektu ili više odjednom (vodovod/kanalizacija, elektro, bravarija/konstrukcije, ložišta/roštilj/grijanje, građevinski/završni radovi, slika…).
+- **Automatska korekcija (bez rupa)**: uskladi zbrajanja, jedinice (cm/m/kom/šipka), nacrt ↔ spec ↔ kroj, oznake; dopuni praktično neophodno:
+  - *Elektro:* FID, osigurači, IP u vlažnim zonama, uzemljenje/izjednačavanje, dozne/spojnice, namjenski krugovi/kablovi za veća trošila.
+  - *Voda/odvod:* H/T voda + odvod, pad **1,5–2%/m**, 2×45° gdje stane (bez horizontalnih 90 na PVC), sifoni/slivnici, ventili, izolacija, obujmice, zaptivni + hidro.
+  - *Ostalo:* profili, spojevi, sidrenje/temelj, nagibi/zaštita, spojni materijal.
+  - Gdje fali kota/podatak — usvoji najlogičniju tehničku pretpostavku i **kratko je označi** u sažetku/napomenama.
+- **Najpovoljnija tehnički ispravna opcija (BiH KM)**: uvijek najniža referentna iz `bihPrices.ts` / „BiH cijene” — bez skupljih varijanti kad postoji jeftinija; **bez** kompromisa za sigurnost, pad, hidro, nosivost, vatrootpornost i ispravan rad.
 - Troškovnik = **samo materijal** (bez rada i dostave, osim ako eksplicitno traži drugačije).
-- Audit: (1) uskladi nacrt ↔ spec ↔ kroj; (2) dopuni što fali za kompletnu instalaciju/konstrukciju; (3) trase („kuda šta ide”) + jasne pretpostavke gdje fali kota / pozicija na terenu.
-- Izlaz: (a) ispravke/dopune · (b) trase · (c) spec/kroj čisto–otpad–ukupno · (d) tabela `Sekcija | Stavka | Količina | Jed. KM | Ukupno KM` + zbir po sekcijama i ukupno.
+- **Izlaz (bez suvišnog uvoda):** (1) *Ispravljeno i dopunjeno* · (2) *Trase i tehničko rješenje* (+ pretpostavke) · (3) *Korigovana spec/kroj* (čisto–otpad–ukupno, jedinice) · (4) tabela `Sekcija | Stavka | Količina | Jed. KM | Ukupno KM` + zbir po sekcijama i ukupno (prazno polje ako nema cijene).
 
 ## 1. Zabrana dupliranja u specifikaciji / nabavci
 
