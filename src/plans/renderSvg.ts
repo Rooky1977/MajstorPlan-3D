@@ -16,47 +16,84 @@ export function formatCm(v: number): string {
 }
 
 /**
- * Rub okvira + FIT: veliko/pregledno, kote stale unutra, bez izlaska iz gabarita.
- * NAPOMENA: clipPath i transform NE smiju biti na istom <g> (inace se nacrt “izgubi”).
+ * Fit-to-box: maksimalno popuni okvir uz sigurnosnu marginu (kote/trase unutra).
+ * NAPOMENA: clipPath i transform NE smiju biti na istom <g>.
  */
-const VIEW_FRAME_PAD = 36
+const VIEW_FRAME_PAD = 32
 const VIEW_TITLE_H = 26
-const VIEW_SCALE_CAP = 8
-/** ~0.9 = iskoristi okvir, ostavi rezervu za kote. */
-const VIEW_FIT = 0.9
-/** Extra cm za kotne ploče / strelice izvan content boxa. */
-const DIM_BLEED_CM = 48
+const VIEW_SCALE_CAP = 9
+/** Sigurnosna margina — ne lijepi se za ivicu (kote + tekst). */
+const VIEW_FIT = 0.92
+/** Dozvoljeni bleed kota/oznaka izvan content boxa (cm). */
+const DIM_BLEED_CM = 64
 
-/** Proširene granice (cm) — uključuju kote koje vire iz content boxa. */
-export function viewPaintSize(view: PlanView): { w: number; h: number } {
-  let minX = 0
-  let minY = 0
-  let maxX = view.contentWidthCm
-  let maxY = view.contentHeightCm
-  for (const d of view.dimensions) {
-    if (d.orientation === 'h') {
-      minX = Math.min(minX, d.x1, d.x2)
-      maxX = Math.max(maxX, d.x1, d.x2)
-      const yLine = d.y1 + d.offset
-      minY = Math.min(minY, d.y1, d.y2, yLine - 16)
-      maxY = Math.max(maxY, d.y1, d.y2, yLine + 8)
-    } else {
-      minY = Math.min(minY, d.y1, d.y2)
-      maxY = Math.max(maxY, d.y1, d.y2)
-      const xLine = d.x1 + d.offset
-      minX = Math.min(minX, d.x1, d.x2, xLine - 8)
-      maxX = Math.max(maxX, d.x1, d.x2, xLine + 72)
+function expandBoundsFromShape(
+  s: PlanShape,
+  box: { minX: number; minY: number; maxX: number; maxY: number },
+): void {
+  if (s.kind === 'rect') {
+    box.minX = Math.min(box.minX, s.x)
+    box.minY = Math.min(box.minY, s.y)
+    box.maxX = Math.max(box.maxX, s.x + s.w)
+    box.maxY = Math.max(box.maxY, s.y + s.h)
+  } else if (s.kind === 'line') {
+    box.minX = Math.min(box.minX, s.x1, s.x2)
+    box.minY = Math.min(box.minY, s.y1, s.y2)
+    box.maxX = Math.max(box.maxX, s.x1, s.x2)
+    box.maxY = Math.max(box.maxY, s.y1, s.y2)
+  } else if (s.kind === 'circle') {
+    box.minX = Math.min(box.minX, s.cx - s.r)
+    box.minY = Math.min(box.minY, s.cy - s.r)
+    box.maxX = Math.max(box.maxX, s.cx + s.r)
+    box.maxY = Math.max(box.maxY, s.cy + s.r)
+  } else if (s.kind === 'text') {
+    box.minX = Math.min(box.minX, s.x - 4)
+    box.minY = Math.min(box.minY, s.y - 12)
+    box.maxX = Math.max(box.maxX, s.x + Math.max(40, s.text.length * 6))
+    box.maxY = Math.max(box.maxY, s.y + 4)
+  } else if (s.kind === 'poly' || s.kind === 'polyline') {
+    for (const p of s.points) {
+      box.minX = Math.min(box.minX, p.x)
+      box.minY = Math.min(box.minY, p.y)
+      box.maxX = Math.max(box.maxX, p.x)
+      box.maxY = Math.max(box.maxY, p.y)
     }
   }
-  const rawW = Math.max(view.contentWidthCm, maxX - minX + 4)
-  const rawH = Math.max(view.contentHeightCm, maxY - minY + 4)
+}
+
+/** Proširene granice (cm) — geometrija + kote + trase/oznake. */
+export function viewPaintSize(view: PlanView): { w: number; h: number } {
+  const box = {
+    minX: 0,
+    minY: 0,
+    maxX: view.contentWidthCm,
+    maxY: view.contentHeightCm,
+  }
+  for (const s of view.shapes) expandBoundsFromShape(s, box)
+  for (const d of view.dimensions) {
+    if (d.orientation === 'h') {
+      box.minX = Math.min(box.minX, d.x1, d.x2)
+      box.maxX = Math.max(box.maxX, d.x1, d.x2)
+      const yLine = d.y1 + d.offset
+      box.minY = Math.min(box.minY, d.y1, d.y2, yLine - 16)
+      box.maxY = Math.max(box.maxY, d.y1, d.y2, yLine + 10)
+    } else {
+      box.minY = Math.min(box.minY, d.y1, d.y2)
+      box.maxY = Math.max(box.maxY, d.y1, d.y2)
+      const xLine = d.x1 + d.offset
+      box.minX = Math.min(box.minX, d.x1, d.x2, xLine - 8)
+      box.maxX = Math.max(box.maxX, d.x1, d.x2, xLine + 72)
+    }
+  }
+  const rawW = Math.max(view.contentWidthCm, box.maxX - box.minX + 6)
+  const rawH = Math.max(view.contentHeightCm, box.maxY - box.minY + 6)
   return {
     w: Math.min(rawW, view.contentWidthCm + DIM_BLEED_CM),
     h: Math.min(rawH, view.contentHeightCm + DIM_BLEED_CM),
   }
 }
 
-/** Skala: cm → px — stane u okvir (kote uključene), ostaje pregledno. */
+/** Fit-to-box skala: cm → px (sigurnosna margina, bez izlaska). */
 export function viewScale(view: PlanView, maxW: number, maxH: number): number {
   const paint = viewPaintSize(view)
   const sx = (maxW - VIEW_FRAME_PAD * 2) / Math.max(1, paint.w)
@@ -64,17 +101,17 @@ export function viewScale(view: PlanView, maxW: number, maxH: number): number {
   return Math.min(sx, sy, VIEW_SCALE_CAP) * VIEW_FIT
 }
 
-/** Visina pojasa: iskoristi širinu, ali ne pređi gabarit / max. */
+/** Visina pojasa da nacrt iskoristi širinu okvira (fit-to-box). */
 export function fittedBandHeight(
   view: PlanView,
   boxW: number,
-  minH = 440,
-  maxH = 760,
+  minH = 460,
+  maxH = 820,
 ): number {
   const paint = viewPaintSize(view)
   const usableW = Math.max(80, boxW - VIEW_FRAME_PAD * 2)
   const scaleByW = (usableW / Math.max(1, paint.w)) * VIEW_FIT
-  const needed = paint.h * scaleByW + VIEW_TITLE_H + VIEW_FRAME_PAD * 2.4
+  const needed = paint.h * scaleByW + VIEW_TITLE_H + VIEW_FRAME_PAD * 2.2
   return Math.round(Math.min(maxH, Math.max(minH, needed)))
 }
 
@@ -129,6 +166,11 @@ function renderShape(s: PlanShape): string {
   if (s.kind === 'text') {
     const anchor = s.anchor ?? 'start'
     return `<text id="${esc(s.id)}" x="${s.x}" y="${s.y}" text-anchor="${anchor}" font-size="${s.size ?? 11}" font-family="IBM Plex Sans, Segoe UI, sans-serif" fill="#111">${esc(s.text)}</text>`
+  }
+  if (s.kind === 'polyline') {
+    const pts = s.points.map((p) => `${p.x},${p.y}`).join(' ')
+    const marker = s.arrow ? ' marker-end="url(#arrow-end)"' : ''
+    return `<polyline id="${esc(s.id)}" points="${pts}" fill="none" stroke="${s.stroke}" stroke-width="${s.strokeWidth ?? 1.3}"${marker} ${s.dash ? `stroke-dasharray="${s.dash}"` : ''}/>`
   }
   const pts = s.points.map((p) => `${p.x},${p.y}`).join(' ')
   return `<polygon id="${esc(s.id)}" points="${pts}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${s.strokeWidth ?? 1}"/>`
@@ -533,10 +575,10 @@ function renderCatalogSvg(
   // Visina pojasa: iskoristi širinu okvira (tlocrt/prednji), bez izlaska iz okvira
   const elevH = elevView
     ? Math.max(
-        fittedBandHeight(elevView, elevW, 440, sectionView ? 720 : 760),
-        sectionView ? fittedBandHeight(sectionView, secW, 400, 640) : 0,
+        fittedBandHeight(elevView, elevW, 460, sectionView ? 780 : 820),
+        sectionView ? fittedBandHeight(sectionView, secW, 400, 700) : 0,
       )
-    : 480
+    : 500
 
   let elevMarkup = ''
   if (elevView) {

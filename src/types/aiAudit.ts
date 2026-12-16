@@ -8,6 +8,7 @@ import type {
   FireplaceParams,
   GateFenceParams,
   PaintingParams,
+  PlanOverlays,
 } from './project'
 
 export type AuditSeverity = 'error' | 'warn' | 'info'
@@ -28,6 +29,8 @@ export interface AuditPatches {
   fireplace?: Partial<FireplaceParams>
   gateFence?: Partial<GateFenceParams>
   painting?: Partial<PaintingParams>
+  /** Trase / oznake na nacrtu (cm) — renderer crta u CAD stilu. */
+  planOverlays?: PlanOverlays
 }
 
 export interface AuditFinding {

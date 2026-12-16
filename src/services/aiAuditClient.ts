@@ -82,13 +82,29 @@ JSON shema:
         "electrical": { },
         "fireplace": { },
         "gateFence": { },
-        "painting": { }
+        "painting": { },
+        "planOverlays": {
+          "routes": [
+            {
+              "id": "drain-1",
+              "kind": "coldWater"|"hotWater"|"drain"|"electrical"|"other",
+              "viewId": "bath-plan|elec-plan|…",
+              "points": [{"x":0,"y":0},{"x":100,"y":50}],
+              "label": "opciono",
+              "fallPercent": 1.5
+            }
+          ],
+          "marks": [
+            { "id": "m1", "viewId": "bath-plan", "x": 40, "y": 80, "text": "Sifon Ø50" }
+          ]
+        }
       }
     }
   ],
   "assumptions": ["kratke pretpostavke gdje fali podatak"]
 }
-patches: samo poznata SSOT polja (cm, boolean, enum). Nemoj stavljati qty/cijene.`
+patches: samo poznata SSOT polja (cm, boolean, enum) + planOverlays trase/oznake u cm.
+Za odvod stavi kind=drain + fallPercent 1.5–2 i strelica (renderer). Nemoj stavljati qty/cijene.`
 }
 
 function extractJsonObject(text: string): unknown {

@@ -141,4 +141,45 @@ describe('applyAuditFindings', () => {
     expect(report.findings).toHaveLength(1)
     expect(findingHasPatch(report.findings[0])).toBe(false)
   })
+
+  it('applies planOverlays routes and marks from AI patch', () => {
+    const report: AuditReport = {
+      version: 1,
+      provider: 'gemini',
+      assumptions: [],
+      findings: [
+        {
+          id: 'route-1',
+          severity: 'info',
+          category: 'plumbing',
+          title: 'Trasa odvoda',
+          detail: 'HV + odvod',
+          patches: {
+            planOverlays: {
+              routes: [
+                {
+                  id: 'd1',
+                  kind: 'drain',
+                  viewId: 'bath-plan',
+                  points: [
+                    { x: 10, y: 10 },
+                    { x: 80, y: 90 },
+                  ],
+                  fallPercent: 1.5,
+                },
+              ],
+              marks: [{ id: 'v1', viewId: 'bath-plan', x: 40, y: 40, text: 'Ventil' }],
+            },
+          },
+        },
+      ],
+    }
+    const { project, appliedFindingIds } = applyAuditFindings(baseProject(), report)
+    expect(appliedFindingIds).toContain('route-1')
+    expect(project.planOverlays?.routes).toHaveLength(1)
+    expect(project.planOverlays?.routes[0].kind).toBe('drain')
+    expect(project.planOverlays?.marks[0].text).toBe('Ventil')
+    expect(findingHasPatch(report.findings[0])).toBe(true)
+  })
 })
+

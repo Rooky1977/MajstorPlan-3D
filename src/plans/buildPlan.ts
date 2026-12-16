@@ -20,6 +20,7 @@ import {
 } from '../calculators/gateFence'
 import { recommendGateProfiles } from '../calculators/profileRecommend'
 import type { ModuleResult, ProjectState } from '../types/project'
+import { applyOverlaysToViews } from './planOverlays'
 import { sanitizeProjectPlan } from './sanitizePlan'
 import type { CatalogRow, PlanDimension, PlanShape, PlanView, ProjectPlan } from './types'
 
@@ -3038,6 +3039,7 @@ export function buildProjectPlan(state: ProjectState, result: ModuleResult): Pro
   const paramNotes =
     state.moduleId === 'gateFence' ? buildGateParamRows(state) : result.summary.slice(0, 6)
   const catalog = buildCatalogData(state, result)
+  const viewsWithOverlays = applyOverlaysToViews(views, state.planOverlays)
 
   return sanitizeProjectPlan({
     projectName: state.name,
@@ -3047,7 +3049,7 @@ export function buildProjectPlan(state: ProjectState, result: ModuleResult): Pro
     summary: [...paramNotes, ...result.summary.filter((s) => !paramNotes.includes(s))],
     materials: result.materials,
     cutList: result.cutList,
-    views,
+    views: viewsWithOverlays,
     scaleNote: 'kote u cm · tehnički katalog / inženjerski nacrt · SSOT parametri',
     catalogHeaders: catalog.headers,
     catalogRows: catalog.rows,

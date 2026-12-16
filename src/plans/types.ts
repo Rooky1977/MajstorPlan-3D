@@ -43,6 +43,18 @@ export interface PlanPoly {
   strokeWidth?: number
 }
 
+/** Otvorena polilinija — trase instalacija (voda/odvod/struja). */
+export interface PlanPolyline {
+  kind: 'polyline'
+  id: string
+  points: PlanPoint[]
+  stroke: string
+  strokeWidth?: number
+  dash?: string
+  /** Strelica na zadnjem segmentu (npr. pad odvoda). */
+  arrow?: boolean
+}
+
 export interface PlanCircle {
   kind: 'circle'
   id: string
@@ -64,7 +76,7 @@ export interface PlanText {
   anchor?: 'start' | 'middle' | 'end'
 }
 
-export type PlanShape = PlanRect | PlanLine | PlanPoly | PlanCircle | PlanText
+export type PlanShape = PlanRect | PlanLine | PlanPoly | PlanPolyline | PlanCircle | PlanText
 
 export interface PlanDimension {
   id: string

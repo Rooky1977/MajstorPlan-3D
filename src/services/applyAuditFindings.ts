@@ -3,12 +3,14 @@
  * AI ne smije postavljati količine/cijene — samo whitelist parametara + napomene.
  */
 import type { AuditFinding, AuditPatches, AuditReport } from '../types/aiAudit'
+import { mergePlanOverlays, sanitizePlanOverlays } from '../plans/planOverlays'
 import type {
   BathroomParams,
   ElectricalParams,
   FireplaceParams,
   GateFenceParams,
   PaintingParams,
+  PlanOverlays,
   ProjectState,
 } from '../types/project'
 
@@ -256,12 +258,19 @@ function sanitizePainting(raw: Partial<PaintingParams> | undefined): Partial<Pai
 
 export function sanitizeAuditPatches(patches: AuditPatches | undefined): AuditPatches {
   if (!patches) return {}
+  const overlays = patches.planOverlays
+    ? sanitizePlanOverlays(patches.planOverlays)
+    : undefined
   return {
     bathroom: sanitizeBathroom(patches.bathroom),
     electrical: sanitizeElectrical(patches.electrical),
     fireplace: sanitizeFireplace(patches.fireplace),
     gateFence: sanitizeGate(patches.gateFence),
     painting: sanitizePainting(patches.painting),
+    planOverlays:
+      overlays && (overlays.routes.length > 0 || overlays.marks.length > 0)
+        ? overlays
+        : undefined,
   }
 }
 
@@ -295,7 +304,11 @@ export function applyAuditFindings(
       f: next.fireplace,
       g: next.gateFence,
       p: next.painting,
+      o: next.planOverlays,
     })
+    const nextOverlays: PlanOverlays = clean.planOverlays
+      ? mergePlanOverlays(next.planOverlays ?? { routes: [], marks: [] }, clean.planOverlays)
+      : (next.planOverlays ?? { routes: [], marks: [] })
     next = {
       ...next,
       bathroom: mergePatch(next.bathroom, clean.bathroom),
@@ -303,6 +316,7 @@ export function applyAuditFindings(
       fireplace: mergePatch(next.fireplace, clean.fireplace),
       gateFence: mergePatch(next.gateFence, clean.gateFence),
       painting: mergePatch(next.painting, clean.painting),
+      planOverlays: nextOverlays,
     }
     const after = JSON.stringify({
       b: next.bathroom,
@@ -310,6 +324,7 @@ export function applyAuditFindings(
       f: next.fireplace,
       g: next.gateFence,
       p: next.painting,
+      o: next.planOverlays,
     })
     if (before !== after) applied.push(f.id)
     if (f.summaryNote?.trim()) notes.push(f.summaryNote.trim())
@@ -330,6 +345,8 @@ export function findingHasPatch(f: AuditFinding): boolean {
       (p.electrical && Object.keys(p.electrical).length) ||
       (p.fireplace && Object.keys(p.fireplace).length) ||
       (p.gateFence && Object.keys(p.gateFence).length) ||
-      (p.painting && Object.keys(p.painting).length),
+      (p.painting && Object.keys(p.painting).length) ||
+      (p.planOverlays &&
+        (p.planOverlays.routes.length > 0 || p.planOverlays.marks.length > 0)),
   )
 }

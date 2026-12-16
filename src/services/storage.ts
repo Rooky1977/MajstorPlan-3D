@@ -15,6 +15,7 @@ import {
   DEFAULT_LAYERS,
   DEFAULT_PAINTING,
 } from '../types/project'
+import { sanitizePlanOverlays } from '../plans/planOverlays'
 
 const STORAGE_KEY = 'majstorplan3d.project.v4'
 
@@ -115,5 +116,8 @@ export function normalizeProject(raw: Record<string, unknown>): ProjectState {
     gateOpenPercent: typeof raw.gateOpenPercent === 'number' ? raw.gateOpenPercent : 0,
     layers: mergeLayers(raw.layers),
     gateProfileManual: typeof raw.gateProfileManual === 'boolean' ? raw.gateProfileManual : true,
+    planOverlays: raw.planOverlays
+      ? sanitizePlanOverlays(raw.planOverlays)
+      : { routes: [], marks: [] },
   }
 }

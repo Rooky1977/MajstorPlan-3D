@@ -274,6 +274,36 @@ export interface ElectricalParams {
   wastePercent: number
 }
 
+/** Trasa instalacije na 2D nacrtu (cm, SSOT / AI overlay). */
+export type PlanRouteKind = 'coldWater' | 'hotWater' | 'drain' | 'electrical' | 'other'
+
+export interface PlanRouteOverlay {
+  id: string
+  kind: PlanRouteKind
+  /** Ciljni view id (bath-plan, elec-plan, …). Prazno = primarni tlocrt. */
+  viewId?: string
+  points: Array<{ x: number; y: number }>
+  label?: string
+  /** Za odvod: prikaz pada (npr. 1,5–2). */
+  fallPercent?: number
+}
+
+/** Tekstualna oznaka / element koji fali. */
+export interface PlanMarkOverlay {
+  id: string
+  viewId?: string
+  x: number
+  y: number
+  text: string
+}
+
+export interface PlanOverlays {
+  routes: PlanRouteOverlay[]
+  marks: PlanMarkOverlay[]
+}
+
+export const EMPTY_PLAN_OVERLAYS: PlanOverlays = { routes: [], marks: [] }
+
 export interface ProjectState {
   name: string
   moduleId: ModuleId
@@ -294,6 +324,11 @@ export interface ProjectState {
    * false = auto-preporuka aktivna pri promjeni dimenzija/tipa.
    */
   gateProfileManual: boolean
+  /**
+   * AI / ručne trase i oznake na nacrtu (cm).
+   * Crtanje: buildPlan → renderSvg (isti tehnički stil).
+   */
+  planOverlays?: PlanOverlays
 }
 
 export const DEFAULT_LAYERS: SceneLayers = {

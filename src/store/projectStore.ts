@@ -26,6 +26,7 @@ import {
   DEFAULT_GATE_FENCE,
   DEFAULT_LAYERS,
   DEFAULT_PAINTING,
+  EMPTY_PLAN_OVERLAYS,
 } from '../types/project'
 import { loadProject, saveProject } from '../services/storage'
 
@@ -102,6 +103,7 @@ function buildDefaults(): ProjectState {
     gateOpenPercent: 0,
     layers: { ...DEFAULT_LAYERS },
     gateProfileManual: false,
+    planOverlays: { ...EMPTY_PLAN_OVERLAYS, routes: [], marks: [] },
   }
 }
 
