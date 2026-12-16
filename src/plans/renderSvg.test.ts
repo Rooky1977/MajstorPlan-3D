@@ -9,7 +9,13 @@ import {
   type ProjectState,
 } from '../types/project'
 import { buildProjectPlan } from './buildPlan'
-import { fittedBandHeight, pickHeroViews, renderPlanSvgClean, viewScale } from './renderSvg'
+import {
+  fittedBandHeight,
+  pickHeroViews,
+  renderPlanSvgClean,
+  viewPaintSize,
+  viewScale,
+} from './renderSvg'
 
 function project(partial: Partial<ProjectState> = {}): ProjectState {
   return {
@@ -53,39 +59,45 @@ describe('renderSvg fill-frame scaling', () => {
     expect(pickHeroViews(paint).secondary?.id).toBe('elevation')
   })
 
-  it('fits bathroom tlocrt to use most of the hero band width', () => {
+  it('fits bathroom tlocrt large but inside frame', () => {
     const state = project({ moduleId: 'bathroom' })
     const plan = buildProjectPlan(state, computeModuleResult(state))
     const floor = plan.views.find((v) => v.id === 'bath-plan')!
-    // Realni hero: tlocrt ~66% širine stranice uz hidro panel
     const bandW = 1212 * 0.66
-    const bandH = fittedBandHeight(floor, bandW, 520, 1280)
-    expect(bandH).toBeGreaterThan(700)
+    const bandH = fittedBandHeight(floor, bandW, 480, 880)
+    expect(bandH).toBeGreaterThan(500)
+    expect(bandH).toBeLessThanOrEqual(880)
     const scale = viewScale(floor, bandW, bandH)
-    const drawnW = floor.contentWidthCm * scale
-    // Geometrija zauzima ≥ 85% širine svog okvira (tanak rub)
-    expect(drawnW / bandW).toBeGreaterThan(0.85)
-    expect(scale).toBeGreaterThan(2)
+    const paint = viewPaintSize(floor)
+    const drawnW = paint.w * scale
+    // Pregledno (≥70% širine), ali s rubom za kote (ne prelazi gabarit)
+    expect(drawnW / bandW).toBeGreaterThan(0.7)
+    expect(drawnW / bandW).toBeLessThan(0.96)
+    expect(scale).toBeGreaterThan(1.5)
   })
 
-  it('renders readable hero plans for every module without clipping titles', () => {
+  it('keeps fireplace/pečenjara hero inside clip and readable on all modules', () => {
     for (const moduleId of ['bathroom', 'electrical', 'gateFence', 'fireplace', 'painting'] as const) {
       const state = project({ moduleId })
       const built = buildProjectPlan(state, computeModuleResult(state))
       const { primary, secondary } = pickHeroViews(built)
       expect(primary).toBeTruthy()
       const bandW = secondary ? 1212 * 0.66 : 1212
-      const bandH = fittedBandHeight(primary!, bandW, 520, secondary ? 1280 : 1600)
+      const bandH = fittedBandHeight(primary!, bandW, 480, secondary ? 880 : 920)
       const scale = viewScale(primary!, bandW, bandH)
-      // Iskoristi širinu okvira (visina pojasa prilagođena)
-      expect((primary!.contentWidthCm * scale) / bandW).toBeGreaterThan(0.82)
-      expect(bandH).toBeGreaterThanOrEqual(520)
+      const paint = viewPaintSize(primary!)
+      expect((paint.w * scale) / bandW).toBeGreaterThan(0.68)
+      expect((paint.w * scale) / bandW).toBeLessThan(0.96)
+      expect(bandH).toBeLessThanOrEqual(920)
 
       const svg = renderPlanSvgClean(built)
       expect(svg).toContain('<svg')
       expect(svg).toContain(primary!.title.toUpperCase())
+      expect(svg).toContain('clipPath')
+      expect(svg).toContain(`clip-${primary!.id}`)
     }
   })
 })
+
 
 

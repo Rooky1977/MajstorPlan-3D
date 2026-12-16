@@ -15,29 +15,66 @@ export function formatCm(v: number): string {
   return Number.isInteger(r) ? `${r}` : r.toFixed(1).replace('.', ',')
 }
 
-/** Unutrašnji rub okvira nacrta — tanak da geometrija ispuni pozadinu. */
-const VIEW_FRAME_PAD = 18
+/**
+ * Unutrašnji rub okvira — dovoljan za kote, bez “lebdećeg” otpada.
+ * FIT_FACTOR malo smanjuje skalu da geometrija + kote ostanu unutar gabarita.
+ */
+const VIEW_FRAME_PAD = 30
 const VIEW_TITLE_H = 26
-/** Gornja granica skale (cm→px) — tlocrti smiju biti veliki unutar okvira. */
-const VIEW_SCALE_CAP = 14
+const VIEW_SCALE_CAP = 10
+/** 0.88 = veliko i pregledno, ali ne prelazi okvir (kote/oznake). */
+const VIEW_FIT = 0.88
+/** Extra cm za kotne ploče / strelice izvan contentWidth/Height. */
+const DIM_BLEED_CM = 56
 
-/** Skala: cm → px (prilagodi da stane u viewport, bez velikog praznog ruba). */
-export function viewScale(view: PlanView, maxW: number, maxH: number): number {
-  const sx = (maxW - VIEW_FRAME_PAD * 2) / Math.max(1, view.contentWidthCm)
-  const sy = (maxH - VIEW_TITLE_H - VIEW_FRAME_PAD * 1.4) / Math.max(1, view.contentHeightCm)
-  return Math.min(sx, sy, VIEW_SCALE_CAP)
+/** Proširene granice (cm) — uključuju kote koje virе iz content boxa. */
+export function viewPaintSize(view: PlanView): { w: number; h: number } {
+  let minX = 0
+  let minY = 0
+  let maxX = view.contentWidthCm
+  let maxY = view.contentHeightCm
+  for (const d of view.dimensions) {
+    if (d.orientation === 'h') {
+      minX = Math.min(minX, d.x1, d.x2)
+      maxX = Math.max(maxX, d.x1, d.x2)
+      const yLine = d.y1 + d.offset
+      minY = Math.min(minY, d.y1, d.y2, yLine - 18)
+      maxY = Math.max(maxY, d.y1, d.y2, yLine + 10)
+    } else {
+      minY = Math.min(minY, d.y1, d.y2)
+      maxY = Math.max(maxY, d.y1, d.y2)
+      const xLine = d.x1 + d.offset
+      minX = Math.min(minX, d.x1, d.x2, xLine - 10)
+      maxX = Math.max(maxX, d.x1, d.x2, xLine + 90)
+    }
+  }
+  const w = Math.max(view.contentWidthCm, maxX - minX) + 8
+  const h = Math.max(view.contentHeightCm, maxY - minY) + 8
+  return {
+    w: Math.max(view.contentWidthCm, Math.min(w, view.contentWidthCm + DIM_BLEED_CM)),
+    h: Math.max(view.contentHeightCm, Math.min(h, view.contentHeightCm + DIM_BLEED_CM)),
+  }
 }
 
-/** Visina pojasa da nacrt iskoristi širinu okvira (bez izlaska). */
+/** Skala: cm → px — stane u okvir (kote uključene), ostaje pregledno. */
+export function viewScale(view: PlanView, maxW: number, maxH: number): number {
+  const paint = viewPaintSize(view)
+  const sx = (maxW - VIEW_FRAME_PAD * 2) / Math.max(1, paint.w)
+  const sy = (maxH - VIEW_TITLE_H - VIEW_FRAME_PAD * 1.6) / Math.max(1, paint.h)
+  return Math.min(sx, sy, VIEW_SCALE_CAP) * VIEW_FIT
+}
+
+/** Visina pojasa: iskoristi širinu, ali ne pređi gabarit / max. */
 export function fittedBandHeight(
   view: PlanView,
   boxW: number,
-  minH = 520,
-  maxH = 1600,
+  minH = 480,
+  maxH = 920,
 ): number {
+  const paint = viewPaintSize(view)
   const usableW = Math.max(80, boxW - VIEW_FRAME_PAD * 2)
-  const scaleByW = usableW / Math.max(1, view.contentWidthCm)
-  const needed = view.contentHeightCm * scaleByW + VIEW_TITLE_H + VIEW_FRAME_PAD * 1.8
+  const scaleByW = (usableW / Math.max(1, paint.w)) * VIEW_FIT
+  const needed = paint.h * scaleByW + VIEW_TITLE_H + VIEW_FRAME_PAD * 2.2
   return Math.round(Math.min(maxH, Math.max(minH, needed)))
 }
 
@@ -143,7 +180,7 @@ function renderDimension(d: PlanDimension): string {
     </g>`
 }
 
-/** Nacrt u fiksnom okviru — geometrija maksimalno u pozadini, bez izlaska. */
+/** Nacrt u fiksnom okviru — clip da nikad ne pređe gabarit; skala ostaje pregledna. */
 function renderView(
   view: PlanView,
   originX: number,
@@ -156,12 +193,13 @@ function renderView(
   const contentW = view.contentWidthCm * scale
   const contentH = view.contentHeightCm * scale
   const gw = boxW ?? contentW + pad * 2
-  const gh = boxH ?? contentH + pad * 1.6 + VIEW_TITLE_H
+  const gh = boxH ?? contentH + pad * 2 + VIEW_TITLE_H
   const titleH = VIEW_TITLE_H
   const innerW = gw - pad * 2
-  const innerH = gh - titleH - pad * 1.15
+  const innerH = gh - titleH - pad * 1.35
   const ox = pad + Math.max(0, (innerW - contentW) / 2)
-  const oy = titleH + pad * 0.45 + Math.max(0, (innerH - contentH) / 2) + contentH
+  const oy = titleH + pad * 0.55 + Math.max(0, (innerH - contentH) / 2) + contentH
+  const clipId = `clip-${view.id.replace(/[^a-zA-Z0-9_-]/g, '')}-${Math.round(originX)}-${Math.round(originY)}`
 
   const shapes = view.shapes
     .map((s) => {
@@ -220,10 +258,15 @@ function renderView(
 
   return `
   <g transform="translate(${originX}, ${originY})">
+    <defs>
+      <clipPath id="${clipId}">
+        <rect x="1" y="${titleH + 1}" width="${Math.max(0, gw - 2)}" height="${Math.max(0, gh - titleH - 2)}"/>
+      </clipPath>
+    </defs>
     <rect x="0" y="0" width="${gw}" height="${gh}" fill="#ffffff" stroke="#111" stroke-width="1.25"/>
     <line x1="0" y1="${titleH}" x2="${gw}" y2="${titleH}" stroke="#111" stroke-width="0.7"/>
     <text x="12" y="18" font-size="11" font-weight="700" font-family="IBM Plex Sans, Segoe UI, sans-serif" fill="#111" letter-spacing="0.04em">${esc(view.title.toUpperCase())}</text>
-    <g transform="translate(${ox}, ${oy})">
+    <g clip-path="url(#${clipId})" transform="translate(${ox}, ${oy})">
       ${shapes}
       ${dims}
     </g>
@@ -487,10 +530,10 @@ function renderCatalogSvg(
   // Visina pojasa: iskoristi širinu okvira (tlocrt/prednji), bez izlaska iz okvira
   const elevH = elevView
     ? Math.max(
-        fittedBandHeight(elevView, elevW, 520, sectionView ? 1280 : 1600),
-        sectionView ? fittedBandHeight(sectionView, secW, 420, 960) : 0,
+        fittedBandHeight(elevView, elevW, 480, sectionView ? 880 : 920),
+        sectionView ? fittedBandHeight(sectionView, secW, 400, 780) : 0,
       )
-    : 520
+    : 500
 
   let elevMarkup = ''
   if (elevView) {
