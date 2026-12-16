@@ -11,6 +11,46 @@ function isRoundElementLabel(label: string | undefined): boolean {
   return ROUND_LABEL_RE.test(label.normalize('NFC'))
 }
 
+/**
+ * Prelomi tekst na riječima — čitljive linije, bez nečitkih fragmenata.
+ * Max 4 linije; ostatak se označava „…” na zadnjoj liniji.
+ */
+export function wrapPlanLabel(text: string, maxCharsPerLine = 34, maxLines = 4): string {
+  const clean = text.replace(/\s+/g, ' ').trim()
+  if (!clean) return ''
+  if (clean.length <= maxCharsPerLine) return clean
+  const words = clean.split(' ')
+  const lines: string[] = []
+  let cur = ''
+  let consumed = 0
+  for (const w of words) {
+    if (lines.length >= maxLines) break
+    const candidate = cur ? `${cur} ${w}` : w
+    if (candidate.length <= maxCharsPerLine) {
+      cur = candidate
+      continue
+    }
+    if (cur) {
+      lines.push(cur)
+      consumed += cur.length + (consumed > 0 ? 1 : 0)
+      cur = w
+    } else {
+      lines.push(w.slice(0, maxCharsPerLine))
+      consumed += maxCharsPerLine
+      cur = ''
+    }
+  }
+  if (cur && lines.length < maxLines) {
+    lines.push(cur)
+    consumed += (consumed > 0 ? 1 : 0) + cur.length
+  }
+  if (consumed < clean.length && lines.length > 0) {
+    const last = lines[lines.length - 1]
+    lines[lines.length - 1] = last.endsWith('…') ? last : `${last}…`
+  }
+  return lines.slice(0, maxLines).join('\n')
+}
+
 /** Ukloni Ø iz oznaka koje nisu za okrugle elemente; ukloni nejasne „(?)”. */
 export function sanitizeDimensionLabel(label: string | undefined): string | undefined {
   if (!label) return label
@@ -22,16 +62,17 @@ export function sanitizeDimensionLabel(label: string | undefined): string | unde
     .trim()
   if (!trimmed || trimmed === '?' || trimmed === '—') return undefined
   const hasDia = /[Øø]|diameter/i.test(trimmed)
-  if (!hasDia) return trimmed.slice(0, 42)
+  if (!hasDia) return trimmed
   if (isRoundElementLabel(trimmed)) {
-    return trimmed.replace(/ø/g, 'Ø').slice(0, 42)
+    return trimmed.replace(/ø/g, 'Ø')
   }
-  return trimmed
-    .replace(/\s*[Øø]\s*/g, ' ')
-    .replace(/diameter/gi, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 42) || undefined
+  return (
+    trimmed
+      .replace(/\s*[Øø]\s*/g, ' ')
+      .replace(/diameter/gi, '')
+      .replace(/\s+/g, ' ')
+      .trim() || undefined
+  )
 }
 
 function finiteNonNeg(n: number): number {
@@ -157,11 +198,14 @@ function shapeBounds(shapes: PlanShape[]): {
         maxY = Math.max(maxY, p.y)
       }
     } else if (s.kind === 'text') {
-      const tw = Math.min(120, Math.max(24, (s.text?.length ?? 0) * 5.5))
+      const lines = (s.text ?? '').split('\n')
+      const longest = lines.reduce((a, b) => (b.length > a.length ? b : a), '')
+      const tw = Math.min(160, Math.max(24, longest.length * 5.5))
+      const lineH = (s.size ?? 11) * 1.25
       minX = Math.min(minX, s.x - (s.anchor === 'middle' ? tw / 2 : s.anchor === 'end' ? tw : 0))
       minY = Math.min(minY, s.y - 10)
       maxX = Math.max(maxX, s.x + (s.anchor === 'end' ? 0 : s.anchor === 'middle' ? tw / 2 : tw))
-      maxY = Math.max(maxY, s.y + 4)
+      maxY = Math.max(maxY, s.y + Math.max(4, (lines.length - 1) * lineH + 4))
     }
   }
   if (!Number.isFinite(minX)) {
@@ -221,7 +265,7 @@ export function clampLeftVerticalDims(dims: PlanDimension[]): PlanDimension[] {
   })
 }
 
-/** Skrati / očisti tekstualne oznake; ukloni prazne i „(?)”. */
+/** Očisti tekstualne oznake; prelomi duge na čitljive linije (bez nečitkih fragmenata). */
 export function sanitizePlanTexts(shapes: PlanShape[]): PlanShape[] {
   const out: PlanShape[] = []
   for (const s of shapes) {
@@ -235,7 +279,7 @@ export function sanitizePlanTexts(shapes: PlanShape[]): PlanShape[] {
       .replace(/\s+/g, ' ')
       .trim()
     if (!text || text === '?') continue
-    if (text.length > 48) text = `${text.slice(0, 45)}…`
+    text = wrapPlanLabel(text, 34, 4)
     out.push({ ...s, text })
   }
   return out
@@ -243,6 +287,7 @@ export function sanitizePlanTexts(shapes: PlanShape[]): PlanShape[] {
 
 /**
  * Razmakni preklapajuće tekstualne oznake (isti/bliski x,y) — svi moduli.
+ * Uvažava višelinijske oznake (veći vertikalni razmak).
  */
 export function resolveOverlappingTexts(shapes: PlanShape[]): PlanShape[] {
   const texts = shapes
@@ -254,10 +299,13 @@ export function resolveOverlappingTexts(shapes: PlanShape[]): PlanShape[] {
   for (let i = 1; i < sorted.length; i++) {
     const prev = sorted[i - 1]
     const cur = sorted[i]
+    const prevLines = Math.max(1, prev.s.text.split('\n').length)
+    const lineH = (prev.s.size ?? 11) * 1.3
+    const minGap = prevLines * lineH + 4
     const dx = Math.abs(cur.s.x - prev.s.x)
-    const dy = Math.abs(cur.s.y - prev.s.y)
-    if (dx < 36 && dy < 10) {
-      const bumped = { ...cur.s, y: prev.s.y + 11 }
+    const dy = cur.s.y - prev.s.y
+    if (dx < 48 && dy < minGap) {
+      const bumped = { ...cur.s, y: prev.s.y + minGap }
       next[cur.i] = bumped
       sorted[i] = { ...cur, s: bumped }
     }
@@ -277,21 +325,25 @@ function dimPaintBounds(dims: PlanDimension[]): {
   let maxX = -Infinity
   let maxY = -Infinity
   for (const d of dims) {
+    const labelLen = Math.max(
+      8,
+      ((d.label ?? '').length + String(Math.round(d.valueCm)).length + 4) * 6.2,
+    )
     if (d.orientation === 'h') {
       minX = Math.min(minX, d.x1, d.x2)
       maxX = Math.max(maxX, d.x1, d.x2)
       const yLine = d.y1 + d.offset
-      minY = Math.min(minY, d.y1, d.y2, yLine - 14)
-      maxY = Math.max(maxY, d.y1, d.y2, yLine + 8)
-      // prostor za tekst kote
-      maxX = Math.max(maxX, Math.max(d.x1, d.x2) + 8)
-      minX = Math.min(minX, Math.min(d.x1, d.x2) - 8)
+      minY = Math.min(minY, d.y1, d.y2, yLine - 18)
+      maxY = Math.max(maxY, d.y1, d.y2, yLine + 10)
+      // prostor za tekst kote (puna oznaka + jedinica)
+      maxX = Math.max(maxX, Math.max(d.x1, d.x2) + 12, (d.x1 + d.x2) / 2 + labelLen / 2)
+      minX = Math.min(minX, Math.min(d.x1, d.x2) - 12, (d.x1 + d.x2) / 2 - labelLen / 2)
     } else {
       minY = Math.min(minY, d.y1, d.y2)
       maxY = Math.max(maxY, d.y1, d.y2)
       const xLine = d.x1 + d.offset
-      minX = Math.min(minX, d.x1, d.x2, xLine - 6)
-      maxX = Math.max(maxX, d.x1, d.x2, xLine + 64)
+      minX = Math.min(minX, d.x1, d.x2, xLine - 8)
+      maxX = Math.max(maxX, d.x1, d.x2, xLine + Math.max(72, labelLen + 8))
     }
   }
   if (!Number.isFinite(minX)) return null
@@ -328,7 +380,8 @@ function shiftDims(dims: PlanDimension[], dx: number, dy: number): PlanDimension
  * Globalno za sve module — sprečava izlazak iz kartice i podrezivanje.
  */
 export function fitViewContentBox(view: PlanView): PlanView {
-  const MARGIN = 20
+  /** Sigurnosna margina oko geometrije + kota + teksta (svi moduli / kartice). */
+  const MARGIN = 28
   const sb = shapeBounds(view.shapes)
   const db = dimPaintBounds(view.dimensions)
   let minX = sb.minX

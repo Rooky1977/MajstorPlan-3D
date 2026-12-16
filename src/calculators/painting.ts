@@ -38,11 +38,23 @@ export function calcPainting(p: PaintingParams): ModuleResult {
 
   const paintLitersClean = (area.netM2 * coats) / paintCoverage
   const paintWaste = withWaste(paintLitersClean, p.wastePercent)
+  // Čisto + otpad = tačan zbir; Ukupno = nabavka (ceil na 0,1 l) — bez kontradikcije
+  const paintClean = roundTo(paintWaste.cleanQty, 2)
+  const paintExact = roundTo(paintWaste.totalQty, 2)
+  const paintWasteQty = roundTo(Math.max(0, paintExact - paintClean), 2)
+  const paintTotal = ceilLiters(paintExact)
 
   const primerLitersClean = p.usePrimer ? area.netM2 / primerCoverage : 0
   const primerWaste = withWaste(primerLitersClean, p.wastePercent)
+  const primerClean = roundTo(primerWaste.cleanQty, 2)
+  const primerExact = roundTo(primerWaste.totalQty, 2)
+  const primerWasteQty = roundTo(Math.max(0, primerExact - primerClean), 2)
+  const primerTotal = ceilLiters(primerExact)
 
   const foilM2 = withWaste(area.netM2 * 0.35, 5) // podna zaštita ≈ 35% net površine
+  const foilClean = roundTo(foilM2.cleanQty, 2)
+  const foilExact = roundTo(foilM2.totalQty, 2)
+  const foilWasteQty = roundTo(Math.max(0, foilExact - foilClean), 2)
   const tapeRolls = Math.max(1, ceilPieces(p.tapeRollsEstimate))
 
   const materials: MaterialLine[] = [
@@ -50,9 +62,9 @@ export function calcPainting(p: PaintingParams): ModuleResult {
       id: 'paint',
       name: 'Boja / kreč (unutrašnja)',
       unit: 'l',
-      cleanQty: ceilLiters(paintWaste.cleanQty),
-      wasteQty: ceilLiters(paintWaste.wasteQty),
-      totalQty: ceilLiters(paintWaste.totalQty),
+      cleanQty: paintClean,
+      wasteQty: paintWasteQty,
+      totalQty: Math.max(paintTotal, paintClean),
       wastePercent: p.wastePercent,
       note: `${coats} ruku · ${paintCoverage} m²/l · neto ${roundTo(area.netM2, 2)} m² · rezerva ${p.wastePercent}%`,
     },
@@ -63,9 +75,9 @@ export function calcPainting(p: PaintingParams): ModuleResult {
       id: 'primer',
       name: 'Podloga / grund',
       unit: 'l',
-      cleanQty: ceilLiters(primerWaste.cleanQty),
-      wasteQty: ceilLiters(primerWaste.wasteQty),
-      totalQty: ceilLiters(primerWaste.totalQty),
+      cleanQty: primerClean,
+      wasteQty: primerWasteQty,
+      totalQty: Math.max(primerTotal, primerClean),
       wastePercent: p.wastePercent,
       note: `${primerCoverage} m²/l · 1 sloj`,
     })
@@ -85,9 +97,9 @@ export function calcPainting(p: PaintingParams): ModuleResult {
       id: 'foil',
       name: 'Zaštitna folija',
       unit: 'm²',
-      cleanQty: roundTo(foilM2.cleanQty, 1),
-      wasteQty: roundTo(foilM2.wasteQty, 1),
-      totalQty: roundTo(foilM2.totalQty, 1),
+      cleanQty: foilClean,
+      wasteQty: foilWasteQty,
+      totalQty: foilExact,
       wastePercent: 5,
       note: '≈ 35% neto površine + 5% rezerve',
     },
@@ -132,8 +144,8 @@ export function calcPainting(p: PaintingParams): ModuleResult {
     wallsM2: roundTo(area.wallsM2, 2),
     ceilingM2: roundTo(area.ceilingM2, 2),
     openingsM2: roundTo(area.openingsM2, 2),
-    paintLiters: ceilLiters(paintWaste.totalQty),
-    primerLiters: ceilLiters(primerWaste.totalQty),
+    paintLiters: paintTotal,
+    primerLiters: primerTotal,
   }
 
   if (p.drywallEnabled) {

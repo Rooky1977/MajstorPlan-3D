@@ -389,7 +389,12 @@ export function applyAuditFindings(
     if (a.trim()) notes.push(`Pretpostavka: ${a.trim()}`)
   }
 
-  return { project: next, appliedFindingIds: applied, notes }
+  // Uvijek novo updatedAt → store.derive → computeModuleResult → ekran + izvoz
+  return {
+    project: { ...next, updatedAt: new Date().toISOString() },
+    appliedFindingIds: applied,
+    notes,
+  }
 }
 
 export function findingHasPatch(f: AuditFinding): boolean {

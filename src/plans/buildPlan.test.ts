@@ -145,7 +145,7 @@ describe('project plan builder', () => {
     const fbH = front.dimensions.find((d) => d.id === 'fb-h')!
     const hBodyLineX = hBody.x1 + hBody.offset
     const fbLineX = fbH.x1 + fbH.offset
-    // Globalni fitViewContentBox: lijeve kote unutar content boxa (margina ≥ 20)
+    // Globalni fitViewContentBox: lijeve kote unutar content boxa (margina ≥ 24)
     expect(hBodyLineX).toBeGreaterThanOrEqual(20)
     expect(fbLineX).toBeGreaterThanOrEqual(20)
     expect(hBodyLineX).toBeLessThan(front.contentWidthCm)

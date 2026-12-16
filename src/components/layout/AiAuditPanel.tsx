@@ -144,16 +144,18 @@ export function AiAuditPanel() {
       report,
       selectedIds,
     )
+    // replaceProject → touch(updatedAt) + derive(computeModuleResult) — osvježava Spec/Plan/PDF
     replaceProject(next)
     const after = useProjectStore.getState()
     setAppliedNotes(notes)
     const matN = after.result.materials.length
     const hasDrawing = Boolean(after.project.drawingPlan?.views?.length)
+    const stamp = after.project.updatedAt
     setStatus(
       appliedFindingIds.length
-        ? `Primijenjeno ${appliedFindingIds.length} · preračunato (${matN} stavki)${hasDrawing ? ' · AI nacrt aktivan' : ''}`
+        ? `Primijenjeno ${appliedFindingIds.length} · preračunato (${matN} stavki)${hasDrawing ? ' · AI nacrt aktivan' : ''} · ${stamp.slice(11, 19)}`
         : notes.length
-          ? 'Napomene sačuvane · nema parametarskih patch-eva'
+          ? `Napomene sačuvane · stanje osvježeno · ${stamp.slice(11, 19)}`
           : 'Nema odabranih izmjena za primjenu',
     )
   }

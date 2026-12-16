@@ -14,6 +14,7 @@ import {
   sanitizePlanView,
   sanitizeProjectPlan,
   staggerDimensionOffsets,
+  wrapPlanLabel,
 } from './sanitizePlan'
 import type { PlanDimension, PlanView } from './types'
 
@@ -54,6 +55,24 @@ describe('sanitizeDimensionLabel', () => {
     expect(sanitizeDimensionLabel('Ploča (?)')).toBe('Ploča')
     expect(sanitizeDimensionLabel('(?)')).toBeUndefined()
     expect(sanitizeDimensionLabel('?')).toBeUndefined()
+  })
+
+  it('keeps full readable dim labels (no harsh truncate)', () => {
+    const long = 'Stub iznad terena sa dodatnim opisom'
+    expect(sanitizeDimensionLabel(long)).toBe(long)
+  })
+})
+
+describe('wrapPlanLabel', () => {
+  it('wraps on word boundaries into readable lines', () => {
+    const wrapped = wrapPlanLabel(
+      'Detalj opeklaganja predugačak naziv koji mora ostati čitljiv na više linija',
+      28,
+      3,
+    )
+    expect(wrapped.includes('\n')).toBe(true)
+    expect(wrapped.split('\n').every((l) => l.length >= 4 || l.endsWith('…'))).toBe(true)
+    expect(wrapped).not.toMatch(/^\S{1,2}…$/)
   })
 })
 
@@ -276,7 +295,12 @@ describe('sanitizePlanView', () => {
     expect(s.contentHeightCm).toBeGreaterThan(40)
     const texts = s.shapes.filter((sh) => sh.kind === 'text')
     expect(texts.every((t) => t.kind === 'text' && !t.text.includes('(?)'))).toBe(true)
-    expect(texts.some((t) => t.kind === 'text' && t.text.includes('…'))).toBe(true)
+    // Dugi tekst prelomljen na čitljive linije (ne odsječen na nečitak fragment)
+    const long = texts.find((t) => t.kind === 'text' && /Detalj|opeklag/i.test(t.text))
+    expect(long && long.kind === 'text' ? long.text.includes('\n') || long.text.length <= 40 : false).toBe(
+      true,
+    )
+    expect(texts.every((t) => t.kind !== 'text' || !/^\S{1,3}…$/.test(t.text))).toBe(true)
     // Preklapajući tekstovi razmaknuti
     if (texts.length >= 2 && texts[0].kind === 'text' && texts[1].kind === 'text') {
       expect(Math.abs(texts[0].y - texts[1].y)).toBeGreaterThanOrEqual(10)

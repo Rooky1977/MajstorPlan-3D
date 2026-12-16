@@ -26,6 +26,25 @@ describe('painting calculator', () => {
     const withWaste = calcPainting({ ...DEFAULT_PAINTING, coats: 2, wastePercent: 10 })
     const line = withWaste.materials.find((m) => m.id === 'paint')!
     expect(line.totalQty).toBeGreaterThanOrEqual(line.cleanQty)
+    const exact = line.cleanQty + line.wasteQty
+    expect(line.wasteQty).toBeCloseTo(line.cleanQty * 0.1, 1)
+    // Ukupno = ceil nabavke ≥ tačan zbir (čisto+otpad)
+    expect(line.totalQty + 1e-9).toBeGreaterThanOrEqual(exact - 0.05)
+  })
+
+  it('keeps clean+waste consistent for paint/primer/foil', () => {
+    const result = calcPainting({ ...DEFAULT_PAINTING, coats: 2, wastePercent: 10, usePrimer: true })
+    for (const id of ['paint', 'primer', 'foil'] as const) {
+      const line = result.materials.find((m) => m.id === id)!
+      const exact = Math.round((line.cleanQty + line.wasteQty) * 100) / 100
+      expect(line.cleanQty + line.wasteQty).toBeCloseTo(exact, 2)
+      expect(line.totalQty).toBeGreaterThanOrEqual(line.cleanQty)
+      if (id === 'foil') {
+        expect(line.totalQty).toBeCloseTo(exact, 2)
+      } else {
+        expect(line.totalQty + 1e-9).toBeGreaterThanOrEqual(exact - 0.05)
+      }
+    }
   })
 
   it('omits primer when disabled', () => {

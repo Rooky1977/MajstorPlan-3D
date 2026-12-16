@@ -160,7 +160,13 @@ function sanitizeDimension(raw: unknown, index: number): DrawingDimension | null
       ? slug(o.id, `dim-${index + 1}`)
       : `dim-${index + 1}`
   const dim: DrawingDimension = { id, orientation, x1, y1, x2, y2, offset, valueCm }
-  if (typeof o.label === 'string' && o.label.trim()) dim.label = o.label.trim()
+  if (typeof o.label === 'string' && o.label.trim()) {
+    const label = o.label
+      .replace(/\(\s*\?\s*\)/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (label && label !== '?') dim.label = label
+  }
   return dim
 }
 
@@ -169,8 +175,14 @@ function sanitizeAnnotation(raw: unknown, index: number): DrawingAnnotation | nu
   const o = raw as Record<string, unknown>
   const x = finite(o.x)
   const y = finite(o.y)
-  const text = typeof o.text === 'string' ? o.text.trim() : ''
-  if (x == null || y == null || !text) return null
+  const text =
+    typeof o.text === 'string'
+      ? o.text
+          .replace(/\(\s*\?\s*\)/g, '')
+          .replace(/\s+/g, ' ')
+          .trim()
+      : ''
+  if (x == null || y == null || !text || text === '?') return null
   const id =
     typeof o.id === 'string' && o.id.trim()
       ? slug(o.id, `ann-${index + 1}`)

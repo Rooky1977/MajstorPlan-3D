@@ -46,12 +46,15 @@ function expandBoundsFromShape(
     box.maxX = Math.max(box.maxX, s.cx + s.r)
     box.maxY = Math.max(box.maxY, s.cy + s.r)
   } else if (s.kind === 'text') {
-    const tw = Math.min(120, Math.max(24, (s.text?.length ?? 0) * 5.5))
+    const lines = (s.text ?? '').split('\n')
+    const longest = lines.reduce((a, b) => (b.length > a.length ? b : a), '')
+    const tw = Math.min(160, Math.max(24, longest.length * 5.5))
     const ax = s.anchor === 'middle' ? tw / 2 : s.anchor === 'end' ? tw : 0
+    const lineH = (s.size ?? 11) * 1.25
     box.minX = Math.min(box.minX, s.x - ax)
     box.minY = Math.min(box.minY, s.y - 12)
     box.maxX = Math.max(box.maxX, s.x + (s.anchor === 'end' ? 0 : s.anchor === 'middle' ? tw / 2 : tw))
-    box.maxY = Math.max(box.maxY, s.y + 4)
+    box.maxY = Math.max(box.maxY, s.y + Math.max(4, (lines.length - 1) * lineH + 4))
   } else if (s.kind === 'poly' || s.kind === 'polyline') {
     for (const p of s.points) {
       box.minX = Math.min(box.minX, p.x)
@@ -172,7 +175,19 @@ function renderShape(s: PlanShape): string {
   }
   if (s.kind === 'text') {
     const anchor = s.anchor ?? 'start'
-    return `<text id="${esc(s.id)}" x="${s.x}" y="${s.y}" text-anchor="${anchor}" font-size="${s.size ?? 11}" font-family="IBM Plex Sans, Segoe UI, sans-serif" fill="#111">${esc(s.text)}</text>`
+    const size = s.size ?? 11
+    const lines = s.text.split('\n')
+    if (lines.length <= 1) {
+      return `<text id="${esc(s.id)}" x="${s.x}" y="${s.y}" text-anchor="${anchor}" font-size="${size}" font-family="IBM Plex Sans, Segoe UI, sans-serif" fill="#111">${esc(s.text)}</text>`
+    }
+    const tspans = lines
+      .map((line, i) =>
+        i === 0
+          ? `<tspan x="${s.x}" y="${s.y}">${esc(line)}</tspan>`
+          : `<tspan x="${s.x}" dy="${(size * 1.25).toFixed(1)}">${esc(line)}</tspan>`,
+      )
+      .join('')
+    return `<text id="${esc(s.id)}" text-anchor="${anchor}" font-size="${size}" font-family="IBM Plex Sans, Segoe UI, sans-serif" fill="#111">${tspans}</text>`
   }
   if (s.kind === 'polyline') {
     const pts = s.points.map((p) => `${p.x},${p.y}`).join(' ')
@@ -183,14 +198,14 @@ function renderShape(s: PlanShape): string {
   return `<polygon id="${esc(s.id)}" points="${pts}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${s.strokeWidth ?? 1}"/>`
 }
 
-/** Očisti nejasne oznake; uvijek jedinica cm. */
+/** Očisti nejasne oznake; uvijek jedinica cm — puna čitljiva oznaka. */
 function dimensionLabelText(d: PlanDimension): string {
   const raw = (d.label ?? '')
     .replace(/\(\s*\?\s*\)/g, '')
     .replace(/\?\s*$/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-  const name = raw && raw !== '?' ? raw.slice(0, 36) : ''
+  const name = raw && raw !== '?' ? raw : ''
   const value = `${formatCm(d.valueCm)} cm`
   return name ? `${esc(name)} ${value}` : value
 }
@@ -200,7 +215,7 @@ function renderDimension(d: PlanDimension): string {
   const tick = 5
   const slash = 4.2
   const label = dimensionLabelText(d)
-  const labelW = Math.max(40, Math.min(160, label.length * 6.2))
+  const labelW = Math.max(44, Math.min(220, label.replace(/<[^>]+>/g, '').length * 6.0))
   if (d.orientation === 'h') {
     const y = d.y1 + d.offset
     const left = Math.min(d.x1, d.x2)
@@ -490,15 +505,31 @@ function hardwareStripSvg(
     const cy = y + 28
     const ch = h - 42
     const code = (m.id || `H${i + 1}`).toUpperCase().slice(0, 12)
+    const charsPerLine = Math.max(18, Math.floor((cardW - 20) / 6.2))
+    const nameLines = wrapCardText(m.name, charsPerLine, 3)
+    const noteLines = m.note ? wrapCardText(m.note, charsPerLine, 2) : []
+    const nameSvg = nameLines
+      .map(
+        (line, li) =>
+          `<text x="${cx + 10}" y="${cy + 48 + li * 13}" font-size="10" fill="#333">${esc(line)}</text>`,
+      )
+      .join('')
+    const noteY0 = cy + 48 + nameLines.length * 13 + 22
+    const noteSvg = noteLines
+      .map(
+        (line, li) =>
+          `<text x="${cx + 10}" y="${noteY0 + li * 12}" font-size="9" fill="#57534e">${esc(line)}</text>`,
+      )
+      .join('')
     markup += `
       <rect x="${cx}" y="${cy}" width="${cardW}" height="${ch}" fill="#fafaf9" stroke="#111" stroke-width="1.1"/>
       <rect x="${cx}" y="${cy}" width="${cardW}" height="28" fill="#e7e5e4" stroke="#111" stroke-width="0.6"/>
       <text x="${cx + 10}" y="${cy + 18}" font-size="11" font-weight="700" fill="#111">${esc(code)}</text>
-      <text x="${cx + 10}" y="${cy + 52}" font-size="10" fill="#333">${esc(m.name.slice(0, 34))}</text>
-      <text x="${cx + 10}" y="${cy + 72}" font-size="13" font-weight="700" fill="#111">${fmtQty(m.totalQty)} ${esc(m.unit)}</text>
-      <text x="${cx + 10}" y="${cy + 92}" font-size="9" fill="#57534e">${esc((m.note ?? '').slice(0, 42))}</text>
-      <rect x="${cx + cardW * 0.2}" y="${cy + ch - 48}" width="${cardW * 0.6}" height="28" fill="#fff" stroke="#111" stroke-width="1" rx="2"/>
-      <text x="${cx + cardW / 2}" y="${cy + ch - 28}" text-anchor="middle" font-size="9" fill="#444">okov / stavka</text>`
+      ${nameSvg}
+      <text x="${cx + 10}" y="${cy + 48 + nameLines.length * 13 + 6}" font-size="13" font-weight="700" fill="#111">${fmtQty(m.totalQty)} ${esc(m.unit)}</text>
+      ${noteSvg}
+      <rect x="${cx + cardW * 0.2}" y="${cy + ch - 40}" width="${cardW * 0.6}" height="24" fill="#fff" stroke="#111" stroke-width="1" rx="2"/>
+      <text x="${cx + cardW / 2}" y="${cy + ch - 24}" text-anchor="middle" font-size="9" fill="#444">okov / stavka</text>`
     col += 1
   })
 
@@ -509,6 +540,32 @@ function fmtQty(n: number): string {
   const r = Math.round(n * 100) / 100
   if (!Number.isFinite(r)) return '0'
   return Number.isInteger(r) ? String(r) : r.toFixed(2).replace('.', ',')
+}
+
+/** Čitljiv prelom teksta u karticama (bez nečitkih fragmenata). */
+function wrapCardText(text: string, maxChars: number, maxLines: number): string[] {
+  const clean = text.replace(/\(\s*\?\s*\)/g, '').replace(/\s+/g, ' ').trim()
+  if (!clean) return []
+  if (clean.length <= maxChars) return [clean]
+  const words = clean.split(' ')
+  const lines: string[] = []
+  let cur = ''
+  for (const w of words) {
+    if (lines.length >= maxLines) break
+    const next = cur ? `${cur} ${w}` : w
+    if (next.length <= maxChars) {
+      cur = next
+    } else {
+      if (cur) lines.push(cur)
+      cur = w.length > maxChars ? `${w.slice(0, maxChars - 1)}…` : w
+    }
+  }
+  if (cur && lines.length < maxLines) lines.push(cur)
+  if (lines.join(' ').length < clean.length && lines.length > 0) {
+    const last = lines[lines.length - 1]
+    lines[lines.length - 1] = last.endsWith('…') ? last : `${last}…`
+  }
+  return lines.slice(0, maxLines)
 }
 
 function specBlockHeight(plan: ProjectPlan): number {

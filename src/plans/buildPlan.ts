@@ -1133,14 +1133,14 @@ function buildGateFoundationSection(state: ProjectState): PlanView {
     `Stub ${pipeLabel(p.postSizeCm, p.postThicknessCm, p.wallThicknessMm)}`,
   ]
   if (isSliding && stripA > 0) {
-    legend.push(`Traka ${roundTo(stripB)}×${roundTo(stripC)} · L=${roundTo(stripA)}`)
+    legend.push(`Traka ${roundTo(stripB)}×${roundTo(stripC)} cm · L=${roundTo(stripA)} cm`)
   }
   legend.forEach((t, i) => {
     shapes.push({
       kind: 'text',
       id: `found-leg-${i}`,
       x: legX,
-      y: legY - i * 8,
+      y: legY - i * 12,
       text: t,
       size: 9,
       anchor: 'start',
@@ -1151,9 +1151,9 @@ function buildGateFoundationSection(state: ProjectState): PlanView {
   let contentW = legX + 90
   let contentH = groundY + above + 20
   const dims: PlanDimension[] = onlyValidDims(
-    dimH('found-foot-w', footX, footX + footW, groundY, -32, roundTo(fw), 'Stopa'),
-    dimV('found-embed', footBottom, groundY, footX, -40, roundTo(embed), 'Ukop'),
-    dimV('found-above', groundY, groundY + above, postX + post, 28, roundTo(above), 'Stub iznad'),
+    dimH('found-foot-w', footX, footX + footW, groundY, -36, roundTo(fw), 'Širina stope'),
+    dimV('found-embed', footBottom, groundY, footX, -44, roundTo(embed), 'Ukop stope'),
+    dimV('found-above', groundY, groundY + above, postX + post, 32, roundTo(above), 'Stub iznad terena'),
   )
 
   if (isSliding && stripA > 0) {
@@ -1194,11 +1194,11 @@ function buildGateFoundationSection(state: ProjectState): PlanView {
       anchor: 'middle',
     })
     dims.push(
-      dimH('found-strip-b', sx, sx + sw, stripBot, -28, roundTo(stripB), 'B'),
-      dimV('found-strip-c', stripBot, stripTop, sx, -28, roundTo(stripC), 'C'),
-      dimH('found-strip-a', sx, sx + Math.min(sw, 40), stripBot, 28, roundTo(stripA), 'A (L)'),
+      dimH('found-strip-b', sx, sx + sw, stripBot, -32, roundTo(stripB), 'Širina trake'),
+      dimV('found-strip-c', stripBot, stripTop, sx, -32, roundTo(stripC), 'Dubina trake'),
+      dimH('found-strip-a', sx, sx + Math.min(sw, 40), stripBot, 32, roundTo(stripA), 'Dužina trake'),
     )
-    contentW = sx + sw + 56
+    contentW = sx + sw + 72
   }
 
   return {
@@ -1702,16 +1702,25 @@ function buildFireplaceFoundationSection(A: number, B: number, C: number): PlanV
       anchor: 'middle',
     },
   ]
+  shapes.push({
+    kind: 'text',
+    id: 'slab-sec-title',
+    x: padX + secW / 2,
+    y: blockY + secH + 14,
+    text: `Ploča ${roundTo(A)}×${roundTo(B)}×${roundTo(C)} cm`,
+    size: 10,
+    anchor: 'middle',
+  })
   return {
     id: 'foundation',
     title: '4 — Presjek donje ploče',
-    contentWidthCm: padX + secW + 44,
-    contentHeightCm: blockY + secH + 36,
+    contentWidthCm: padX + secW + 56,
+    contentHeightCm: blockY + secH + 48,
     shapes,
     dimensions: onlyValidDims(
-      dimH('slab-sec-b', padX, padX + secW, blockY, -28, roundTo(B), 'B'),
-      dimV('slab-sec-c', blockY, blockY + secH, padX, -28, roundTo(C), 'C'),
-      dimH('slab-sec-a', padX, padX + Math.min(secW, 48), blockY + secH, 28, roundTo(A), 'A (L)'),
+      dimH('slab-sec-b', padX, padX + secW, blockY, -32, roundTo(B), 'Širina ploče'),
+      dimV('slab-sec-c', blockY, blockY + secH, padX, -36, roundTo(C), 'Debljina ploče'),
+      dimH('slab-sec-a', padX, padX + Math.min(secW, 48), blockY + secH, 36, roundTo(A), 'Dužina ploče'),
     ),
   }
 }
