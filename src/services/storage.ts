@@ -16,6 +16,7 @@ import {
   DEFAULT_PAINTING,
 } from '../types/project'
 import { sanitizePlanOverlays } from '../plans/planOverlays'
+import { sanitizeManualMaterials } from './manualMaterials'
 
 const STORAGE_KEY = 'majstorplan3d.project.v4'
 
@@ -119,5 +120,6 @@ export function normalizeProject(raw: Record<string, unknown>): ProjectState {
     planOverlays: raw.planOverlays
       ? sanitizePlanOverlays(raw.planOverlays)
       : { routes: [], marks: [] },
+    manualMaterials: sanitizeManualMaterials(raw.manualMaterials),
   }
 }

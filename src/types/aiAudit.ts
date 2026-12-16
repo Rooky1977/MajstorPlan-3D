@@ -7,6 +7,7 @@ import type {
   ElectricalParams,
   FireplaceParams,
   GateFenceParams,
+  ManualMaterialAdd,
   PaintingParams,
   PlanOverlays,
 } from './project'
@@ -31,6 +32,11 @@ export interface AuditPatches {
   painting?: Partial<PaintingParams>
   /** Trase / oznake na nacrtu (cm) — renderer crta u CAD stilu. */
   planOverlays?: PlanOverlays
+  /**
+   * Nedostajuće stavke materijala (brava, zasun, ventil, sifon, osigurač…).
+   * Primijeni → SSOT manualMaterials → specifikacija + kupovina + cijena KM.
+   */
+  addMaterials?: ManualMaterialAdd[]
 }
 
 export interface AuditFinding {

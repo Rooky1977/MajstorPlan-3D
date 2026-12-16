@@ -1,6 +1,7 @@
 /**
  * Deterministička primjena AI nalaza na ProjectState.
- * AI ne smije postavljati količine/cijene — samo whitelist parametara + napomene.
+ * Whitelist: SSOT parametri + planOverlays + addMaterials (nedostajuće stavke).
+ * Otpad / packing / zbirove i dalje računa lokalni kod.
  */
 import type { AuditFinding, AuditPatches, AuditReport } from '../types/aiAudit'
 import { mergePlanOverlays, sanitizePlanOverlays } from '../plans/planOverlays'
@@ -13,6 +14,11 @@ import type {
   PlanOverlays,
   ProjectState,
 } from '../types/project'
+import {
+  mergeManualMaterialLists,
+  sanitizeManualMaterials,
+  seedManualMaterialPrices,
+} from './manualMaterials'
 
 const BATHROOM_KEYS = new Set<keyof BathroomParams>([
   'lengthCm',
@@ -261,6 +267,7 @@ export function sanitizeAuditPatches(patches: AuditPatches | undefined): AuditPa
   const overlays = patches.planOverlays
     ? sanitizePlanOverlays(patches.planOverlays)
     : undefined
+  const addMaterials = sanitizeManualMaterials(patches.addMaterials)
   return {
     bathroom: sanitizeBathroom(patches.bathroom),
     electrical: sanitizeElectrical(patches.electrical),
@@ -271,6 +278,7 @@ export function sanitizeAuditPatches(patches: AuditPatches | undefined): AuditPa
       overlays && (overlays.routes.length > 0 || overlays.marks.length > 0)
         ? overlays
         : undefined,
+    addMaterials: addMaterials.length ? addMaterials : undefined,
   }
 }
 
@@ -305,10 +313,17 @@ export function applyAuditFindings(
       g: next.gateFence,
       p: next.painting,
       o: next.planOverlays,
+      m: next.manualMaterials,
     })
     const nextOverlays: PlanOverlays = clean.planOverlays
       ? mergePlanOverlays(next.planOverlays ?? { routes: [], marks: [] }, clean.planOverlays)
       : (next.planOverlays ?? { routes: [], marks: [] })
+    const nextMaterials = clean.addMaterials?.length
+      ? mergeManualMaterialLists(next.manualMaterials, clean.addMaterials)
+      : next.manualMaterials
+    if (clean.addMaterials?.length) {
+      seedManualMaterialPrices(clean.addMaterials)
+    }
     next = {
       ...next,
       bathroom: mergePatch(next.bathroom, clean.bathroom),
@@ -317,6 +332,7 @@ export function applyAuditFindings(
       gateFence: mergePatch(next.gateFence, clean.gateFence),
       painting: mergePatch(next.painting, clean.painting),
       planOverlays: nextOverlays,
+      manualMaterials: nextMaterials,
     }
     const after = JSON.stringify({
       b: next.bathroom,
@@ -325,6 +341,7 @@ export function applyAuditFindings(
       g: next.gateFence,
       p: next.painting,
       o: next.planOverlays,
+      m: next.manualMaterials,
     })
     if (before !== after) applied.push(f.id)
     if (f.summaryNote?.trim()) notes.push(f.summaryNote.trim())
@@ -347,6 +364,7 @@ export function findingHasPatch(f: AuditFinding): boolean {
       (p.gateFence && Object.keys(p.gateFence).length) ||
       (p.painting && Object.keys(p.painting).length) ||
       (p.planOverlays &&
-        (p.planOverlays.routes.length > 0 || p.planOverlays.marks.length > 0)),
+        (p.planOverlays.routes.length > 0 || p.planOverlays.marks.length > 0)) ||
+      (p.addMaterials && p.addMaterials.length > 0),
   )
 }

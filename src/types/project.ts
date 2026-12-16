@@ -304,6 +304,22 @@ export interface PlanOverlays {
 
 export const EMPTY_PLAN_OVERLAYS: PlanOverlays = { routes: [], marks: [] }
 
+/**
+ * Ručno / AI dodata stavka materijala (SSOT).
+ * Ubaci se u specifikaciju + kupovinu pri computeModuleResult.
+ * Jedinična cijena KM: predložena najpovoljnija ili 0 ako nije u katalogu.
+ */
+export interface ManualMaterialAdd {
+  id: string
+  name: string
+  unit: string
+  qty: number
+  /** Jedinična cijena KM (0 = nema u katalogu / unos korisnika). */
+  unitPriceKm?: number
+  note?: string
+  group?: ShoppingLine['group']
+}
+
 export interface ProjectState {
   name: string
   moduleId: ModuleId
@@ -329,6 +345,8 @@ export interface ProjectState {
    * Crtanje: buildPlan → renderSvg (isti tehnički stil).
    */
   planOverlays?: PlanOverlays
+  /** AI / ručno dodate stavke materijala (whitelist Primijeni). */
+  manualMaterials?: ManualMaterialAdd[]
 }
 
 export const DEFAULT_LAYERS: SceneLayers = {

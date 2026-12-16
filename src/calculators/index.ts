@@ -1,4 +1,8 @@
 import type { ModuleId, ModuleResult, ProjectState } from '../types/project'
+import {
+  applyManualGroupsToShopping,
+  applyManualMaterialsToResult,
+} from '../services/manualMaterials'
 import { bathroomGeometry, calcBathroom } from './bathroom'
 import { calcElectrical, electricalGeometry } from './electrical'
 import { calcFireplace, fireplaceGeometry } from './fireplace'
@@ -135,10 +139,15 @@ export function computeModuleResult(state: ProjectState): ModuleResult {
     }
   }
   const normalized = normalizeModuleResult(raw)
+  // AI / ručne stavke nakon normalize — ne ulaze u packing/dedupe profila
+  const withManual = applyManualMaterialsToResult(normalized, state.manualMaterials)
   const warnings = buildMasterWarnings(state)
-  const shoppingList = buildShoppingList(state.moduleId, normalized)
+  const shoppingList = applyManualGroupsToShopping(
+    buildShoppingList(state.moduleId, withManual),
+    state.manualMaterials,
+  )
   return {
-    ...normalized,
+    ...withManual,
     warnings,
     shoppingList,
   }

@@ -114,7 +114,7 @@ export function AiAuditPanel() {
     setAppliedNotes(notes)
     setStatus(
       appliedFindingIds.length
-        ? `Primijenjeno ${appliedFindingIds.length} patch-eva · SSOT preračunat (trase na nacrtu)`
+        ? `Primijenjeno ${appliedFindingIds.length} patch-eva · SSOT preračunat (trase / materijal)`
         : notes.length
           ? 'Napomene sačuvane · nema parametarskih patch-eva'
           : 'Nema odabranih izmjena za primjenu',
@@ -144,8 +144,8 @@ export function AiAuditPanel() {
         <span className="badge">Gemini · Groq rezervno</span>
       </div>
       <p className="ai-audit-lead">
-        Automatska provjera (debounce) pri učitavanju projekta. Matematika lokalno (0 KM). Trase i
-        patch tek nakon „Primijeni odabrano”. Ključevi: UI localStorage &gt; .env.local.
+        Automatska provjera (debounce) pri učitavanju projekta. Matematika lokalno. Trase, patch i
+        nedostajući materijal tek nakon „Primijeni odabrano”. Ključevi: UI localStorage &gt; .env.local.
       </p>
 
       <label className="ai-auto-toggle">
@@ -212,7 +212,7 @@ export function AiAuditPanel() {
           className="btn"
           disabled={!report || busy}
           onClick={onApply}
-          title="Primijeni odabrane patch-eve i trase u SSOT pa preračunaj"
+          title="Primijeni odabrane patch-eve, trase i materijal u SSOT pa preračunaj"
         >
           Primijeni odabrano
         </button>

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_BATHROOM,
   DEFAULT_ELECTRICAL,
@@ -14,6 +14,25 @@ import {
   sanitizeAuditPatches,
 } from './applyAuditFindings'
 import { parseAuditReportJson } from './aiAuditClient'
+
+const mem = new Map<string, string>()
+
+beforeEach(() => {
+  mem.clear()
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => (mem.has(k) ? mem.get(k)! : null),
+    setItem: (k: string, v: string) => {
+      mem.set(k, v)
+    },
+    removeItem: (k: string) => {
+      mem.delete(k)
+    },
+  })
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 function baseProject(): ProjectState {
   return {
@@ -180,6 +199,42 @@ describe('applyAuditFindings', () => {
     expect(project.planOverlays?.routes[0].kind).toBe('drain')
     expect(project.planOverlays?.marks[0].text).toBe('Ventil')
     expect(findingHasPatch(report.findings[0])).toBe(true)
+  })
+
+  it('applies addMaterials whitelist into project.manualMaterials', () => {
+    const report: AuditReport = {
+      version: 1,
+      provider: 'groq',
+      assumptions: [],
+      findings: [
+        {
+          id: 'mat-1',
+          severity: 'warn',
+          category: 'plumbing',
+          title: 'Nedostaje ventil',
+          detail: 'Dodaj kutni ventil',
+          patches: {
+            addMaterials: [
+              {
+                id: 'ai-angle-valve',
+                name: 'Kutni ventil 1/2"',
+                unit: 'kom',
+                qty: 2,
+                unitPriceKm: 8.5,
+                group: 'plumbing',
+              },
+            ],
+          },
+        },
+      ],
+    }
+    expect(findingHasPatch(report.findings[0])).toBe(true)
+    const { project, appliedFindingIds } = applyAuditFindings(baseProject(), report)
+    expect(appliedFindingIds).toContain('mat-1')
+    expect(project.manualMaterials).toHaveLength(1)
+    expect(project.manualMaterials![0].name).toMatch(/ventil/i)
+    expect(project.manualMaterials![0].qty).toBe(2)
+    expect(project.manualMaterials![0].unitPriceKm).toBe(8.5)
   })
 })
 

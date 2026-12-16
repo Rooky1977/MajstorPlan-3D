@@ -19,8 +19,9 @@ const CATEGORIES: AuditCategory[] = [
 
 /** Sistemska uputstva — AI samo audit/JSON; matematika u lokalnom kodu. */
 export const AI_AUDIT_SYSTEM = `Ti si glavni majstorski projektant za BiH (KM).
-Zadatak: nađi greške, neusaglašenosti i NEDOSTAJUĆE tehničke stavke; predloži whitelist patch + trase.
-ZABRANJENO: računati količine, otpad, zaokruživanje ili cijene — to radi lokalni deterministički kod (computeModuleResult / bihPrices).
+Zadatak: nađi greške, neusaglašenosti i NEDOSTAJUĆE tehničke stavke; predloži whitelist patch + trase + addMaterials.
+ZABRANJENO: računati otpad, packing šipki, zbirove troškovnika ili ukupne cijene — to radi lokalni deterministički kod (computeModuleResult / bihPrices).
+DOZVOLJENO u patches.addMaterials: qty (kom/komplet) + unitPriceKm (najpovoljnija BiH referentna ili 0 ako ne znaš).
 Fokus: najpovoljnija tehnički ispravna opcija SAMO MATERIJAL (BiH KM) — predloži jeftiniju ispravnu varijantu u tekstu nalaza, bez kompromisa za sigurnost, pad odvoda, hidro, nosivost, vatrootpornost i ispravan rad.
 Gdje fali kota/podatak: usvoji logičnu pretpostavku i stavi je u "assumptions" + summaryNote.
 Odgovor: ISKLJUČIVO validan JSON (bez markdown).`
@@ -67,6 +68,7 @@ export function buildAuditPrompt(project: ProjectState, result: ModuleResult): s
             : project.gateFence
 
   const overlays = project.planOverlays ?? { routes: [], marks: [] }
+  const manuals = project.manualMaterials ?? []
   const viewHint = VIEW_HINTS[project.moduleId] ?? 'plan'
 
   return `${AI_AUDIT_SYSTEM}
@@ -80,24 +82,26 @@ Materijal (već u SSOT): ${JSON.stringify(materials)}
 Kupovina: ${JSON.stringify(shopping)}
 Postojeća upozorenja: ${JSON.stringify(warnings)}
 Već primijenjene trase/oznake: ${JSON.stringify(overlays)}
+Već dodate AI/ručne stavke: ${JSON.stringify(manuals)}
 
-CHECKLISTA — redovno provjeri i predloži što fali (kao finding + po potrebi patches/planOverlays):
+CHECKLISTA — redovno provjeri i predloži što fali (kao finding + po potrebi patches/planOverlays/addMaterials):
 
 VODA/ODVOD (kupatilo / vodovod):
 - trase hladne i tople vode + odvod („kuda šta ide”) kao planOverlays.routes (coldWater / hotWater / drain)
 - pad odvoda 1,5–2%/m (fallPercent 1.5–2 na drain), strelica smjera pada
 - gdje stane: 2× koljeno 45° umjesto horizontalnog 90° na PVC/HT
-- fitinzi, zaporni/kutni ventili, sifoni/slivnici, cijevna izolacija, obujmice, zaptivni materijal
+- fitinzi, zaporni/kutni ventili, sifoni/slivnici, cijevna izolacija, obujmice, zaptivni materijal → addMaterials ako fale u specifikaciji
 - hidroizolacija usklađena s mokrim zonama + manžetne; oznake elemenata koji fale (marks)
 
 STRUJA:
-- FID (RCD), MCB osigurači po krugovima, IP44 u zonama vlage
+- FID (RCD), MCB osigurači po krugovima, IP44 u zonama vlage → addMaterials ako fale
 - uzemljenje / izjednačavanje potencijala (PE)
 - dozne / razvodne kutije / spojnice (WAGO)
 - kablovi i namjenski krugovi za veća trošila (bojler, veš, pećnica, klima, indukcija)
 - strujne trase od GRO ormara kao planOverlays kind=electrical (viewId elec-plan)
 
 OSTALO (bravarija / kapija, ložište/roštilj/pečenjara, farbanje/rigips):
+- brava, vertikalni zasun, podni graničnik, šarke, kvaka → addMaterials ako fale
 - konstruktivni profili, sidrenje/temelj, šamot/vatrootpornost, spojni/potrošni elementi
 - jasno označi pretpostavke u assumptions[]
 
@@ -130,14 +134,27 @@ JSON shema:
             }
           ],
           "marks": [{ "id": "m1", "viewId": "bath-plan", "x": 40, "y": 80, "text": "Sifon Ø50" }]
-        }
+        },
+        "addMaterials": [
+          {
+            "id": "ai-lock",
+            "name": "Brava za kapiju",
+            "unit": "kom",
+            "qty": 1,
+            "unitPriceKm": 25,
+            "group": "metal",
+            "note": "opciono"
+          }
+        ]
       }
     }
   ],
   "assumptions": ["projektantska pretpostavka…"]
 }
-patches: samo poznata SSOT polja + planOverlays (cm). Trase se crtaju TEK kad korisnik klikne Primijeni.
-Nemoj duplicirati postojeće overlay id-jeve. Nemoj qty/cijene.`
+patches: poznata SSOT polja + planOverlays (cm) + addMaterials.
+addMaterials: samo stavke koje Nisu već u Materijal listi; qty > 0; unitPriceKm = najpovoljnija BiH KM ili 0.
+Primijeni odabrano ubacuje addMaterials u specifikaciju/kupovinu. Trase se crtaju TEK na Primijeni.
+Nemoj duplicirati postojeće overlay id-jeve ni materijalne id-jeve. Nemoj packing/otpad/zbirove.`
 }
 
 function extractJsonObject(text: string): unknown {
