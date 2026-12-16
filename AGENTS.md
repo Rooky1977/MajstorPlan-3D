@@ -27,7 +27,7 @@ Primjenjuj ih pri svakoj izmjeni proračuna, specifikacije, krojne liste, nacrta
 
 - **1D bin-packing (First-Fit Decreasing)** po profilu + dužini šipke (`binPack.ts`): plan „Šipka 1…N” s komadima, iskorištenom dužinom i ostatkom; iskoristivi ostaci ≥ 45 cm odvojeno od sitnog škarta.
 - Broj šipki iz FFD **=** nabavka `šipka` u specifikaciji (`syncStockMaterialsFromCutList` + `stockPlans` u `ModuleResult`); bez duplih redova i bez `NaN`.
-- **Kupovina i troškovnik**: grupisanje po radnjama (metal / stovarište / šamot / potrošni) + predloženi potrošni materijal; opcione cijene i štikliranje u `localStorage` (`shoppingStorage.ts`).
+- **Kupovina i troškovnik / faktura**: grupisanje po radnjama (metal / building / fire / plumbing / ceramics / electrical / consumables) + predloženi potrošni; BiH referentne jedinične cijene (`bihPrices.ts`) automatski popunjavaju prazna polja → zbir ≠ 0; korisnik može mijenjati; čuva se u `localStorage` (`shoppingStorage.ts`). Dugme „BiH cijene” resetuje na referente.
 - **Majstorska upozorenja** (`masterWarnings.ts`): kapija — plitka traka (&lt;30 cm) / ukop stuba (&lt;60 cm) / pretanak ram; kamin — usko ložište za janje (&lt;110 cm), mali oslonac nadvratnika, bez šamota.
 - Izvoz CSV/PDF uključuje plan rezanja, kupovinu i upozorenja.
 - **Klizna šina / traka**: dužina ≈ **1,4 × otvor** (krilo + protivteg, ne 2×); standardni presjek trake **25 × 30 cm**.

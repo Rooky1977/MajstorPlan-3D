@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   groupShoppingItems,
   SHOP_GROUP_LABELS,
   USABLE_REMNANT_MIN_CM,
 } from '../../calculators'
 import type { ShopGroupId } from '../../calculators/shoppingList'
+import { mergeSuggestedBihPrices } from '../../services/bihPrices'
 import { downloadCsv } from '../../services/exportCsv'
 import { downloadProjectJson } from '../../services/exportJson'
 import { openProjectPlanPdf } from '../../services/exportPlan'
@@ -38,6 +39,23 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
   const stockPlans = result.stockPlans ?? []
   const warnings = result.warnings ?? []
 
+  // Automatski popuni prazne cijene BiH referentima → faktura nije 0 KM
+  useEffect(() => {
+    if (!shopping.length) return
+    setPrices((prev) => {
+      const merged = mergeSuggestedBihPrices(
+        shopping.map((s) => s.id),
+        prev,
+      )
+      const changed = shopping.some(
+        (s) => merged[s.id] !== prev[s.id] && typeof merged[s.id] === 'number',
+      )
+      if (!changed) return prev
+      saveShopPrices(merged)
+      return merged
+    })
+  }, [shopping])
+
   const totalEstimate = useMemo(() => {
     let sum = 0
     for (const it of shopping) {
@@ -58,6 +76,15 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
     })
   }
 
+  function applyBihPrices() {
+    const merged = mergeSuggestedBihPrices(
+      shopping.map((s) => s.id),
+      {},
+    )
+    setPrices(merged)
+    saveShopPrices(merged)
+  }
+
   function toggleBought(id: string) {
     setBought((prev) => {
       const next = { ...prev, [id]: !prev[id] }
@@ -71,7 +98,15 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
     saveShopCurrency(c)
   }
 
-  const groupOrder: ShopGroupId[] = ['metal', 'building', 'fire', 'consumables']
+  const groupOrder: ShopGroupId[] = [
+    'electrical',
+    'plumbing',
+    'ceramics',
+    'metal',
+    'building',
+    'fire',
+    'consumables',
+  ]
 
   return (
     <aside
@@ -252,8 +287,11 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
       {shopping.length > 0 && (
         <section className="shopping-section" aria-label="Kupovina i troškovnik">
           <div className="panel-head shopping-head">
-            <h3>Kupovina i troškovnik</h3>
+            <h3>Kupovina i troškovnik / faktura</h3>
             <div className="currency-toggle">
+              <button type="button" className="btn" onClick={applyBihPrices} title="Najniže BiH referentne cijene">
+                BiH cijene
+              </button>
               <button
                 type="button"
                 className={`btn ${currency === 'KM' ? 'accent' : ''}`}
@@ -284,10 +322,17 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
                         <th scope="col">Stavka</th>
                         <th scope="col">Kol.</th>
                         <th scope="col">Cijena/{currency === 'EUR' ? '€' : 'KM'}</th>
+                        <th scope="col">Ukupno</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {rows.map((it) => (
+                      {rows.map((it) => {
+                        const unitP = prices[it.id]
+                        const lineTot =
+                          typeof unitP === 'number' && Number.isFinite(unitP)
+                            ? unitP * it.qty
+                            : null
+                        return (
                         <tr key={it.id} className={bought[it.id] ? 'bought' : undefined}>
                           <td>
                             <input
@@ -318,8 +363,12 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
                               aria-label={`Cijena: ${it.name}`}
                             />
                           </td>
+                          <td className="num">
+                            {lineTot != null ? formatQty(lineTot) : '—'}
+                          </td>
                         </tr>
-                      ))}
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -327,11 +376,14 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
             )
           })}
           <p className="shop-total">
-            Procijenjeni ukupni trošak:{' '}
+            Faktura / procijenjeni ukupni trošak:{' '}
             <strong>
               {formatQty(totalEstimate)} {currency === 'EUR' ? '€' : 'KM'}
             </strong>
-            <span className="mat-note"> (cijene se čuvaju lokalno)</span>
+            <span className="mat-note">
+              {' '}
+              (BiH referentne cijene · možeš mijenjati · čuva se lokalno · bez ruku/dostave)
+            </span>
           </p>
         </section>
       )}
