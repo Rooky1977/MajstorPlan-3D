@@ -66,7 +66,7 @@ export function GateFenceForm() {
             onClick={() =>
               patch({
                 sideEntrance: true,
-                sideEntranceWidthCm: p.sideEntranceWidthCm > 0 ? p.sideEntranceWidthCm : 90,
+                sideEntranceWidthCm: p.sideEntranceWidthCm > 0 ? p.sideEntranceWidthCm : 95,
               })
             }
           >
@@ -85,16 +85,17 @@ export function GateFenceForm() {
             <NumberField
               label="Širina ulaza"
               unit="cm"
-              value={p.sideEntranceWidthCm > 0 ? p.sideEntranceWidthCm : 90}
+              value={p.sideEntranceWidthCm > 0 ? p.sideEntranceWidthCm : 95}
               onChange={(v) => patch({ sideEntranceWidthCm: v })}
-              hint="Zasebni stubovi i okvir · visina = kapija"
+              hint="Zasebni stubovi, okvir, šarke, brava · visina = kapija"
               min={60}
               max={140}
             />
           </div>
         ) : (
           <p className="hint-inline" style={{ margin: 0, color: 'var(--muted)', fontSize: '0.82rem' }}>
-            Za kliznu + tekst „poseban / zaseban ulaz” parser automatski uključuje ~90 cm ulaz.
+            Za kliznu + tekst „poseban / zaseban / neovisan ulaz” parser automatski uključuje ~95 cm
+            vratanca.
           </p>
         )}
       </fieldset>

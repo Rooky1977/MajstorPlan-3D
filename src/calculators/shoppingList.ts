@@ -21,7 +21,7 @@ function classifyMaterial(m: MaterialLine, moduleId: ModuleId): ShopGroupId {
     return 'fire'
   }
   if (
-    /cijev|letva|šina|sina|točk|tock|vodilic|šark|sark|vijak|anker|nosač|nosac|rešet|reset|okov|elektro|ram|stub|ispuna|spoj|\bud\b|\bcd\b|profil/i.test(
+    /cijev|letva|šina|sina|točk|tock|vodilic|šark|sark|brava|kvak|ručic|rucic|vratanc|okov|elektro|ram|stub|ispuna|spoj|vijak|anker|nosač|nosac|rešet|reset|\bud\b|\bcd\b|profil/i.test(
       t,
     ) ||
     /šipka|sipka/i.test(m.unit)
@@ -88,6 +88,15 @@ function recommendedConsumables(moduleId: ModuleId): ShoppingItem[] {
         unit: 'kom',
         qty: 8,
         note: 'Preporučeni potrošni materijal',
+        group: 'consumables',
+        recommended: true,
+      },
+      {
+        id: 'rec-side-stops',
+        name: 'Graničnici / odbojnici za vratanca',
+        unit: 'kom',
+        qty: 2,
+        note: 'Preporučeni potrošni · poseban ulaz',
         group: 'consumables',
         recommended: true,
       },

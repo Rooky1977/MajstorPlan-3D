@@ -89,7 +89,7 @@ export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
 
   const sideOpening = Math.max(0, (geo.sideEntranceWidthCm || 0) * S)
   const sideLeafW = Math.max(0, (geo.sideEntranceLeafWidthCm || 0) * S)
-  const sideGap = post * 1.4
+  const sideGap = Math.max(post * 0.8, (geo.sideEntranceGapCm || 12) * S)
 
   const posts = useMemo(() => {
     if (geo.mode === 'sliding') {
@@ -265,6 +265,15 @@ export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
           <MortarFace />
         </mesh>
       )}
+
+      {showConcrete &&
+        geo.sideEntrance &&
+        posts.slice(geo.mainPosts ?? 2).map((sp, i) => (
+          <mesh key={`side-foot-${i}`} position={[sp.x, 0.03, 0]} receiveShadow castShadow>
+            <boxGeometry args={[Math.max(0.28, post * 3.2), 0.06, Math.max(0.28, postT * 3.2)]} />
+            <MortarFace />
+          </mesh>
+        ))}
 
       {showWheels && geo.mode === 'sliding' && (
         <mesh position={[railCenterX, 0.095, 0.14]} castShadow>

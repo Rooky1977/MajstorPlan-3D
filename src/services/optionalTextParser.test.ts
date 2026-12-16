@@ -43,8 +43,8 @@ describe('optionalTextParser', () => {
     expect(r.moduleHint).toBe('gateFence')
     expect(r.patches.gateFence?.mode).toBe('sliding')
     expect(r.patches.gateFence?.sideEntrance).toBe(true)
-    expect(r.patches.gateFence?.sideEntranceWidthCm).toBe(90)
-    expect(r.notes.some((n) => /poseban|zaseban|ulaz/i.test(n))).toBe(true)
+    expect(r.patches.gateFence?.sideEntranceWidthCm).toBe(95)
+    expect(r.notes.some((n) => /poseban|zaseban|ulaz|vratanca/i.test(n))).toBe(true)
   })
 
   it('parses zaseban / pješački ulaz width beside sliding gate', () => {

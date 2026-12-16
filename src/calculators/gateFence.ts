@@ -1,7 +1,24 @@
 import type { CutListItem, GateFenceParams, MaterialLine, ModuleResult } from '../types/project'
 import { appendConcreteBagsNote } from './concreteBags'
 import { pipeLabel, piecesPerStock, slatLabel, stocksForPieces } from './labels'
+import {
+  describeSideEntranceParams,
+  resolveSideEntrance,
+  sideEntrancePostCount,
+} from './sideEntrance'
 import { roundTo, withPurchase, withWaste } from './waste'
+
+export {
+  DEFAULT_SIDE_ENTRANCE_WIDTH_CM,
+  detectSideEntranceIntent,
+  describeSideEntranceParams,
+  effectiveSideEntranceWidthCm,
+  resolveSideEntrance,
+  sideEntranceHingeCount,
+  sideEntranceLeafWidth,
+  sideEntranceOpeningCm,
+  sideEntrancePostCount,
+} from './sideEntrance'
 
 const CLEARANCE_CM = 1.5
 const MID_GAP_CM = 1.5
@@ -53,71 +70,6 @@ function slatLength(p: GateFenceParams): number {
     return Math.max(0, p.heightCm - 2 * p.frameProfileCm)
   }
   return Math.max(0, leafWidth(p) - 2 * p.frameProfileCm)
-}
-
-/** Podrazumijevana širina posebnog / pješačkog ulaza (cm). */
-export const DEFAULT_SIDE_ENTRANCE_WIDTH_CM = 90
-
-/** true ako tekst traži poseban / zaseban / pješački / bočni ulaz uz kapiju. */
-export function detectSideEntranceIntent(text: string): boolean {
-  const t = text.toLowerCase()
-  return (
-    /poseban\s+ulaz|zaseban\s+ulaz|zasebn\w*\s+ulaz|neovisan\s+ulaz|neovisn\w*\s+ulaz/i.test(t) ||
-    /bočn\w*\s+ulaz|bocn\w*\s+ulaz|pješačk\w*\s+(?:ulaz|kapij)|pjesack\w*\s+(?:ulaz|kapij)/i.test(
-      t,
-    ) ||
-    /(?:ulaz|kapij)\w*\s+(?:za\s+)?(?:pješake|pjesake)/i.test(t) ||
-    /zasebn\w*\s+(?:pješačk\w*|pjesack\w*)\s+kapij/i.test(t)
-  )
-}
-
-export function effectiveSideEntranceWidthCm(p: GateFenceParams): number {
-  if (!p.sideEntrance) return 0
-  return p.sideEntranceWidthCm > 0 ? p.sideEntranceWidthCm : DEFAULT_SIDE_ENTRANCE_WIDTH_CM
-}
-
-/** Svijetli otvor posebnog ulaza (cm); 0 ako isključen. */
-export function sideEntranceOpeningCm(p: GateFenceParams): number {
-  return effectiveSideEntranceWidthCm(p)
-}
-
-/** Širina krila posebnog ulaza (cm). */
-export function sideEntranceLeafWidth(p: GateFenceParams): number {
-  const opening = sideEntranceOpeningCm(p)
-  if (opening <= 0) return 0
-  return Math.max(0, opening - CLEARANCE_CM * 2)
-}
-
-export function sideEntrancePostCount(p: GateFenceParams): number {
-  return p.sideEntrance ? 2 : 0
-}
-
-function sideInnerSlatCount(p: GateFenceParams): number {
-  const lw = sideEntranceLeafWidth(p)
-  if (lw <= 0) return 0
-  if (p.slatOrientation === 'vertical') {
-    const innerW = Math.max(0, lw - 2 * p.frameProfileCm)
-    const pitch = p.slatWidthCm + p.slatGapCm
-    if (pitch <= 0 || innerW <= 0) return 0
-    return Math.max(0, Math.floor((innerW + p.slatGapCm) / pitch))
-  }
-  const innerH = Math.max(0, p.heightCm - 2 * p.frameProfileCm)
-  const pitch = p.slatWidthCm + p.slatGapCm
-  if (pitch <= 0 || innerH <= 0) return 0
-  return Math.max(0, Math.floor((innerH + p.slatGapCm) / pitch))
-}
-
-function sideSlatLength(p: GateFenceParams): number {
-  if (p.slatOrientation === 'vertical') {
-    return Math.max(0, p.heightCm - 2 * p.frameProfileCm)
-  }
-  return Math.max(0, sideEntranceLeafWidth(p) - 2 * p.frameProfileCm)
-}
-
-/** Šarke na posebnom ulazu (klizna glavna nema šarki). */
-export function sideEntranceHingeCount(p: GateFenceParams): number {
-  if (!p.sideEntrance) return 0
-  return Math.max(3, p.hingeCountPerLeaf || 3)
 }
 
 export function mainPostCount(p: GateFenceParams): number {
@@ -239,7 +191,8 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
   const leaves = leafCount(p.mode)
   const posts = postCount(p)
   const mainPosts = mainPostCount(p)
-  const sidePosts = sideEntrancePostCount(p)
+  const side = resolveSideEntrance(p)
+  const sidePosts = side.posts
   const postLen = p.heightCm + (p.mode === 'sliding' ? 20 : 0) // stubovi malo više od krila
   const lw = leafWidth(p)
   const slatsPerLeaf = innerSlatCount(p)
@@ -248,13 +201,13 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
   const frameH = 2 * leaves
   const frameV = 2 * leaves
   const hinges = p.mode === 'fence' || p.mode === 'sliding' ? 0 : p.hingeCountPerLeaf * leaves
-  const sideW = sideEntranceLeafWidth(p)
-  const sideOpening = sideEntranceOpeningCm(p)
-  const sideSlats = sideInnerSlatCount(p)
-  const sideSlatLen = sideSlatLength(p)
-  const sideHinges = sideEntranceHingeCount(p)
-  const sideFrameH = p.sideEntrance ? 2 : 0
-  const sideFrameV = p.sideEntrance ? 2 : 0
+  const sideW = side.leafWidthCm
+  const sideOpening = side.openingCm
+  const sideSlats = side.slats
+  const sideSlatLen = side.slatLengthCm
+  const sideHinges = side.hinges
+  const sideFrameH = side.frameH
+  const sideFrameV = side.frameV
   const joints = jointCount(p, slatsPerLeaf, hinges, sideSlats, sideHinges)
   const railLen = effectiveRailLength(p)
   const wall = Math.max(0.5, p.wallThicknessMm)
@@ -387,11 +340,36 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
       wasteQty: 0,
       totalQty: totalHinges,
       wastePercent: 0,
-      note: p.sideEntrance
+      note: side.enabled
         ? hinges > 0
-          ? `${hinges} na krilu + ${sideHinges} na posebnom ulazu`
-          : `${sideHinges} na posebnom / pješačkom ulazu`
+          ? `${hinges} na krilu + ${sideHinges} na vratancima`
+          : `${sideHinges} na posebnom / pješačkom ulazu (vratanca)`
         : `${p.hingeCountPerLeaf} po krilu`,
+    })
+  }
+
+  if (side.enabled && side.locks > 0) {
+    materials.push({
+      id: 'side-lock',
+      name: 'Brava za pješačka vratanca',
+      unit: 'kom',
+      cleanQty: side.locks,
+      wasteQty: 0,
+      totalQty: side.locks,
+      wastePercent: 0,
+      note: 'Okov posebnog ulaza',
+    })
+  }
+  if (side.enabled && side.handles > 0) {
+    materials.push({
+      id: 'side-handle',
+      name: 'Kvaka / ručica za vratanca',
+      unit: 'kom',
+      cleanQty: side.handles,
+      wasteQty: 0,
+      totalQty: side.handles,
+      wastePercent: 0,
+      note: 'Okov posebnog ulaza',
     })
   }
 
@@ -471,36 +449,36 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
     })
   }
 
-  if (p.sideEntrance && sideW > 0) {
+  if (side.enabled && sideW > 0) {
     cutList.push(
       {
         id: 'cut-side-frame-h',
-        label: `${frameName} — ulaz horizontalni`,
+        label: `${frameName} — vratanca horizontalni`,
         lengthCm: roundTo(sideW),
         count: sideFrameH,
         fromStockCm: p.stockLengthCm,
         perStock: piecesPerStock(sideW, p.stockLengthCm),
-        note: 'Poseban / pješački ulaz',
+        note: 'Poseban / pješački ulaz (vratanca)',
       },
       {
         id: 'cut-side-frame-v',
-        label: `${frameName} — ulaz vertikalni`,
+        label: `${frameName} — vratanca vertikalni`,
         lengthCm: roundTo(p.heightCm),
         count: sideFrameV,
         fromStockCm: p.stockLengthCm,
         perStock: piecesPerStock(p.heightCm, p.stockLengthCm),
-        note: 'Poseban / pješački ulaz',
+        note: 'Poseban / pješački ulaz (vratanca)',
       },
     )
     if (sideSlats > 0) {
       cutList.push({
         id: 'cut-side-slats',
-        label: `${p.slatWidthCm <= 3 ? fillName : slatFlatName} — ulaz ispuna`,
+        label: `${p.slatWidthCm <= 3 ? fillName : slatFlatName} — vratanca ispuna`,
         lengthCm: roundTo(sideSlatLen),
         count: sideSlats,
         fromStockCm: p.stockLengthCm,
         perStock: piecesPerStock(sideSlatLen, p.stockLengthCm),
-        note: 'Poseban / pješački ulaz',
+        note: 'Poseban / pješački ulaz (vratanca)',
       })
     }
   }
@@ -524,10 +502,8 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
     `Ispuna: ${slatPieces} · stubovi: ${posts} · otpad ${p.wastePercent}%`,
     `Ram ${frameName} · ispuna ${p.slatWidthCm <= 3 ? fillName : slatFlatName}`,
   ]
-  if (p.sideEntrance) {
-    summary.push(
-      `Poseban ulaz: otvor ${roundTo(sideOpening)} × ${roundTo(p.heightCm)} cm · krilo ${roundTo(sideW)} cm · ${sidePosts} stubova · šarke ${sideHinges}`,
-    )
+  if (side.enabled) {
+    summary.push(...describeSideEntranceParams(side))
   }
 
   return {
@@ -541,12 +517,15 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
       leaves,
       posts,
       mainPosts,
-      sideEntrance: p.sideEntrance ? 1 : 0,
+      sideEntrance: side.enabled ? 1 : 0,
       sideEntranceWidthCm: roundTo(sideOpening),
       sideEntranceLeafWidthCm: roundTo(sideW),
       sideEntrancePosts: sidePosts,
       sideEntranceSlats: sideSlats,
       sideEntranceHinges: sideHinges,
+      sideEntranceLocks: side.locks,
+      sideEntranceBlockWidthCm: side.blockWidthCm,
+      sideEntranceGapCm: side.gapCm,
       clearanceCm: p.mode === 'sliding' ? 0 : CLEARANCE_CM,
       midGapCm: p.mode === 'double' ? MID_GAP_CM : 0,
       railLengthCm: roundTo(railLen),
@@ -565,8 +544,7 @@ export function gateFenceGeometry(p: GateFenceParams) {
   const leaves = leafCount(p.mode)
   const opening = openingWidth(p)
   const lw = leafWidth(p)
-  const sideOpening = sideEntranceOpeningCm(p)
-  const sideLeaf = sideEntranceLeafWidth(p)
+  const side = resolveSideEntrance(p)
   return {
     widthCm: p.widthCm,
     heightCm: p.heightCm,
@@ -592,11 +570,14 @@ export function gateFenceGeometry(p: GateFenceParams) {
     slatLengthCm: slatLength(p),
     railLengthCm: effectiveRailLength(p),
     wheelCount: Math.max(2, p.wheelCount),
-    sideEntrance: p.sideEntrance,
-    sideEntranceWidthCm: sideOpening,
-    sideEntranceLeafWidthCm: sideLeaf,
-    sideEntrancePosts: sideEntrancePostCount(p),
-    sideEntranceSlats: sideInnerSlatCount(p),
-    sideEntranceHinges: sideEntranceHingeCount(p),
+    sideEntrance: side.enabled,
+    sideEntranceWidthCm: side.openingCm,
+    sideEntranceLeafWidthCm: side.leafWidthCm,
+    sideEntrancePosts: side.posts,
+    sideEntranceSlats: side.slats,
+    sideEntranceHinges: side.hinges,
+    sideEntranceLocks: side.locks,
+    sideEntranceGapCm: side.gapCm,
+    sideEntranceBlockWidthCm: side.blockWidthCm,
   }
 }

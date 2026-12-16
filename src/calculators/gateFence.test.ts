@@ -136,7 +136,7 @@ describe('gateFence PRO calculator', () => {
       ...DEFAULT_SLIDING_GATE,
       mode: 'sliding' as const,
       sideEntrance: true,
-      sideEntranceWidthCm: 90,
+      sideEntranceWidthCm: 95,
       wastePercent: 8,
     }
     const raw = calcGateFence(p)
@@ -162,17 +162,18 @@ describe('gateFence PRO calculator', () => {
     })
     expect(raw.extras.posts).toBe(4)
     expect(raw.extras.sideEntrance).toBe(1)
-    expect(raw.extras.sideEntranceWidthCm).toBe(90)
+    expect(raw.extras.sideEntranceWidthCm).toBe(95)
     expect(raw.cutList.find((c) => c.id === 'cut-side-frame-h')).toBeTruthy()
     expect(raw.cutList.find((c) => c.id === 'cut-side-frame-v')).toBeTruthy()
     expect(raw.materials.find((m) => m.id === 'hinges')?.totalQty).toBeGreaterThanOrEqual(3)
+    expect(raw.materials.find((m) => m.id === 'side-lock')).toBeTruthy()
     const concrete = result.materials.find((m) => m.id === 'concrete')!
     expect(concrete.unit).toBe('m³')
     expect(concrete.note).toMatch(/vreća|vreca/i)
     expect(concrete.note).toMatch(/stubovi 4×/)
     const postRows = result.materials.filter((m) => /stub|80×80|80x80/i.test(m.name) && m.unit === 'šipka')
     expect(postRows.length).toBe(1)
-    expect(result.summary.some((s) => /poseban ulaz/i.test(s))).toBe(true)
+    expect(result.summary.some((s) => /poseban|vratanca|pješački/i.test(s))).toBe(true)
   })
 
   it('Cijev 20×20 ispuna: napomena nabavka = Ukupno (35×138 cm → 9 šipki)', () => {
