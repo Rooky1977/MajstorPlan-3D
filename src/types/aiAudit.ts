@@ -2,6 +2,7 @@
  * Strukturirani AI audit — samo nalazi / pretpostavke / predloženi patch-evi.
  * Količine, otpad i cijene računa deterministički kod (computeModuleResult).
  */
+import type { DrawingPlan } from './drawingPlan'
 import type {
   BathroomParams,
   ElectricalParams,
@@ -37,6 +38,8 @@ export interface AuditPatches {
    * Primijeni → SSOT manualMaterials → specifikacija + kupovina + cijena KM.
    */
   addMaterials?: ManualMaterialAdd[]
+  /** Djelomični / view-level drawingPlan unutar nalaza. */
+  drawingPlan?: DrawingPlan
 }
 
 export interface AuditFinding {
@@ -55,6 +58,11 @@ export interface AuditReport {
   provider: 'gemini' | 'groq'
   findings: AuditFinding[]
   assumptions: string[]
+  /**
+   * Glavni AI nacrt (obavezan dio odgovora).
+   * Primijeni → ProjectState.drawingPlan → renderer.
+   */
+  drawingPlan?: DrawingPlan
 }
 
 export interface AiApiKeys {

@@ -114,7 +114,7 @@ export function AiAuditPanel() {
     setAppliedNotes(notes)
     setStatus(
       appliedFindingIds.length
-        ? `Primijenjeno ${appliedFindingIds.length} patch-eva · SSOT preračunat (trase / materijal)`
+        ? `Primijenjeno ${appliedFindingIds.length} · SSOT + AI nacrt (drawingPlan) na ekranu`
         : notes.length
           ? 'Napomene sačuvane · nema parametarskih patch-eva'
           : 'Nema odabranih izmjena za primjenu',
@@ -144,8 +144,8 @@ export function AiAuditPanel() {
         <span className="badge">Gemini · Groq rezervno</span>
       </div>
       <p className="ai-audit-lead">
-        Automatska provjera (debounce) pri učitavanju projekta. Matematika lokalno. Trase, patch i
-        nedostajući materijal tek nakon „Primijeni odabrano”. Ključevi: UI localStorage &gt; .env.local.
+        AI je glavni projektant/crtač (drawingPlan). Matematika i cijene lokalno. Nacrt, trase, patch
+        i materijal tek nakon „Primijeni odabrano”. Ključevi: UI localStorage &gt; .env.local.
       </p>
 
       <label className="ai-auto-toggle">
@@ -212,7 +212,7 @@ export function AiAuditPanel() {
           className="btn"
           disabled={!report || busy}
           onClick={onApply}
-          title="Primijeni odabrane patch-eve, trase i materijal u SSOT pa preračunaj"
+          title="Primijeni patch + AI drawingPlan (glavni nacrt) u SSOT pa preračunaj"
         >
           Primijeni odabrano
         </button>
@@ -222,6 +222,13 @@ export function AiAuditPanel() {
       </div>
 
       {status ? <p className="ai-audit-status">{status}</p> : null}
+
+      {report?.drawingPlan?.views?.length ? (
+        <p className="ai-audit-status">
+          AI drawingPlan spreman: <strong>{report.drawingPlan.title}</strong> ·{' '}
+          {report.drawingPlan.views.length} pogled(a) — Primijeni ubacuje nacrt na ekran
+        </p>
+      ) : null}
 
       {report && report.findings.length > 0 && (
         <ul className="ai-audit-list">

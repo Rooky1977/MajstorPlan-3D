@@ -32,11 +32,16 @@ export function PlanPanel({ spacious = false }: Props) {
     <section className={`panel plan-panel ${spacious ? 'spacious' : ''}`.trim()}>
       <div className="panel-head">
         <h2>Plan projekta</h2>
-        <span className="badge">Katalog / inženjerski nacrt</span>
+        <span className="badge">
+          {project.drawingPlan?.views?.length
+            ? 'AI nacrt (drawingPlan)'
+            : 'Katalog / inženjerski nacrt'}
+        </span>
       </div>
       <p className="plan-hint">
-        Crno-bijeli tehnički plan sa kotama, šrafurom betona i specifikacijom — isti SSOT parametri
-        kao kalkulator i 3D.
+        {project.drawingPlan?.views?.length
+          ? 'Aktivan AI drawingPlan nakon Primijeni — elementi, trase, kote i legenda; količine/cijene lokalno.'
+          : 'Deterministički nacrt (SSOT). Pokreni AI provjeru pa Primijeni — AI postaje glavni crtač.'}
       </p>
       <div className="btn-row plan-actions">
         <button

@@ -15,6 +15,12 @@ import type {
   ProjectState,
 } from '../types/project'
 import {
+  drawingPlanHasContent,
+  drawingPlanToOverlays,
+  mergeDrawingPlans,
+  sanitizeDrawingPlan,
+} from './drawingPlan'
+import {
   mergeManualMaterialLists,
   sanitizeManualMaterials,
   seedManualMaterialPrices,
@@ -268,6 +274,7 @@ export function sanitizeAuditPatches(patches: AuditPatches | undefined): AuditPa
     ? sanitizePlanOverlays(patches.planOverlays)
     : undefined
   const addMaterials = sanitizeManualMaterials(patches.addMaterials)
+  const drawingPlan = sanitizeDrawingPlan(patches.drawingPlan)
   return {
     bathroom: sanitizeBathroom(patches.bathroom),
     electrical: sanitizeElectrical(patches.electrical),
@@ -279,6 +286,7 @@ export function sanitizeAuditPatches(patches: AuditPatches | undefined): AuditPa
         ? overlays
         : undefined,
     addMaterials: addMaterials.length ? addMaterials : undefined,
+    drawingPlan,
   }
 }
 
@@ -314,8 +322,9 @@ export function applyAuditFindings(
       p: next.painting,
       o: next.planOverlays,
       m: next.manualMaterials,
+      d: next.drawingPlan,
     })
-    const nextOverlays: PlanOverlays = clean.planOverlays
+    let nextOverlays: PlanOverlays = clean.planOverlays
       ? mergePlanOverlays(next.planOverlays ?? { routes: [], marks: [] }, clean.planOverlays)
       : (next.planOverlays ?? { routes: [], marks: [] })
     const nextMaterials = clean.addMaterials?.length
@@ -323,6 +332,12 @@ export function applyAuditFindings(
       : next.manualMaterials
     if (clean.addMaterials?.length) {
       seedManualMaterialPrices(clean.addMaterials)
+    }
+    let nextDrawing = next.drawingPlan
+    if (clean.drawingPlan) {
+      nextDrawing = mergeDrawingPlans(nextDrawing, clean.drawingPlan)
+      // Sync routes/annotations → planOverlays za kompatibilnost
+      nextOverlays = mergePlanOverlays(nextOverlays, drawingPlanToOverlays(clean.drawingPlan))
     }
     next = {
       ...next,
@@ -333,6 +348,7 @@ export function applyAuditFindings(
       painting: mergePatch(next.painting, clean.painting),
       planOverlays: nextOverlays,
       manualMaterials: nextMaterials,
+      drawingPlan: nextDrawing,
     }
     const after = JSON.stringify({
       b: next.bathroom,
@@ -342,10 +358,29 @@ export function applyAuditFindings(
       p: next.painting,
       o: next.planOverlays,
       m: next.manualMaterials,
+      d: next.drawingPlan,
     })
     if (before !== after) applied.push(f.id)
     if (f.summaryNote?.trim()) notes.push(f.summaryNote.trim())
     else if (f.title.trim()) notes.push(`AI: ${f.title.trim()}`)
+  }
+
+  // Report-level drawingPlan (glavni AI nacrt) — uvijek pri Primijeni odabranih nalaza
+  const reportPlan = sanitizeDrawingPlan(report.drawingPlan)
+  if (reportPlan && findings.length > 0) {
+    const beforeDp = JSON.stringify(next.drawingPlan)
+    next = {
+      ...next,
+      drawingPlan: mergeDrawingPlans(next.drawingPlan, reportPlan),
+      planOverlays: mergePlanOverlays(
+        next.planOverlays ?? { routes: [], marks: [] },
+        drawingPlanToOverlays(reportPlan),
+      ),
+    }
+    if (JSON.stringify(next.drawingPlan) !== beforeDp) {
+      notes.push(`AI nacrt: ${reportPlan.title || 'tehnički drawingPlan'}`)
+      if (!applied.length) applied.push('drawingPlan')
+    }
   }
 
   for (const a of report.assumptions) {
@@ -365,6 +400,7 @@ export function findingHasPatch(f: AuditFinding): boolean {
       (p.painting && Object.keys(p.painting).length) ||
       (p.planOverlays &&
         (p.planOverlays.routes.length > 0 || p.planOverlays.marks.length > 0)) ||
-      (p.addMaterials && p.addMaterials.length > 0),
+      (p.addMaterials && p.addMaterials.length > 0) ||
+      drawingPlanHasContent(p.drawingPlan),
   )
 }

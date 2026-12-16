@@ -1,3 +1,8 @@
+import type { DrawingPlan } from './drawingPlan'
+
+export type { DrawingPlan, DrawingView, DrawingElement, DrawingRoute } from './drawingPlan'
+export { EMPTY_DRAWING_PLAN } from './drawingPlan'
+
 export type ModuleId = 'gateFence' | 'fireplace' | 'painting' | 'bathroom' | 'electrical'
 
 export type GateLeafMode = 'single' | 'double' | 'fence' | 'sliding'
@@ -347,6 +352,11 @@ export interface ProjectState {
   planOverlays?: PlanOverlays
   /** AI / ručno dodate stavke materijala (whitelist Primijeni). */
   manualMaterials?: ManualMaterialAdd[]
+  /**
+   * AI glavni tehnički nacrt (drawingPlan).
+   * Primijeni odabrano → aktivan nacrt; inače fallback deterministički buildPlan.
+   */
+  drawingPlan?: DrawingPlan
 }
 
 export const DEFAULT_LAYERS: SceneLayers = {

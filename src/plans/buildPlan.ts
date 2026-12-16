@@ -23,6 +23,11 @@ import {
 } from '../calculators/gateFence'
 import { recommendGateProfiles } from '../calculators/profileRecommend'
 import type { ModuleResult, ProjectState } from '../types/project'
+import {
+  drawingPlanHasContent,
+  drawingPlanToPlanViews,
+  sanitizeDrawingPlan,
+} from '../services/drawingPlan'
 import { applyOverlaysToViews } from './planOverlays'
 import { sanitizeProjectPlan } from './sanitizePlan'
 import type { CatalogRow, PlanDimension, PlanShape, PlanView, ProjectPlan } from './types'
@@ -3379,46 +3384,72 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
 }
 
 export function buildProjectPlan(state: ProjectState, result: ModuleResult): ProjectPlan {
+  const aiPlan = sanitizeDrawingPlan(state.drawingPlan)
+  const useAiDrawing = drawingPlanHasContent(aiPlan)
+
   let views: PlanView[]
-  switch (state.moduleId) {
-    case 'gateFence':
-      views = buildGatePlan(state, result)
-      break
-    case 'fireplace':
-      views = buildFireplacePlan(state)
-      break
-    case 'painting':
-      views = buildPaintingPlan(state, result)
-      break
-    case 'bathroom':
-      views = buildBathroomPlan(state, result)
-      break
-    case 'electrical':
-      views = buildElectricalPlan(state, result)
-      break
-    default: {
-      const _exhaustive: never = state.moduleId
-      views = _exhaustive
+  if (useAiDrawing && aiPlan) {
+    // AI je glavni crtač — drawingPlan je aktivan nacrt nakon Primijeni
+    views = drawingPlanToPlanViews(aiPlan)
+  } else {
+    switch (state.moduleId) {
+      case 'gateFence':
+        views = buildGatePlan(state, result)
+        break
+      case 'fireplace':
+        views = buildFireplacePlan(state)
+        break
+      case 'painting':
+        views = buildPaintingPlan(state, result)
+        break
+      case 'bathroom':
+        views = buildBathroomPlan(state, result)
+        break
+      case 'electrical':
+        views = buildElectricalPlan(state, result)
+        break
+      default: {
+        const _exhaustive: never = state.moduleId
+        views = _exhaustive
+      }
     }
   }
 
   const paramNotes =
     state.moduleId === 'gateFence' ? buildGateParamRows(state) : result.summary.slice(0, 6)
   const catalog = buildCatalogData(state, result)
-  const viewsWithOverlays = applyOverlaysToViews(views, state.planOverlays)
+  // AI drawingPlan već sadrži trase; overlays samo kao dopuna / fallback put
+  const viewsWithOverlays = useAiDrawing
+    ? views
+    : applyOverlaysToViews(views, state.planOverlays)
+
+  const aiNotes = useAiDrawing
+    ? [
+        `AI nacrt: ${aiPlan!.title}`,
+        ...(aiPlan!.notes ?? []).slice(0, 4),
+      ]
+    : []
 
   return sanitizeProjectPlan({
     projectName: state.name,
     moduleId: state.moduleId,
     moduleLabel: moduleLabel(state.moduleId),
     generatedAt: state.updatedAt,
-    summary: [...paramNotes, ...result.summary.filter((s) => !paramNotes.includes(s))],
+    summary: [
+      ...aiNotes,
+      ...paramNotes,
+      ...result.summary.filter((s) => !paramNotes.includes(s) && !aiNotes.includes(s)),
+    ],
     materials: result.materials,
     cutList: result.cutList,
     views: viewsWithOverlays,
-    scaleNote: 'kote u cm · tehnički katalog / inženjerski nacrt · SSOT parametri',
+    scaleNote: useAiDrawing
+      ? 'AI drawingPlan · kote u cm · fit-to-box · matematika lokalno (SSOT)'
+      : 'kote u cm · tehnički katalog / inženjerski nacrt · SSOT parametri',
     catalogHeaders: catalog.headers,
     catalogRows: catalog.rows,
-    heroCaption: catalog.heroCaption,
+    heroCaption: useAiDrawing
+      ? `AI NACRT — ${aiPlan!.title}`
+      : catalog.heroCaption,
   })
 }
