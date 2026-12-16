@@ -105,16 +105,22 @@ export function AiAuditPanel() {
 
   function onApply() {
     if (!report) return
+    // Svježi snapshot iz store-a — ne koristi zatvoreni/stari result iz rendera
+    const live = useProjectStore.getState().project
     const { project: next, appliedFindingIds, notes } = applyAuditFindings(
-      project,
+      live,
       report,
       selectedIds,
     )
+    // replaceProject → touch + derive(computeModuleResult) → osvježi plan/spec/export
     replaceProject(next)
+    const after = useProjectStore.getState()
     setAppliedNotes(notes)
+    const matN = after.result.materials.length
+    const hasDrawing = Boolean(after.project.drawingPlan?.views?.length)
     setStatus(
       appliedFindingIds.length
-        ? `Primijenjeno ${appliedFindingIds.length} · SSOT + AI nacrt (drawingPlan) na ekranu`
+        ? `Primijenjeno ${appliedFindingIds.length} · preračunato (${matN} stavki)${hasDrawing ? ' · AI nacrt aktivan' : ''}`
         : notes.length
           ? 'Napomene sačuvane · nema parametarskih patch-eva'
           : 'Nema odabranih izmjena za primjenu',
@@ -246,9 +252,16 @@ export function AiAuditPanel() {
                 <span className="ai-finding-meta">
                   {f.severity} · {f.category}
                   {findingHasPatch(f) ? ' · patch' : ''}
+                  {f.category === 'code_bug' && f.codeTarget ? ` · ${f.codeTarget}` : ''}
                 </span>
               </label>
               <p>{f.detail}</p>
+              {f.category === 'code_bug' ? (
+                <p className="ai-finding-code">
+                  Code bug — ispravka u lokalnom kodu
+                  {f.codeTarget ? `: ${f.codeTarget}` : ''} (ne patch-uje se količina/cijena)
+                </p>
+              ) : null}
             </li>
           ))}
         </ul>

@@ -98,6 +98,8 @@ const GATE_KEYS = new Set<keyof GateFenceParams>([
   'stripWidthCm',
   'stripDepthCm',
   'postEmbedDepthCm',
+  'postFootingWidthCm',
+  'postFootingLengthCm',
   'sideEntrance',
   'sideEntranceWidthCm',
   'railLengthCm',

@@ -1511,6 +1511,13 @@ textarea {
   white-space: normal;
 }
 
+.ai-finding-code {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  color: #9a3412;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 .ai-audit-assumptions li,
 .ai-audit-applied li {
   font-size: 0.84rem;

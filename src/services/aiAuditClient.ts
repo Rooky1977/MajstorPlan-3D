@@ -2,9 +2,13 @@
  * AI audit klijent — Gemini (free) + Groq fallback.
  * Vraća samo strukturirani JSON nalaza. Matematika ostaje u computeModuleResult.
  */
-import type { AuditCategory, AuditFinding, AuditReport, AuditSeverity } from '../types/aiAudit'
+import type { AuditCategory, AuditFinding, AuditPatches, AuditReport, AuditSeverity } from '../types/aiAudit'
 import type { ModuleResult, ProjectState } from '../types/project'
 import { resolveAiApiKeys } from './aiKeysStorage'
+import {
+  AUDIT_PATCH_WHITELIST,
+  buildAuditCalcSnapshot,
+} from './auditCalcSnapshot'
 import { sanitizeDrawingPlan } from './drawingPlan'
 
 const SEVERITIES: AuditSeverity[] = ['error', 'warn', 'info']
@@ -16,16 +20,17 @@ const CATEGORIES: AuditCategory[] = [
   'finish',
   'consistency',
   'general',
+  'code_bug',
 ]
 
 /** Sistemska uputstva — AI glavni projektant/crtač; matematika u lokalnom kodu. */
 export const AI_AUDIT_SYSTEM = `Ti si GLAVNI majstorski projektant i crtač tehničkog nacrta za BiH (KM).
-Zadatak: (1) nalazi/greške/nedostajuće stavke + whitelist patch + addMaterials; (2) OBAVEZNO generiši strukturirani drawingPlan (glavni nacrt).
-ZABRANJENO: računati otpad, packing šipki, zbirove troškovnika ili ukupne cijene — to radi lokalni deterministički kod (computeModuleResult / bihPrices).
-DOZVOLJENO u patches.addMaterials: qty (kom/komplet) + unitPriceKm (najpovoljnija BiH referentna ili 0).
-drawingPlan: ti vodiš nacrt (elementi, trase, kote, napomene) u cm — renderer ga iscrtava nakon Primijeni.
-Fokus: najpovoljnija tehnički ispravna opcija SAMO MATERIJAL (BiH KM), bez kompromisa za sigurnost, pad odvoda, hidro, nosivost, vatrootpornost.
-Gdje fali kota/podatak: usvoji logičnu pretpostavku u assumptions + summaryNote.
+Zadatak: (1) nađi greške/neusaglašenosti/nedostatke između parametara, nacrta i IZRAČUNATIH vrijednosti (calcSnapshot); (2) UZ SVAKI ispravljiv nalaz ODMAH daj konkretan whitelist patch (polje patches ili patch); (3) OBAVEZNO generiši drawingPlan.
+PRAVILO PATCH: ako se greška može ispraviti SSOT parametrom, okovom, trasom ili addMaterials — NE ostavljaj samo tekst; pošalji patches.
+Ako je greška očigledno u FORMULI koda (pogrešan zbir/jedinica/packing) — category "code_bug", codeTarget = tačan naziv funkcije/polja (npr. "gateFence.concreteVolumeM3"); NEMOJ patch-ovati količine/cijene.
+ZABRANJENO: računati otpad, packing šipki, zbirove troškovnika ili ukupne cijene — to radi lokalni computeModuleResult / bihPrices.
+DOZVOLJENO u patches.addMaterials: qty + unitPriceKm (BiH referent ili 0).
+Fokus: najpovoljnija tehnički ispravna opcija SAMO MATERIJAL (BiH KM).
 Odgovor: ISKLJUČIVO validan JSON (bez markdown).`
 
 const VIEW_HINTS: Record<string, string> = {
@@ -37,27 +42,6 @@ const VIEW_HINTS: Record<string, string> = {
 }
 
 export function buildAuditPrompt(project: ProjectState, result: ModuleResult): string {
-  const materials = result.materials.map((m) => ({
-    id: m.id,
-    name: m.name,
-    unit: m.unit,
-    clean: m.cleanQty,
-    waste: m.wasteQty,
-    total: m.totalQty,
-  }))
-  const shopping = (result.shoppingList ?? []).map((s) => ({
-    id: s.id,
-    name: s.name,
-    unit: s.unit,
-    qty: s.qty,
-    group: s.group,
-  }))
-  const warnings = (result.warnings ?? []).map((w) => ({
-    id: w.id,
-    severity: w.severity,
-    message: w.message,
-  }))
-
   const slice =
     project.moduleId === 'bathroom'
       ? project.bathroom
@@ -69,96 +53,98 @@ export function buildAuditPrompt(project: ProjectState, result: ModuleResult): s
             ? project.painting
             : project.gateFence
 
+  const calcSnapshot = buildAuditCalcSnapshot(project, result)
   const overlays = project.planOverlays ?? { routes: [], marks: [] }
   const manuals = project.manualMaterials ?? []
   const activeDrawing = project.drawingPlan
     ? { title: project.drawingPlan.title, views: project.drawingPlan.views?.length ?? 0 }
     : null
   const viewHint = VIEW_HINTS[project.moduleId] ?? 'plan'
+  const whitelist =
+    AUDIT_PATCH_WHITELIST[project.moduleId] ?? AUDIT_PATCH_WHITELIST.gateFence
 
   return `${AI_AUDIT_SYSTEM}
 
 Modul: ${project.moduleId}
 Naziv: ${project.name}
 View id-jevi (hint): ${viewHint}
-Parametri (SSOT): ${JSON.stringify(slice)}
-Sažetak: ${JSON.stringify(result.summary)}
-Materijal (već u SSOT): ${JSON.stringify(materials)}
-Kupovina: ${JSON.stringify(shopping)}
-Postojeća upozorenja: ${JSON.stringify(warnings)}
+Parametri (SSOT ulaz): ${JSON.stringify(slice)}
+Whitelist patch ključevi (${project.moduleId}): ${JSON.stringify(whitelist)}
++ planOverlays, addMaterials, drawingPlan
+
+IZRAČUNATO (computeModuleResult — usporedi s ulazom/nacrtom):
+${JSON.stringify(calcSnapshot)}
+
 Već primijenjene trase/oznake: ${JSON.stringify(overlays)}
 Već dodate AI/ručne stavke: ${JSON.stringify(manuals)}
 Aktivan drawingPlan: ${JSON.stringify(activeDrawing)}
 
-CHECKLISTA nalaza + OBAVEZAN drawingPlan (ti si glavni crtač):
-
-VODA/ODVOD: trase coldWater/hotWater/drain (HV/TV/odvod) u drawingPlan.routes (pad 1,5–2%, strelica); ventili/sifoni u elements/annotations + addMaterials.
-STRUJA: GRO, trase electrical (PP-Y), prekidači/utičnice/IP44/PE u drawingPlan + addMaterials.
-BRAVARIJA: stubovi, krila, okovi (brava/zasun/graničnik), stopa/ukop u drawingPlan.elements + dimensions.
-Koordinate u cm; viewMode: tlocrt|izgled|presjek|sema|detalj.
+PRAVILO NALAZA:
+- Greška/nedostatak koji se može ispraviti stanjem → OBAVEZNO "patches" (ili alias "patch") s dozvoljenim ključevima.
+- Primjeri: plitak ukop → gateFence.postEmbedDepthCm; fali brava → addMaterials; fali trasa → planOverlays/drawingPlan.routes.
+- Neslaganje clean+waste vs total / pogrešna jedinica u formuli → category "code_bug" + codeTarget (bez qty patcha).
+- drawingPlan: ≥1 view (elements + dimensions).
 
 JSON shema:
 {
   "version": 1,
   "findings": [
     {
-      "id": "string-unique",
-      "severity": "error"|"warn"|"info",
-      "category": "plumbing"|"electrical"|"structure"|"fire"|"finish"|"consistency"|"general",
-      "title": "kratko",
-      "detail": "objašnjenje",
-      "summaryNote": "opciono",
-      "patches": {
-        "bathroom": {},
-        "electrical": {},
-        "fireplace": {},
-        "gateFence": {},
-        "painting": {},
-        "planOverlays": {},
+      "id": "embed-fix",
+      "severity": "error",
+      "category": "structure",
+      "title": "Ukop stuba prenizak",
+      "detail": "Preporuka ≥60–80 cm",
+      "summaryNote": "Ukop podešen na 80 cm",
+      "patches": { "gateFence": { "postEmbedDepthCm": 80, "postFootingWidthCm": 40 } }
+    },
+    {
+      "id": "miss-lock",
+      "severity": "warn",
+      "category": "structure",
+      "title": "Nedostaje brava",
+      "detail": "Dodaj bravu",
+      "patch": {
         "addMaterials": [
           { "id": "ai-lock", "name": "Brava", "unit": "kom", "qty": 1, "unitPriceKm": 25, "group": "metal" }
         ]
       }
+    },
+    {
+      "id": "bug-vol",
+      "severity": "error",
+      "category": "code_bug",
+      "title": "Sumnja na formulu betona",
+      "detail": "Zapremina ne odgovara stopi×ukop×stubovi",
+      "codeTarget": "gateFence.concreteVolumeM3"
     }
   ],
   "assumptions": ["…"],
   "drawingPlan": {
     "version": 1,
-    "title": "Tehnički nacrt — kratki naziv",
-    "legend": ["HV puna", "TV isprekidana", "Odvod + pad %"],
-    "notes": ["najpovoljnija ispravna opcija · samo materijal"],
+    "title": "Tehnički nacrt",
+    "legend": ["HV", "TV", "Odvod"],
+    "notes": ["samo materijal · najpovoljnija ispravna"],
     "views": [
       {
         "id": "main",
         "title": "1 — Tlocrt / izgled",
         "viewMode": "tlocrt",
         "elements": [
-          { "id": "wall-1", "kind": "wall", "x": 0, "y": 0, "w": 300, "h": 12, "label": "Zid" },
-          { "id": "post-l", "kind": "post", "x": 0, "y": 0, "w": 8, "h": 8, "hatch": "steel" },
-          { "id": "foot", "kind": "foundation", "x": -16, "y": -80, "w": 40, "h": 80, "hatch": "concrete", "label": "Stopa" }
+          { "id": "wall-1", "kind": "wall", "x": 0, "y": 0, "w": 300, "h": 12, "label": "Zid" }
         ],
         "routes": [
-          {
-            "id": "drain-1",
-            "kind": "drain",
-            "points": [{"x": 40, "y": 20}, {"x": 120, "y": 80}],
-            "label": "ODVOD Ø110",
-            "fallPercent": 1.5
-          }
+          { "id": "drain-1", "kind": "drain", "points": [{"x":40,"y":20},{"x":120,"y":80}], "fallPercent": 1.5, "label": "ODVOD" }
         ],
         "dimensions": [
-          { "id": "d-w", "orientation": "h", "x1": 0, "y1": 0, "x2": 300, "y2": 0, "offset": -36, "valueCm": 300, "label": "Širina" },
-          { "id": "d-embed", "orientation": "v", "x1": -16, "y1": -80, "x2": -16, "y2": 0, "offset": -32, "valueCm": 80, "label": "Ukop" }
+          { "id": "d-w", "orientation": "h", "x1": 0, "y1": 0, "x2": 300, "y2": 0, "offset": -36, "valueCm": 300, "label": "Širina" }
         ],
-        "annotations": [
-          { "id": "a1", "x": 10, "y": 10, "text": "±0,00 teren", "kind": "note" }
-        ]
+        "annotations": [{ "id": "a1", "x": 10, "y": 10, "text": "±0,00", "kind": "note" }]
       }
     ]
   }
 }
-OBavezno: drawingPlan s ≥1 view (elements + dimensions). Primijeni → aktivan nacrt na ekranu.
-patches: SSOT + planOverlays + addMaterials. Nemoj packing/otpad/zbirove cijena.`
+Primijeni odabrano → SSOT + computeModuleResult + osvježen nacrt/spec. Nemoj packing/otpad/zbirove cijena.`
 }
 
 function extractJsonObject(text: string): unknown {
@@ -197,8 +183,24 @@ function asFinding(raw: unknown, index: number): AuditFinding | null {
   if (typeof o.summaryNote === 'string' && o.summaryNote.trim()) {
     finding.summaryNote = o.summaryNote.trim()
   }
-  if (typeof o.patches === 'object' && o.patches !== null) {
-    finding.patches = o.patches as AuditFinding['patches']
+  // AI može slati "patches" ili alias "patch"
+  const patchRaw =
+    typeof o.patches === 'object' && o.patches !== null
+      ? o.patches
+      : typeof o.patch === 'object' && o.patch !== null
+        ? o.patch
+        : null
+  if (patchRaw) {
+    finding.patches = patchRaw as AuditPatches
+  }
+  if (typeof o.codeTarget === 'string' && o.codeTarget.trim()) {
+    finding.codeTarget = o.codeTarget.trim().slice(0, 160)
+  } else if (category === 'code_bug' && !finding.codeTarget) {
+    // Pokušaj izvući iz detail/title ako AI zaboravi polje
+    const hint = `${title} ${detail}`.match(
+      /\b([a-zA-Z][\w.]{2,80}(?:Volume|Qty|Count|Length|Depth|Width|Bars|Purchase)[\w.]*)\b/,
+    )
+    if (hint) finding.codeTarget = hint[1]
   }
   return finding
 }

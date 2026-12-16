@@ -23,6 +23,8 @@ export type AuditCategory =
   | 'finish'
   | 'consistency'
   | 'general'
+  /** Greška u formuli/jedinici lokalnog koda — ne patch-uj količine; navedi codeTarget. */
+  | 'code_bug'
 
 /** Sigurni djelomični patch — samo poznata SSOT polja (whitelist u apply). */
 export interface AuditPatches {
@@ -50,7 +52,16 @@ export interface AuditFinding {
   detail: string
   /** Napomena za sažetak projekta (tekst, ne količina). */
   summaryNote?: string
+  /**
+   * Whitelist patch (parametri / trase / materijal / drawingPlan).
+   * AI JSON može slati i kao `patch` — parser normalizuje u `patches`.
+   */
   patches?: AuditPatches
+  /**
+   * Samo za category=code_bug: tačan naziv funkcije/polja u kodu
+   * (npr. "gateFence.concreteVolumeM3", "validateResult.roundPurchase").
+   */
+  codeTarget?: string
 }
 
 export interface AuditReport {
