@@ -490,19 +490,24 @@ export interface ElecOpening {
   swing?: 1 | -1
 }
 
+export interface ElecPartition {
+  id: string
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+}
+
 export interface ElectricalFloorLayout {
   mode: 'apartment' | 'single'
   outerWCm: number
   outerHCm: number
   wallCm: number
   rooms: ElecRoom[]
+  partitions: ElecPartition[]
   devices: ElecDevice[]
   openings: ElecOpening[]
   panelModules: number
-}
-
-function roomCenter(r: ElecRoom): { x: number; y: number } {
-  return { x: r.xCm + r.wCm / 2, y: r.yCm + r.hCm / 2 }
 }
 
 /** CAD tlocrt: stan (primjer) ili jedna prostorija — tačke bez trasa kablova. */
@@ -544,27 +549,39 @@ export function resolveElectricalFloorLayout(p: ElectricalParams): ElectricalFlo
     })
   }
 
-  // Stan — raspored kao na CAD primjeru (RADNA / DNEVNI / KUHINJA / WC / ULAZ)
-  const wallCm = 10
+  // Stan — CAD primjer: RADNA / DNEVNI (L) / KUHINJA / WC / ULAZ + GRO
+  const wallCm = 12
+  const innerW = 640
+  const innerH = 540
   const rooms: ElecRoom[] = [
-    { id: 'radna', label: 'RADNA SOBA', xCm: 0, yCm: 0, wCm: 210, hCm: 230 },
-    { id: 'dnevni-top', label: '', xCm: 210, yCm: 0, wCm: 220, hCm: 230 },
-    { id: 'kuhinja', label: 'KUHINJA', xCm: 430, yCm: 0, wCm: 260, hCm: 260 },
-    { id: 'dnevni', label: 'DNEVNI BORAVAK', xCm: 0, yCm: 230, wCm: 430, hCm: 270 },
-    { id: 'wc', label: 'WC', xCm: 0, yCm: 500, wCm: 170, hCm: 140 },
-    { id: 'ulaz', label: 'ULAZ', xCm: 170, yCm: 500, wCm: 260, hCm: 140 },
-    { id: 'ostava', label: 'OSTAVA', xCm: 430, yCm: 260, wCm: 260, hCm: 380 },
+    { id: 'radna', label: 'RADNA SOBA', xCm: 0, yCm: 0, wCm: 200, hCm: 210 },
+    { id: 'dnevni-top', label: '', xCm: 200, yCm: 0, wCm: 220, hCm: 210 },
+    { id: 'kuhinja', label: 'KUHINJA', xCm: 420, yCm: 0, wCm: 220, hCm: 260 },
+    { id: 'dnevni', label: 'DNEVNI BORAVAK', xCm: 0, yCm: 210, wCm: 420, hCm: 210 },
+    { id: 'wc', label: 'WC', xCm: 0, yCm: 420, wCm: 160, hCm: 120 },
+    { id: 'ulaz', label: 'ULAZ', xCm: 160, yCm: 420, wCm: 260, hCm: 120 },
+    { id: 'hodnik', label: '', xCm: 420, yCm: 260, wCm: 220, hCm: 280 },
   ]
-  const outerWCm = 690
-  const outerHCm = 640
+  const partitions: ElecPartition[] = [
+    { id: 'p-radna-e', x1: 200, y1: 0, x2: 200, y2: 210 },
+    { id: 'p-kuhinja-w', x1: 420, y1: 0, x2: 420, y2: 420 },
+    { id: 'p-radna-s', x1: 0, y1: 210, x2: 420, y2: 210 },
+    { id: 'p-kuhinja-s', x1: 420, y1: 260, x2: 640, y2: 260 },
+    { id: 'p-wc-n', x1: 0, y1: 420, x2: 420, y2: 420 },
+    { id: 'p-wc-e', x1: 160, y1: 420, x2: 160, y2: 540 },
+    { id: 'p-ulaz-e', x1: 420, y1: 420, x2: 420, y2: 540 },
+  ]
+  const outerWCm = innerW + wallCm * 2
+  const outerHCm = innerH + wallCm * 2
   const openingsRaw: ElecOpening[] = [
-    { id: 'door-ulaz', kind: 'door', xCm: 220, yCm: 640, wCm: 90, wall: 's', swing: 1 },
-    { id: 'door-wc', kind: 'door', xCm: 170, yCm: 520, wCm: 70, wall: 'e', swing: -1 },
-    { id: 'door-radna', kind: 'door', xCm: 210, yCm: 160, wCm: 80, wall: 'e', swing: 1 },
-    { id: 'door-kuhinja', kind: 'door', xCm: 430, yCm: 180, wCm: 80, wall: 'w', swing: 1 },
-    { id: 'win-radna', kind: 'window', xCm: 40, yCm: 0, wCm: 120, wall: 'n' },
-    { id: 'win-dnevni-s', kind: 'window', xCm: 250, yCm: 500, wCm: 140, wall: 's' },
-    { id: 'win-kuhinja', kind: 'window', xCm: 480, yCm: 0, wCm: 140, wall: 'n' },
+    { id: 'door-ulaz', kind: 'door', xCm: 220, yCm: innerH, wCm: 90, wall: 's', swing: 1 },
+    { id: 'door-wc', kind: 'door', xCm: 160, yCm: 440, wCm: 70, wall: 'e', swing: -1 },
+    { id: 'door-radna', kind: 'door', xCm: 200, yCm: 140, wCm: 80, wall: 'e', swing: 1 },
+    { id: 'door-kuhinja', kind: 'door', xCm: 420, yCm: 160, wCm: 80, wall: 'w', swing: 1 },
+    { id: 'win-radna', kind: 'window', xCm: 40, yCm: 0, wCm: 110, wall: 'n' },
+    { id: 'win-dnevni-n', kind: 'window', xCm: 250, yCm: 0, wCm: 120, wall: 'n' },
+    { id: 'win-kuhinja', kind: 'window', xCm: 470, yCm: 0, wCm: 120, wall: 'n' },
+    { id: 'win-dnevni-w', kind: 'window', xCm: 0, yCm: 280, wCm: 100, wall: 'w' },
   ]
   const openings = openingsRaw.filter((o) => o.wCm > 0)
 
@@ -577,6 +594,7 @@ export function resolveElectricalFloorLayout(p: ElectricalParams): ElectricalFlo
     label: string,
     roomId: string,
     wall?: ElecWall,
+    catalogNo?: number,
   ) => {
     devices.push({
       id: `dev-${kind}-${devices.length}`,
@@ -584,96 +602,96 @@ export function resolveElectricalFloorLayout(p: ElectricalParams): ElectricalFlo
       xCm,
       yCm,
       wall,
-      catalogNo: cat++,
+      catalogNo: catalogNo ?? cat++,
       label,
       roomId,
     })
+    if (catalogNo != null) cat = Math.max(cat, catalogNo + 1)
   }
 
-  // GRO u ulazu
-  push('panel', 200, 560, `GRO ${circ.panelModules}`, 'ulaz', 'w')
+  // GRO — crni ormar u ULAZ (kao na slici)
+  push('panel', 185, 480, 'GRO', 'ulaz', 'w', 1)
 
-  const lightRooms = rooms.filter((r) => r.id !== 'dnevni-top' && r.id !== 'ostava')
+  // Rasvjeta po prostorijama (○× + broj)
+  const lightTargets: Array<{ roomId: string; x: number; y: number; no: number }> = [
+    { roomId: 'radna', x: 100, y: 105, no: 4 },
+    { roomId: 'dnevni', x: 210, y: 310, no: 12 },
+    { roomId: 'kuhinja', x: 530, y: 130, no: 6 },
+    { roomId: 'wc', x: 80, y: 475, no: 2 },
+    { roomId: 'ulaz', x: 290, y: 475, no: 8 },
+  ]
   const lightCount = Math.max(1, Math.round(p.lights))
-  for (let i = 0; i < lightCount; i++) {
-    const r = lightRooms[i % lightRooms.length]!
-    const c = roomCenter(r)
-    const ox = (i % 3) * 28 - 28
-    const oy = Math.floor(i / lightRooms.length) * 36
-    push('light', c.x + ox, Math.min(r.yCm + r.hCm - 40, c.y + oy), 'Rasvjeta', r.id)
+  for (let i = 0; i < lightCount && i < lightTargets.length; i++) {
+    const t = lightTargets[i]!
+    push('light', t.x, t.y, 'Rasvjeta', t.roomId, undefined, t.no)
   }
 
+  // Prekidači uz vrata
   const swSimple = Math.max(0, Math.round(p.switchesSimple))
   const swSeries = Math.max(0, Math.round(p.switchesSeries))
-  const swAlt = Math.max(0, Math.round(p.switchesAlternating))
-  const switchSlots: Array<{ x: number; y: number; roomId: string; wall: ElecWall }> = [
-    { x: 300, y: 560, roomId: 'ulaz', wall: 'n' },
-    { x: 150, y: 540, roomId: 'wc', wall: 'e' },
-    { x: 200, y: 200, roomId: 'radna', wall: 'e' },
-    { x: 440, y: 200, roomId: 'kuhinja', wall: 'w' },
-    { x: 100, y: 280, roomId: 'dnevni', wall: 'n' },
-    { x: 380, y: 280, roomId: 'dnevni', wall: 'n' },
+  const switchSlots: Array<{ x: number; y: number; roomId: string; wall: ElecWall; no: number }> = [
+    { x: 250, y: 500, roomId: 'ulaz', wall: 'n', no: 1 },
+    { x: 145, y: 460, roomId: 'wc', wall: 'e', no: 3 },
+    { x: 195, y: 160, roomId: 'radna', wall: 'e', no: 5 },
+    { x: 430, y: 175, roomId: 'kuhinja', wall: 'w', no: 7 },
+    { x: 80, y: 230, roomId: 'dnevni', wall: 'n', no: 9 },
+    { x: 360, y: 230, roomId: 'dnevni', wall: 'n', no: 11 },
   ]
   let si = 0
   for (let i = 0; i < swSimple; i++) {
     const s = switchSlots[si++ % switchSlots.length]!
-    push('switch', s.x, s.y, 'Prekidač', s.roomId, s.wall)
+    push('switch', s.x, s.y, 'Prekidač', s.roomId, s.wall, s.no)
   }
   for (let i = 0; i < swSeries; i++) {
     const s = switchSlots[si++ % switchSlots.length]!
-    push('switchSeries', s.x + 14, s.y, 'Serijski prekidač', s.roomId, s.wall)
-  }
-  for (let i = 0; i < swAlt; i++) {
-    const s = switchSlots[si++ % switchSlots.length]!
-    push('switch', s.x + 8, s.y + 10, 'Naizmjenični', s.roomId, s.wall)
+    push('switchSeries', s.x + 10, s.y, 'Serijski prekidač', s.roomId, s.wall, s.no + 1)
   }
 
+  // Utičnice uz zidove
   const sockN = Math.max(0, Math.round(p.socketsNormal))
-  const sockSlots: Array<{ x: number; y: number; roomId: string; wall: ElecWall }> = [
-    { x: 40, y: 100, roomId: 'radna', wall: 'w' },
-    { x: 40, y: 180, roomId: 'radna', wall: 'w' },
-    { x: 160, y: 40, roomId: 'radna', wall: 'n' },
-    { x: 40, y: 320, roomId: 'dnevni', wall: 'w' },
-    { x: 40, y: 400, roomId: 'dnevni', wall: 'w' },
-    { x: 200, y: 480, roomId: 'dnevni', wall: 's' },
-    { x: 320, y: 480, roomId: 'dnevni', wall: 's' },
-    { x: 400, y: 320, roomId: 'dnevni', wall: 'e' },
-    { x: 480, y: 80, roomId: 'kuhinja', wall: 'n' },
-    { x: 660, y: 120, roomId: 'kuhinja', wall: 'e' },
-    { x: 80, y: 560, roomId: 'wc', wall: 'w' },
-    { x: 300, y: 620, roomId: 'ulaz', wall: 's' },
+  const sockSlots: Array<{ x: number; y: number; roomId: string; wall: ElecWall; no: number }> = [
+    { x: 12, y: 90, roomId: 'radna', wall: 'w', no: 17 },
+    { x: 12, y: 160, roomId: 'radna', wall: 'w', no: 17 },
+    { x: 140, y: 12, roomId: 'radna', wall: 'n', no: 17 },
+    { x: 12, y: 280, roomId: 'dnevni', wall: 'w', no: 17 },
+    { x: 12, y: 360, roomId: 'dnevni', wall: 'w', no: 17 },
+    { x: 180, y: 408, roomId: 'dnevni', wall: 's', no: 17 },
+    { x: 300, y: 408, roomId: 'dnevni', wall: 's', no: 17 },
+    { x: 408, y: 300, roomId: 'dnevni', wall: 'e', no: 17 },
+    { x: 500, y: 12, roomId: 'kuhinja', wall: 'n', no: 17 },
+    { x: 628, y: 100, roomId: 'kuhinja', wall: 'e', no: 17 },
+    { x: 12, y: 480, roomId: 'wc', wall: 'w', no: 17 },
+    { x: 280, y: 528, roomId: 'ulaz', wall: 's', no: 17 },
   ]
   for (let i = 0; i < sockN; i++) {
     const s = sockSlots[i % sockSlots.length]!
-    const row = Math.floor(i / sockSlots.length)
-    push('socket', s.x + row * 12, s.y + row * 8, 'Utičnica', s.roomId, s.wall)
+    push('socket', s.x, s.y, 'Utičnica', s.roomId, s.wall, s.no)
   }
 
   const multi = Math.max(0, Math.round(p.socketsMulti))
   for (let i = 0; i < multi; i++) {
-    const baseX = 500 + (i % 2) * 50
-    const baseY = 200 + Math.floor(i / 2) * 40
-    push('socketMulti', baseX, baseY, 'Višestruka utičnica', 'kuhinja', 'e')
+    push('socketMulti', 620, 160 + i * 45, 'Višestruka utičnica', 'kuhinja', 'e', 17)
   }
 
   const ip44 = Math.max(0, Math.round(p.socketsIp44))
   for (let i = 0; i < ip44; i++) {
-    if (i % 2 === 0) push('socketIp44', 100 + i * 20, 580, 'IP44', 'wc', 's')
-    else push('socketIp44', 520 + i * 18, 240, 'IP44', 'kuhinja', 's')
+    if (i % 2 === 0) push('socketIp44', 70 + i * 18, 528, 'IP44', 'wc', 's', 15)
+    else push('socketIp44', 500 + i * 16, 248, 'IP44', 'kuhinja', 's', 15)
   }
 
-  const dedicated: Array<{ on: boolean; label: string; x: number; y: number; roomId: string }> = [
-    { on: p.boiler, label: 'Bojler', x: 120, y: 620, roomId: 'wc' },
-    { on: p.washingMachine, label: 'Veš mašina', x: 60, y: 600, roomId: 'wc' },
-    { on: p.oven, label: 'Pećnica', x: 560, y: 180, roomId: 'kuhinja' },
-    { on: p.induction3ph, label: 'Indukcija 3f', x: 600, y: 100, roomId: 'kuhinja' },
-    { on: p.acUnit, label: 'Klima', x: 380, y: 40, roomId: 'dnevni-top' },
-    { on: p.dryer, label: 'Sušilica', x: 140, y: 620, roomId: 'wc' },
-    { on: p.floorHeating, label: 'Podno grijanje', x: 250, y: 350, roomId: 'dnevni' },
-  ]
+  const dedicated: Array<{ on: boolean; label: string; x: number; y: number; roomId: string; no: number }> =
+    [
+      { on: p.boiler, label: 'Bojler', x: 100, y: 520, roomId: 'wc', no: 20 },
+      { on: p.washingMachine, label: 'Veš mašina', x: 50, y: 500, roomId: 'wc', no: 21 },
+      { on: p.oven, label: 'Pećnica', x: 540, y: 200, roomId: 'kuhinja', no: 22 },
+      { on: p.induction3ph, label: 'Indukcija 3f', x: 580, y: 80, roomId: 'kuhinja', no: 23 },
+      { on: p.acUnit, label: 'Klima', x: 310, y: 40, roomId: 'dnevni-top', no: 24 },
+      { on: p.dryer, label: 'Sušilica', x: 120, y: 520, roomId: 'wc', no: 25 },
+      { on: p.floorHeating, label: 'Podno grijanje', x: 240, y: 320, roomId: 'dnevni', no: 26 },
+    ]
   for (const d of dedicated) {
     if (!d.on) continue
-    push('dedicated', d.x, d.y, d.label, d.roomId, 'e')
+    push('dedicated', d.x, d.y, d.label, d.roomId, 'e', d.no)
   }
 
   return {
@@ -682,6 +700,7 @@ export function resolveElectricalFloorLayout(p: ElectricalParams): ElectricalFlo
     outerHCm,
     wallCm,
     rooms,
+    partitions,
     devices,
     openings,
     panelModules: circ.panelModules,
@@ -745,6 +764,7 @@ function buildSingleRoomLayout(
     outerHCm: room.hCm + wallCm * 2,
     wallCm,
     rooms,
+    partitions: [],
     devices,
     openings: [
       {

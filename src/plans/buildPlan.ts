@@ -2414,31 +2414,66 @@ function buildBathroomPlan(state: ProjectState, _result: ModuleResult): PlanView
   return [floorPlan, elevation, mep]
 }
 
+/** Polukrug (EU utičnica) — otvor prema unutra prostorije. */
+function elecSemiCircle(
+  id: string,
+  cx: number,
+  cy: number,
+  r: number,
+  wall: ElecWall,
+  ink: string,
+  strokeWidth = 1.25,
+): PlanShape {
+  const pts: Array<{ x: number; y: number }> = []
+  // wall = strana na kojoj sjedi simbol; luk ide u prostoriju
+  let a0 = 0
+  let a1 = Math.PI
+  if (wall === 's') {
+    a0 = Math.PI
+    a1 = 2 * Math.PI // luk prema gore (unutra)
+  } else if (wall === 'n') {
+    a0 = 0
+    a1 = Math.PI // luk prema dolje
+  } else if (wall === 'w') {
+    a0 = -Math.PI / 2
+    a1 = Math.PI / 2 // luk desno
+  } else {
+    a0 = Math.PI / 2
+    a1 = (3 * Math.PI) / 2 // luk lijevo
+  }
+  const steps = 12
+  for (let i = 0; i <= steps; i++) {
+    const a = a0 + ((a1 - a0) * i) / steps
+    pts.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) })
+  }
+  return { kind: 'poly', id, points: pts, fill: 'none', stroke: ink, strokeWidth }
+}
+
 function elecSymLight(id: string, cx: number, cy: number, no: number, ink: string): PlanShape[] {
-  const r = 9
+  const r = 8
   return [
-    { kind: 'circle', id: `${id}-c`, cx, cy, r, fill: '#ffffff', stroke: ink, strokeWidth: 1.3 },
+    { kind: 'circle', id: `${id}-c`, cx, cy, r, fill: '#ffffff', stroke: ink, strokeWidth: 1.35 },
     {
       kind: 'line',
       id: `${id}-x1`,
-      x1: cx - r * 0.55,
-      y1: cy - r * 0.55,
-      x2: cx + r * 0.55,
-      y2: cy + r * 0.55,
+      x1: cx - r * 0.62,
+      y1: cy - r * 0.62,
+      x2: cx + r * 0.62,
+      y2: cy + r * 0.62,
       stroke: ink,
-      strokeWidth: 1.2,
+      strokeWidth: 1.25,
     },
     {
       kind: 'line',
       id: `${id}-x2`,
-      x1: cx - r * 0.55,
-      y1: cy + r * 0.55,
-      x2: cx + r * 0.55,
-      y2: cy - r * 0.55,
+      x1: cx - r * 0.62,
+      y1: cy + r * 0.62,
+      x2: cx + r * 0.62,
+      y2: cy - r * 0.62,
       stroke: ink,
-      strokeWidth: 1.2,
+      strokeWidth: 1.25,
     },
-    { kind: 'text', id: `${id}-n`, x: cx, y: cy + r + 12, text: String(no), size: 10, anchor: 'middle' },
+    { kind: 'text', id: `${id}-n`, x: cx, y: cy + r + 11, text: String(no), size: 10, anchor: 'middle' },
   ]
 }
 
@@ -2452,57 +2487,46 @@ function elecSymSocket(
   multi = false,
   ip44 = false,
 ): PlanShape[] {
-  const r = 7
+  const r = 6.5
   const shapes: PlanShape[] = []
   const count = multi ? 3 : 1
   for (let i = 0; i < count; i++) {
     let cx = x
     let cy = y
-    if (wall === 'n' || wall === 's') cx = x + i * 16
-    else cy = y + i * 16
+    if (wall === 'n' || wall === 's') cx = x + i * 15
+    else cy = y + i * 15
     const sid = `${id}-${i}`
-    shapes.push({
-      kind: 'circle',
-      id: `${sid}-c`,
-      cx,
-      cy,
-      r,
-      fill: '#ffffff',
-      stroke: ink,
-      strokeWidth: ip44 ? 1.6 : 1.2,
-    })
-    // „U” prongs — dvije kratke crte prema unutra prostorije
+    shapes.push(elecSemiCircle(`${sid}-arc`, cx, cy, r, wall, ink, ip44 ? 1.55 : 1.25))
+    // Osnova (prečnik) uz zid
     if (wall === 's') {
       shapes.push(
-        { kind: 'line', id: `${sid}-p1`, x1: cx - 2.5, y1: cy, x2: cx - 2.5, y2: cy - 5, stroke: ink, strokeWidth: 1.2 },
-        { kind: 'line', id: `${sid}-p2`, x1: cx + 2.5, y1: cy, x2: cx + 2.5, y2: cy - 5, stroke: ink, strokeWidth: 1.2 },
+        { kind: 'line', id: `${sid}-base`, x1: cx - r, y1: cy, x2: cx + r, y2: cy, stroke: ink, strokeWidth: 1.2 },
+        { kind: 'line', id: `${sid}-p1`, x1: cx - 2.2, y1: cy, x2: cx - 2.2, y2: cy - 4.5, stroke: ink, strokeWidth: 1.2 },
+        { kind: 'line', id: `${sid}-p2`, x1: cx + 2.2, y1: cy, x2: cx + 2.2, y2: cy - 4.5, stroke: ink, strokeWidth: 1.2 },
       )
     } else if (wall === 'n') {
       shapes.push(
-        { kind: 'line', id: `${sid}-p1`, x1: cx - 2.5, y1: cy, x2: cx - 2.5, y2: cy + 5, stroke: ink, strokeWidth: 1.2 },
-        { kind: 'line', id: `${sid}-p2`, x1: cx + 2.5, y1: cy, x2: cx + 2.5, y2: cy + 5, stroke: ink, strokeWidth: 1.2 },
+        { kind: 'line', id: `${sid}-base`, x1: cx - r, y1: cy, x2: cx + r, y2: cy, stroke: ink, strokeWidth: 1.2 },
+        { kind: 'line', id: `${sid}-p1`, x1: cx - 2.2, y1: cy, x2: cx - 2.2, y2: cy + 4.5, stroke: ink, strokeWidth: 1.2 },
+        { kind: 'line', id: `${sid}-p2`, x1: cx + 2.2, y1: cy, x2: cx + 2.2, y2: cy + 4.5, stroke: ink, strokeWidth: 1.2 },
       )
     } else if (wall === 'w') {
       shapes.push(
-        { kind: 'line', id: `${sid}-p1`, x1: cx, y1: cy - 2.5, x2: cx + 5, y2: cy - 2.5, stroke: ink, strokeWidth: 1.2 },
-        { kind: 'line', id: `${sid}-p2`, x1: cx, y1: cy + 2.5, x2: cx + 5, y2: cy + 2.5, stroke: ink, strokeWidth: 1.2 },
+        { kind: 'line', id: `${sid}-base`, x1: cx, y1: cy - r, x2: cx, y2: cy + r, stroke: ink, strokeWidth: 1.2 },
+        { kind: 'line', id: `${sid}-p1`, x1: cx, y1: cy - 2.2, x2: cx + 4.5, y2: cy - 2.2, stroke: ink, strokeWidth: 1.2 },
+        { kind: 'line', id: `${sid}-p2`, x1: cx, y1: cy + 2.2, x2: cx + 4.5, y2: cy + 2.2, stroke: ink, strokeWidth: 1.2 },
       )
     } else {
       shapes.push(
-        { kind: 'line', id: `${sid}-p1`, x1: cx, y1: cy - 2.5, x2: cx - 5, y2: cy - 2.5, stroke: ink, strokeWidth: 1.2 },
-        { kind: 'line', id: `${sid}-p2`, x1: cx, y1: cy + 2.5, x2: cx - 5, y2: cy + 2.5, stroke: ink, strokeWidth: 1.2 },
+        { kind: 'line', id: `${sid}-base`, x1: cx, y1: cy - r, x2: cx, y2: cy + r, stroke: ink, strokeWidth: 1.2 },
+        { kind: 'line', id: `${sid}-p1`, x1: cx, y1: cy - 2.2, x2: cx - 4.5, y2: cy - 2.2, stroke: ink, strokeWidth: 1.2 },
+        { kind: 'line', id: `${sid}-p2`, x1: cx, y1: cy + 2.2, x2: cx - 4.5, y2: cy + 2.2, stroke: ink, strokeWidth: 1.2 },
       )
     }
   }
-  shapes.push({
-    kind: 'text',
-    id: `${id}-n`,
-    x: wall === 'e' || wall === 'w' ? x : x + (count - 1) * 8,
-    y: wall === 'n' ? y - 12 : y + 14,
-    text: String(no),
-    size: 10,
-    anchor: 'middle',
-  })
+  const nx = wall === 'e' || wall === 'w' ? x + (wall === 'w' ? 14 : -14) : x + ((count - 1) * 15) / 2
+  const ny = wall === 'n' ? y - 12 : wall === 's' ? y + 14 : y + 14
+  shapes.push({ kind: 'text', id: `${id}-n`, x: nx, y: ny, text: String(no), size: 10, anchor: 'middle' })
   return shapes
 }
 
@@ -2520,17 +2544,17 @@ function elecSymSwitch(
     let x2 = ox
     let y2 = oy
     if (wall === 's') {
-      x2 = ox + 14
-      y2 = oy - 16
+      x2 = ox + 12
+      y2 = oy - 15
     } else if (wall === 'n') {
-      x2 = ox + 14
-      y2 = oy + 16
+      x2 = ox + 12
+      y2 = oy + 15
     } else if (wall === 'w') {
-      x2 = ox + 16
-      y2 = oy - 14
+      x2 = ox + 15
+      y2 = oy - 12
     } else {
-      x2 = ox - 16
-      y2 = oy - 14
+      x2 = ox - 15
+      y2 = oy - 12
     }
     shapes.push({
       kind: 'line',
@@ -2540,54 +2564,63 @@ function elecSymSwitch(
       x2,
       y2,
       stroke: ink,
-      strokeWidth: 1.25,
+      strokeWidth: 1.3,
     })
-    // kukica
     shapes.push({
       kind: 'line',
       id: `${sid}-hook`,
       x1: x2,
       y1: y2,
-      x2: x2 + (wall === 'e' ? -4 : 4),
-      y2: y2 + (wall === 'n' ? 4 : -4),
+      x2: x2 + (wall === 'e' ? -5 : 5),
+      y2: y2 + (wall === 'n' ? 5 : -5),
       stroke: ink,
-      strokeWidth: 1.25,
+      strokeWidth: 1.3,
     })
   }
   drawOne(x, y, `${id}-a`)
-  if (series) drawOne(x + (wall === 'n' || wall === 's' ? 8 : 0), y + (wall === 'e' || wall === 'w' ? 8 : 0), `${id}-b`)
+  if (series) {
+    drawOne(
+      x + (wall === 'n' || wall === 's' ? 7 : 0),
+      y + (wall === 'e' || wall === 'w' ? 7 : 0),
+      `${id}-b`,
+    )
+  }
+  // Broj u kružiću (kao na CAD primjeru)
+  const nx = x + (wall === 'w' ? 22 : wall === 'e' ? -18 : 8)
+  const ny = y + (wall === 'n' ? 20 : wall === 's' ? -14 : 2)
   shapes.push({
-    kind: 'text',
-    id: `${id}-n`,
-    x: x + 6,
-    y: y + (wall === 'n' ? 22 : -10),
-    text: String(no),
-    size: 10,
-    anchor: 'middle',
+    kind: 'circle',
+    id: `${id}-nc`,
+    cx: nx,
+    cy: ny,
+    r: 6.5,
+    fill: '#ffffff',
+    stroke: ink,
+    strokeWidth: 1,
   })
+  shapes.push({ kind: 'text', id: `${id}-n`, x: nx, y: ny + 3.5, text: String(no), size: 9, anchor: 'middle' })
   return shapes
 }
 
-function elecSymPanel(id: string, x: number, y: number, label: string, ink: string): PlanShape[] {
+function elecSymPanel(id: string, x: number, y: number, _label: string, ink: string): PlanShape[] {
   return [
     {
       kind: 'rect',
       id,
-      x: x - 14,
-      y: y - 18,
-      w: 28,
-      h: 36,
+      x: x - 12,
+      y: y - 16,
+      w: 24,
+      h: 32,
       fill: '#111111',
       stroke: ink,
-      strokeWidth: 1.2,
+      strokeWidth: 1.1,
     },
-    { kind: 'text', id: `${id}-t`, x: x + 22, y: y - 2, text: 'GRO', size: 11, anchor: 'start' },
-    { kind: 'text', id: `${id}-n`, x: x + 22, y: y + 14, text: label, size: 9, anchor: 'start' },
+    { kind: 'text', id: `${id}-t`, x: x + 18, y: y + 4, text: 'GRO', size: 12, anchor: 'start' },
   ]
 }
 
 function elecSymDedicated(id: string, x: number, y: number, no: number, ink: string): PlanShape[] {
-  const s = 12
+  const s = 11
   return [
     {
       kind: 'rect',
@@ -2598,28 +2631,13 @@ function elecSymDedicated(id: string, x: number, y: number, no: number, ink: str
       h: s,
       fill: '#ffffff',
       stroke: ink,
-      strokeWidth: 1.3,
+      strokeWidth: 1.35,
     },
-    {
-      kind: 'circle',
-      id: `${id}-g`,
-      cx: x,
-      cy: y,
-      r: 3.5,
-      fill: '#ffffff',
-      stroke: ink,
-      strokeWidth: 1.1,
-    },
-    {
-      kind: 'line',
-      id: `${id}-g1`,
-      x1: x,
-      y1: y - 5,
-      x2: x,
-      y2: y + 5,
-      stroke: ink,
-      strokeWidth: 1,
-    },
+    // Uzemljenje
+    { kind: 'line', id: `${id}-g0`, x1: x, y1: y - 4, x2: x, y2: y + 2, stroke: ink, strokeWidth: 1.1 },
+    { kind: 'line', id: `${id}-g1`, x1: x - 3.5, y1: y + 2, x2: x + 3.5, y2: y + 2, stroke: ink, strokeWidth: 1.1 },
+    { kind: 'line', id: `${id}-g2`, x1: x - 2.2, y1: y + 4, x2: x + 2.2, y2: y + 4, stroke: ink, strokeWidth: 1 },
+    { kind: 'line', id: `${id}-g3`, x1: x - 1, y1: y + 6, x2: x + 1, y2: y + 6, stroke: ink, strokeWidth: 1 },
     { kind: 'text', id: `${id}-n`, x, y: y + 16, text: String(no), size: 10, anchor: 'middle' },
   ]
 }
@@ -2653,7 +2671,7 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
   const innerH = layout.outerHCm - WT * 2
 
   const floorShapes: PlanShape[] = [
-    // Dvostruki obrub zida (CAD)
+    // Dvostruki zid (kao CAD nacrti)
     {
       kind: 'rect',
       id: 'elec-outer',
@@ -2663,7 +2681,7 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
       h: layout.outerHCm,
       fill: '#ffffff',
       stroke: ink,
-      strokeWidth: 2.2,
+      strokeWidth: 2.4,
     },
     {
       kind: 'rect',
@@ -2674,57 +2692,92 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
       h: innerH,
       fill: '#ffffff',
       stroke: ink,
-      strokeWidth: 1.2,
+      strokeWidth: 1.35,
     },
   ]
 
-  // Pregradni zidovi između prostorija
-  const seenLabels = new Set<string>()
-  for (const r of layout.rooms) {
-    floorShapes.push({
-      kind: 'rect',
-      id: `room-${r.id}`,
-      x: OX + r.xCm,
-      y: OY + r.yCm,
-      w: r.wCm,
-      h: r.hCm,
-      fill: '#ffffff',
-      stroke: ink,
-      strokeWidth: 1.35,
-    })
-    if (r.label && !seenLabels.has(r.label)) {
-      seenLabels.add(r.label)
-      floorShapes.push({
-        kind: 'text',
-        id: `room-label-${r.id}`,
-        x: OX + r.xCm + r.wCm / 2,
-        y: OY + r.yCm + r.hCm / 2,
-        text: r.label,
-        size: 11,
-        anchor: 'middle',
-      })
-    }
+  // Pregradni zidovi — dvostruka linija
+  for (const p of layout.partitions) {
+    const dx = p.x2 - p.x1
+    const dy = p.y2 - p.y1
+    const len = Math.hypot(dx, dy) || 1
+    const nx = (-dy / len) * 2.2
+    const ny = (dx / len) * 2.2
+    floorShapes.push(
+      {
+        kind: 'line',
+        id: `${p.id}-a`,
+        x1: OX + p.x1 + nx,
+        y1: OY + p.y1 + ny,
+        x2: OX + p.x2 + nx,
+        y2: OY + p.y2 + ny,
+        stroke: ink,
+        strokeWidth: 1.5,
+      },
+      {
+        kind: 'line',
+        id: `${p.id}-b`,
+        x1: OX + p.x1 - nx,
+        y1: OY + p.y1 - ny,
+        x2: OX + p.x2 - nx,
+        y2: OY + p.y2 - ny,
+        stroke: ink,
+        strokeWidth: 1.5,
+      },
+    )
   }
 
-  // Vrata (luk) i prozori
+  const seenLabels = new Set<string>()
+  for (const r of layout.rooms) {
+    if (!r.label || seenLabels.has(r.label)) continue
+    seenLabels.add(r.label)
+    floorShapes.push({
+      kind: 'text',
+      id: `room-label-${r.id}`,
+      x: OX + r.xCm + r.wCm / 2,
+      y: OY + r.yCm + r.hCm / 2,
+      text: r.label,
+      size: 12,
+      anchor: 'middle',
+    })
+  }
+
+  // Vrata (luk) i prozori (tri linije u debljini zida)
   for (const op of layout.openings) {
     const x = OX + op.xCm
     const y = OY + op.yCm
     if (op.kind === 'window') {
-      floorShapes.push({
-        kind: 'rect',
-        id: op.id,
-        x,
-        y: op.wall === 'n' ? PAD + 1 : op.wall === 's' ? PAD + layout.outerHCm - WT + 1 : y - 4,
-        w: op.wall === 'n' || op.wall === 's' ? op.wCm : WT - 2,
-        h: op.wall === 'e' || op.wall === 'w' ? op.wCm : WT - 2,
-        fill: '#e8eef5',
-        stroke: ink,
-        strokeWidth: 1,
-      })
+      if (op.wall === 'n' || op.wall === 's') {
+        const wy = op.wall === 'n' ? PAD + WT / 2 : PAD + layout.outerHCm - WT / 2
+        for (let k = -1; k <= 1; k++) {
+          floorShapes.push({
+            kind: 'line',
+            id: `${op.id}-l${k}`,
+            x1: x,
+            y1: wy + k * 2.2,
+            x2: x + op.wCm,
+            y2: wy + k * 2.2,
+            stroke: ink,
+            strokeWidth: 1.05,
+          })
+        }
+      } else {
+        const wx = op.wall === 'w' ? PAD + WT / 2 : PAD + layout.outerWCm - WT / 2
+        for (let k = -1; k <= 1; k++) {
+          floorShapes.push({
+            kind: 'line',
+            id: `${op.id}-l${k}`,
+            x1: wx + k * 2.2,
+            y1: y,
+            x2: wx + k * 2.2,
+            y2: y + op.wCm,
+            stroke: ink,
+            strokeWidth: 1.05,
+          })
+        }
+      }
       continue
     }
-    // Vrata — prag + luk
     if (op.wall === 's') {
       floorShapes.push({
         kind: 'line',
@@ -2734,9 +2787,9 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
         x2: x + op.wCm,
         y2: y,
         stroke: ink,
-        strokeWidth: 1.4,
+        strokeWidth: 1.5,
       })
-      const swing = arcPoints(x, y, op.wCm, -90, 0, 12)
+      const swing = arcPoints(x, y, op.wCm, -90, 0, 14)
       for (let i = 0; i < swing.length - 1; i++) {
         floorShapes.push({
           kind: 'line',
@@ -2746,8 +2799,7 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
           x2: swing[i + 1].x,
           y2: swing[i + 1].y,
           stroke: ink,
-          strokeWidth: 0.85,
-          dash: '3 2',
+          strokeWidth: 0.9,
         })
       }
       floorShapes.push({
@@ -2758,7 +2810,7 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
         x2: x,
         y2: y - op.wCm,
         stroke: ink,
-        strokeWidth: 1.5,
+        strokeWidth: 1.6,
       })
     } else if (op.wall === 'e' || op.wall === 'w') {
       floorShapes.push({
@@ -2769,7 +2821,7 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
         x2: x,
         y2: y + op.wCm,
         stroke: ink,
-        strokeWidth: 1.4,
+        strokeWidth: 1.5,
       })
       const dir = op.wall === 'e' ? -1 : 1
       floorShapes.push({
@@ -2777,11 +2829,24 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
         id: `${op.id}-leaf`,
         x1: x,
         y1: y,
-        x2: x + dir * op.wCm,
+        x2: x + dir * op.wCm * 0.85,
         y2: y,
         stroke: ink,
-        strokeWidth: 1.5,
+        strokeWidth: 1.6,
       })
+      const swing = arcPoints(x, y, op.wCm * 0.85, op.wall === 'e' ? 180 : 0, op.wall === 'e' ? 90 : -90, 12)
+      for (let i = 0; i < swing.length - 1; i++) {
+        floorShapes.push({
+          kind: 'line',
+          id: `${op.id}-arc-${i}`,
+          x1: swing[i].x,
+          y1: swing[i].y,
+          x2: swing[i + 1].x,
+          y2: swing[i + 1].y,
+          stroke: ink,
+          strokeWidth: 0.9,
+        })
+      }
     }
   }
 
@@ -2789,16 +2854,15 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
     pushElecDevice(floorShapes, d, OX, OY, ink)
   }
 
+  // Bez kota na tlocrtu — kao tehnički CAD primjer (samo tačke + prostorije)
   const floorPlan: PlanView = {
     id: 'elec-plan',
     title: '1 — Tlocrt elektroinstalacije (CAD)',
-    contentWidthCm: PAD + layout.outerWCm + 72,
-    contentHeightCm: PAD + layout.outerHCm + 56,
+    contentWidthCm: PAD + layout.outerWCm + 48,
+    contentHeightCm: PAD + layout.outerHCm + 36,
     shapes: floorShapes,
     dimensions: onlyValidDims(
-      dimH('elec-plan-l', PAD, PAD + layout.outerWCm, PAD, -36, roundTo(layout.outerWCm), 'Dužina'),
-      dimV('elec-plan-w', PAD, PAD + layout.outerHCm, PAD, -36, roundTo(layout.outerHCm), 'Širina'),
-      dimH('elec-plan-inner', OX, OX + innerW, PAD, -58, roundTo(innerW), 'Unutra'),
+      dimH('elec-plan-l', PAD, PAD + layout.outerWCm, PAD, -28, roundTo(layout.outerWCm), 'Gabarit'),
     ),
   }
 
