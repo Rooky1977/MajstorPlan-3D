@@ -21,6 +21,7 @@ import {
   type ShopCurrency,
 } from '../../services/shoppingStorage'
 import { useProjectStore } from '../../store/projectStore'
+import { AiAuditPanel } from './AiAuditPanel'
 
 interface Props {
   compact?: boolean
@@ -164,6 +165,8 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
           </ul>
         </section>
       )}
+
+      <AiAuditPanel />
 
       <ul className="summary-list">
         {result.summary.map((s) => (

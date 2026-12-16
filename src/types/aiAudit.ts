@@ -1,0 +1,54 @@
+/**
+ * Strukturirani AI audit — samo nalazi / pretpostavke / predloženi patch-evi.
+ * Količine, otpad i cijene računa deterministički kod (computeModuleResult).
+ */
+import type {
+  BathroomParams,
+  ElectricalParams,
+  FireplaceParams,
+  GateFenceParams,
+  PaintingParams,
+} from './project'
+
+export type AuditSeverity = 'error' | 'warn' | 'info'
+
+export type AuditCategory =
+  | 'plumbing'
+  | 'electrical'
+  | 'structure'
+  | 'fire'
+  | 'finish'
+  | 'consistency'
+  | 'general'
+
+/** Sigurni djelomični patch — samo poznata SSOT polja (whitelist u apply). */
+export interface AuditPatches {
+  bathroom?: Partial<BathroomParams>
+  electrical?: Partial<ElectricalParams>
+  fireplace?: Partial<FireplaceParams>
+  gateFence?: Partial<GateFenceParams>
+  painting?: Partial<PaintingParams>
+}
+
+export interface AuditFinding {
+  id: string
+  severity: AuditSeverity
+  category: AuditCategory
+  title: string
+  detail: string
+  /** Napomena za sažetak projekta (tekst, ne količina). */
+  summaryNote?: string
+  patches?: AuditPatches
+}
+
+export interface AuditReport {
+  version: 1
+  provider: 'gemini' | 'groq'
+  findings: AuditFinding[]
+  assumptions: string[]
+}
+
+export interface AiApiKeys {
+  geminiKey: string
+  groqKey: string
+}

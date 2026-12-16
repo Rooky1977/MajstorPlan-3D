@@ -37,6 +37,7 @@ Agent je **glavni projektant i izvršni motor**: kad stigne projekat, nacrt, sli
   - **Ukupno** = `roundPurchase(exactTotal, cleanQty)` — ne `Math.ceil` na sitni otpad.
 - Specifikacija i krojna lista dijele iste dimenzije/jedinice iz aktivnog stanja projekta.
 - Bez AI poziva u runtime proračunu.
+- **AI projektantska provjera** (opciono, free tier): korisnikov Gemini key (+ opcionalno Groq) u `localStorage` (`aiKeysStorage.ts`); `aiAuditClient.ts` vraća **samo** strukturirani JSON nalaza; **Primijeni** → `applyAuditFindings` (whitelist patch) → `replaceProject` → `computeModuleResult`. Matematika/otpad/cijene **nikad** iz AI. UI: `AiAuditPanel` u SpecPanel — bez promjene stila nacrta/kartica.
 
 ## 2a. Plan rezanja šipki (1D FFD), kupovina, majstorska upozorenja
 

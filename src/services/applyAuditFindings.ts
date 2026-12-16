@@ -1,0 +1,335 @@
+/**
+ * Deterministička primjena AI nalaza na ProjectState.
+ * AI ne smije postavljati količine/cijene — samo whitelist parametara + napomene.
+ */
+import type { AuditFinding, AuditPatches, AuditReport } from '../types/aiAudit'
+import type {
+  BathroomParams,
+  ElectricalParams,
+  FireplaceParams,
+  GateFenceParams,
+  PaintingParams,
+  ProjectState,
+} from '../types/project'
+
+const BATHROOM_KEYS = new Set<keyof BathroomParams>([
+  'lengthCm',
+  'widthCm',
+  'heightCm',
+  'doorPosCm',
+  'doorWidthCm',
+  'windowWidthCm',
+  'windowPosCm',
+  'stackPosCm',
+  'wetZone',
+  'wcType',
+  'sinkCabinet',
+  'boiler',
+  'washingMachine',
+  'drainType',
+  'floorHeating',
+  'towelRadiator',
+])
+
+const ELECTRICAL_KEYS = new Set<keyof ElectricalParams>([
+  'scope',
+  'lengthCm',
+  'widthCm',
+  'heightCm',
+  'areaM2',
+  'routeLengthM',
+  'socketsNormal',
+  'socketsMulti',
+  'socketsIp44',
+  'lights',
+  'switchesSimple',
+  'switchesSeries',
+  'switchesAlternating',
+  'boiler',
+  'washingMachine',
+  'dryer',
+  'oven',
+  'induction3ph',
+  'acUnit',
+  'floorHeating',
+])
+
+const FIREPLACE_KEYS = new Set<keyof FireplaceParams>([
+  'widthCm',
+  'depthCm',
+  'heightCm',
+  'fireboxWidthCm',
+  'fireboxHeightCm',
+  'fireboxDepthCm',
+  'chamotteThicknessCm',
+  'chimneyHeightCm',
+  'chimneyOuterCm',
+  'chimneyInnerCm',
+  'includeHood',
+  'lambSpit',
+  'sideTable',
+  'sideTableWidthCm',
+  'sideTableHeightCm',
+  'includeSlab',
+  'slabLengthCm',
+  'slabWidthCm',
+  'slabThicknessCm',
+  'pecenjara',
+])
+
+const GATE_KEYS = new Set<keyof GateFenceParams>([
+  'mode',
+  'widthCm',
+  'heightCm',
+  'stripWidthCm',
+  'stripDepthCm',
+  'postEmbedDepthCm',
+  'sideEntrance',
+  'sideEntranceWidthCm',
+  'railLengthCm',
+  'wheelCount',
+])
+
+const PAINTING_KEYS = new Set<keyof PaintingParams>([
+  'roomLengthM',
+  'roomWidthM',
+  'roomHeightM',
+  'paintCeiling',
+  'doorCount',
+  'windowCount',
+  'drywallEnabled',
+  'drywallSides',
+  'drywallWidthCm',
+  'drywallHeightCm',
+  'drywallCdSpacingCm',
+])
+
+function pickFiniteNumber(v: unknown): number | undefined {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return undefined
+  return v
+}
+
+function pickBool(v: unknown): boolean | undefined {
+  return typeof v === 'boolean' ? v : undefined
+}
+
+function pickStringEnum<T extends string>(v: unknown, allowed: readonly T[]): T | undefined {
+  return typeof v === 'string' && (allowed as readonly string[]).includes(v)
+    ? (v as T)
+    : undefined
+}
+
+function assignNum(out: Record<string, unknown>, key: string, v: unknown): void {
+  const n = pickFiniteNumber(v)
+  if (n !== undefined && n >= 0) out[key] = n
+}
+
+function assignBool(out: Record<string, unknown>, key: string, v: unknown): void {
+  const b = pickBool(v)
+  if (b !== undefined) out[key] = b
+}
+
+function sanitizeBathroom(raw: Partial<BathroomParams> | undefined): Partial<BathroomParams> {
+  if (!raw) return {}
+  const out: Record<string, unknown> = {}
+  for (const key of Object.keys(raw) as Array<keyof BathroomParams>) {
+    if (!BATHROOM_KEYS.has(key)) continue
+    const v = raw[key]
+    if (key === 'wetZone') {
+      const e = pickStringEnum(v, ['showerWalkIn', 'bathtub'] as const)
+      if (e) out.wetZone = e
+      continue
+    }
+    if (key === 'wcType') {
+      const e = pickStringEnum(v, ['floor', 'wallHung'] as const)
+      if (e) out.wcType = e
+      continue
+    }
+    if (key === 'drainType') {
+      const e = pickStringEnum(v, ['channel', 'floorTrap'] as const)
+      if (e) out.drainType = e
+      continue
+    }
+    if (
+      key === 'sinkCabinet' ||
+      key === 'boiler' ||
+      key === 'washingMachine' ||
+      key === 'floorHeating' ||
+      key === 'towelRadiator'
+    ) {
+      assignBool(out, key, v)
+      continue
+    }
+    assignNum(out, key, v)
+  }
+  return out as Partial<BathroomParams>
+}
+
+function sanitizeElectrical(raw: Partial<ElectricalParams> | undefined): Partial<ElectricalParams> {
+  if (!raw) return {}
+  const out: Record<string, unknown> = {}
+  for (const key of Object.keys(raw) as Array<keyof ElectricalParams>) {
+    if (!ELECTRICAL_KEYS.has(key)) continue
+    const v = raw[key]
+    if (key === 'scope') {
+      const e = pickStringEnum(v, ['bathroom', 'room', 'garage', 'byPoints'] as const)
+      if (e) out.scope = e
+      continue
+    }
+    if (
+      key === 'boiler' ||
+      key === 'washingMachine' ||
+      key === 'dryer' ||
+      key === 'oven' ||
+      key === 'induction3ph' ||
+      key === 'acUnit' ||
+      key === 'floorHeating'
+    ) {
+      assignBool(out, key, v)
+      continue
+    }
+    assignNum(out, key, v)
+  }
+  return out as Partial<ElectricalParams>
+}
+
+function sanitizeFireplace(raw: Partial<FireplaceParams> | undefined): Partial<FireplaceParams> {
+  if (!raw) return {}
+  const out: Record<string, unknown> = {}
+  for (const key of Object.keys(raw) as Array<keyof FireplaceParams>) {
+    if (!FIREPLACE_KEYS.has(key)) continue
+    const v = raw[key]
+    if (
+      key === 'includeHood' ||
+      key === 'lambSpit' ||
+      key === 'sideTable' ||
+      key === 'includeSlab' ||
+      key === 'pecenjara'
+    ) {
+      assignBool(out, key, v)
+      continue
+    }
+    assignNum(out, key, v)
+  }
+  return out as Partial<FireplaceParams>
+}
+
+function sanitizeGate(raw: Partial<GateFenceParams> | undefined): Partial<GateFenceParams> {
+  if (!raw) return {}
+  const out: Record<string, unknown> = {}
+  for (const key of Object.keys(raw) as Array<keyof GateFenceParams>) {
+    if (!GATE_KEYS.has(key)) continue
+    const v = raw[key]
+    if (key === 'mode') {
+      const e = pickStringEnum(v, ['single', 'double', 'fence', 'sliding'] as const)
+      if (e) out.mode = e
+      continue
+    }
+    if (key === 'sideEntrance') {
+      assignBool(out, key, v)
+      continue
+    }
+    assignNum(out, key, v)
+  }
+  return out as Partial<GateFenceParams>
+}
+
+function sanitizePainting(raw: Partial<PaintingParams> | undefined): Partial<PaintingParams> {
+  if (!raw) return {}
+  const out: Record<string, unknown> = {}
+  for (const key of Object.keys(raw) as Array<keyof PaintingParams>) {
+    if (!PAINTING_KEYS.has(key)) continue
+    const v = raw[key]
+    if (key === 'paintCeiling' || key === 'drywallEnabled') {
+      assignBool(out, key, v)
+      continue
+    }
+    if (key === 'drywallSides') {
+      const n = pickFiniteNumber(v)
+      if (n === 1 || n === 2) out.drywallSides = n
+      continue
+    }
+    assignNum(out, key, v)
+  }
+  return out as Partial<PaintingParams>
+}
+
+export function sanitizeAuditPatches(patches: AuditPatches | undefined): AuditPatches {
+  if (!patches) return {}
+  return {
+    bathroom: sanitizeBathroom(patches.bathroom),
+    electrical: sanitizeElectrical(patches.electrical),
+    fireplace: sanitizeFireplace(patches.fireplace),
+    gateFence: sanitizeGate(patches.gateFence),
+    painting: sanitizePainting(patches.painting),
+  }
+}
+
+function mergePatch<T extends object>(base: T, patch: Partial<T> | undefined): T {
+  if (!patch || Object.keys(patch).length === 0) return base
+  return { ...base, ...patch }
+}
+
+export interface ApplyAuditResult {
+  project: ProjectState
+  appliedFindingIds: string[]
+  notes: string[]
+}
+
+/** Spoji odabrane nalaze u novo ProjectState (ne mutira ulaz). */
+export function applyAuditFindings(
+  project: ProjectState,
+  report: AuditReport,
+  selectedIds?: Set<string>,
+): ApplyAuditResult {
+  const findings = report.findings.filter((f) => !selectedIds || selectedIds.has(f.id))
+  let next = { ...project }
+  const applied: string[] = []
+  const notes: string[] = []
+
+  for (const f of findings) {
+    const clean = sanitizeAuditPatches(f.patches)
+    const before = JSON.stringify({
+      b: next.bathroom,
+      e: next.electrical,
+      f: next.fireplace,
+      g: next.gateFence,
+      p: next.painting,
+    })
+    next = {
+      ...next,
+      bathroom: mergePatch(next.bathroom, clean.bathroom),
+      electrical: mergePatch(next.electrical, clean.electrical),
+      fireplace: mergePatch(next.fireplace, clean.fireplace),
+      gateFence: mergePatch(next.gateFence, clean.gateFence),
+      painting: mergePatch(next.painting, clean.painting),
+    }
+    const after = JSON.stringify({
+      b: next.bathroom,
+      e: next.electrical,
+      f: next.fireplace,
+      g: next.gateFence,
+      p: next.painting,
+    })
+    if (before !== after) applied.push(f.id)
+    if (f.summaryNote?.trim()) notes.push(f.summaryNote.trim())
+    else if (f.title.trim()) notes.push(`AI: ${f.title.trim()}`)
+  }
+
+  for (const a of report.assumptions) {
+    if (a.trim()) notes.push(`Pretpostavka: ${a.trim()}`)
+  }
+
+  return { project: next, appliedFindingIds: applied, notes }
+}
+
+export function findingHasPatch(f: AuditFinding): boolean {
+  const p = sanitizeAuditPatches(f.patches)
+  return Boolean(
+    (p.bathroom && Object.keys(p.bathroom).length) ||
+      (p.electrical && Object.keys(p.electrical).length) ||
+      (p.fireplace && Object.keys(p.fireplace).length) ||
+      (p.gateFence && Object.keys(p.gateFence).length) ||
+      (p.painting && Object.keys(p.painting).length),
+  )
+}
