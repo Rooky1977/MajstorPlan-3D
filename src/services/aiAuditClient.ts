@@ -205,59 +205,89 @@ export function parseAuditReportJson(
   }
 }
 
+/** Aktivni free-tier modeli (stari 2.0-flash / llama-3.3 su POVUCENI → 404). */
+const GEMINI_MODELS = ['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-3.5-flash'] as const
+const GROQ_MODELS = ['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b'] as const
+
+function shortApiError(provider: string, status: number, body: string): string {
+  try {
+    const j = JSON.parse(body) as { error?: { message?: string } }
+    const msg = j.error?.message ?? body
+    return `${provider} ${status}: ${msg.slice(0, 160)}`
+  } catch {
+    return `${provider} ${status}: ${(body || 'greška').slice(0, 160)}`
+  }
+}
+
 async function callGemini(apiKey: string, prompt: string): Promise<string> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: AI_AUDIT_SYSTEM }] },
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.2,
-        responseMimeType: 'application/json',
-      },
-    }),
-  })
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '')
-    throw new Error(`Gemini ${res.status}: ${errText.slice(0, 180) || res.statusText}`)
+  const errors: string[] = []
+  for (const model of GEMINI_MODELS) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: AI_AUDIT_SYSTEM }] },
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: 'application/json',
+        },
+      }),
+    })
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '')
+      errors.push(shortApiError(`Gemini(${model})`, res.status, errText))
+      continue
+    }
+    const data = (await res.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
+    }
+    const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? ''
+    if (!text.trim()) {
+      errors.push(`Gemini(${model}): prazan odgovor`)
+      continue
+    }
+    return text
   }
-  const data = (await res.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
-  }
-  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? ''
-  if (!text.trim()) throw new Error('Gemini: prazan odgovor')
-  return text
+  throw new Error(errors.join(' · ') || 'Gemini: svi modeli nedostupni')
 }
 
 async function callGroq(apiKey: string, prompt: string): Promise<string> {
-  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model: 'llama-3.3-70b-versatile',
-      temperature: 0.2,
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: AI_AUDIT_SYSTEM },
-        { role: 'user', content: prompt },
-      ],
-    }),
-  })
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '')
-    throw new Error(`Groq ${res.status}: ${errText.slice(0, 180) || res.statusText}`)
+  const errors: string[] = []
+  for (const model of GROQ_MODELS) {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.2,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: AI_AUDIT_SYSTEM },
+          { role: 'user', content: prompt },
+        ],
+      }),
+    })
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '')
+      errors.push(shortApiError(`Groq(${model})`, res.status, errText))
+      continue
+    }
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>
+    }
+    const text = data.choices?.[0]?.message?.content ?? ''
+    if (!text.trim()) {
+      errors.push(`Groq(${model}): prazan odgovor`)
+      continue
+    }
+    return text
   }
-  const data = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>
-  }
-  const text = data.choices?.[0]?.message?.content ?? ''
-  if (!text.trim()) throw new Error('Groq: prazan odgovor')
-  return text
+  throw new Error(errors.join(' · ') || 'Groq: svi modeli nedostupni')
 }
 
 export type RunAiAuditResult =
