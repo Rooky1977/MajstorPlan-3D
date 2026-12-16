@@ -57,7 +57,6 @@ export function buildPecenjaraPlan(layout: FireplaceLayout): PlanView[] {
   const wall = layout.wallThicknessCm
   const cham = layout.chamotteThicknessCm
   const slabT = layout.includeSlab ? layout.slabThicknessCm : 0
-  const slabL = layout.includeSlab ? layout.slabLengthCm : W
   const ink = INK
   const LEFT = 100
   const PAD = 36

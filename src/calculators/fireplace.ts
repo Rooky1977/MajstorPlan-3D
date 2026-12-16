@@ -8,7 +8,6 @@ import type {
 
 export type { FireplacePurpose }
 import {
-  DEFAULT_FIREPLACE,
   LAMB_GRILL_PRESET,
   OUTDOOR_GRILL_PRESET,
   PECENJARA_PRESET,
