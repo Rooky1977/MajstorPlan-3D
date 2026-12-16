@@ -43,6 +43,13 @@ export interface GateFenceParams {
   postFootingLengthCm: number
   /** Dubina ukopa / temelja stuba (cm). 0 = default 50. */
   postEmbedDepthCm: number
+  /**
+   * Poseban / zaseban pješački ulaz uz glavnu kapiju (npr. klizna + bočni ulaz).
+   * Zasebni stubovi, okvir i šarke — u specifikaciji i krojnoj listi bez duplih redova.
+   */
+  sideEntrance: boolean
+  /** Širina posebnog ulaza (cm). 0 = auto 90 cm. */
+  sideEntranceWidthCm: number
   wastePercent: number
 }
 
@@ -246,6 +253,8 @@ export const DEFAULT_GATE_FENCE: GateFenceParams = {
   postFootingWidthCm: 0,
   postFootingLengthCm: 0,
   postEmbedDepthCm: 0,
+  sideEntrance: false,
+  sideEntranceWidthCm: 0,
   wastePercent: 8,
 }
 
@@ -268,6 +277,8 @@ export const DEFAULT_SLIDING_GATE: Partial<GateFenceParams> = {
   hingeCountPerLeaf: 0,
   railLengthCm: 800,
   wheelCount: 2,
+  sideEntrance: false,
+  sideEntranceWidthCm: 0,
   wastePercent: 8,
 }
 

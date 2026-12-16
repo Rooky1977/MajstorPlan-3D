@@ -53,6 +53,13 @@ Za stavke u **m³** (beton, obični malter, vatrostalni malter) u **napomeni** i
 - Plutajuće dimenzije prate SSOT kao plan/spec.
 - Sloj „Mjere i dimenzije” uključuje/isključuje kote; bez AI u runtimeu.
 
+## 4a. Kapija / ograda — klizna + poseban ulaz
+
+- Tekst npr. „klizna kapija + poseban ulaz”, „zaseban / neovisan / bočni / pješački ulaz” **ne smije** biti ignorisan (`detectSideEntranceIntent` / `optionalTextParser`).
+- Uključi `sideEntrance` uz glavnu kapiju: širina default **90 cm** (opciono 90–100), visina usklađena s kapijom/ogradom, **zasebni stubovi + okvir + šarke**.
+- Specifikacija / kroj: elementi ulaza u istim nabavnim redovima profila (packing, bez duplog „stub + šipka”); beton stubova u `m³` + `≈ N vreća (25 kg)`.
+- Forma: prekidač „Poseban / pješački ulaz”; 3D prikazuje bočno krilo uz glavnu kapiju.
+
 ## 4b. Kamin / roštilj (janje + stolić + ploča)
 
 - Korisnik **ne mora** unositi tehničke gabarite: namjena (forma ili tekst) pokreće majstorski preset (`detectFireplacePurpose` / `applyFireplacePurpose` / `LAMB_GRILL_PRESET` …).
@@ -86,5 +93,6 @@ git add -A && git commit && git push origin HEAD
 npm run firebase:deploy
 ```
 
-Obavezni slučajevi: stubovi 2×170 cm / šipka 600 cm → 1 šipka; šina 700 cm → 1 kom; bez duplog reda stub+šipka; kamin janje → ploča m³ + stolić + šamot bez duplikata.
-Ažuriraj `src/calculators/validateResult.test.ts`, `gateFence.test.ts`, `fireplace.test.ts`, `sanitizePlan.test.ts`.
+Obavezni slučajevi: stubovi 2×170 cm / šipka 600 cm → 1 šipka; šina 700 cm → 1 kom; bez duplog reda stub+šipka; klizna + poseban ulaz → sideEntrance + kroj/spec; kamin janje → ploča m³ + stolić + šamot bez duplikata.
+Ažuriraj `src/calculators/validateResult.test.ts`, `gateFence.test.ts`, `fireplace.test.ts`, `sanitizePlan.test.ts`, `optionalTextParser.test.ts`.
+Nakon **svake** izmjene: commit + push na GitHub **i** `npm run firebase:deploy` (bez čekanja da korisnik ponovo traži deploy).

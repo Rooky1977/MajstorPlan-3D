@@ -16,7 +16,13 @@ export {
   fireplacePurposeLabel,
   resolveFireplaceLayout,
 } from './fireplace'
-export { calcGateFence, gateFenceGeometry } from './gateFence'
+export {
+  calcGateFence,
+  DEFAULT_SIDE_ENTRANCE_WIDTH_CM,
+  detectSideEntranceIntent,
+  effectiveSideEntranceWidthCm,
+  gateFenceGeometry,
+} from './gateFence'
 export { calcPainting, paintingGeometry } from './painting'
 export {
   applyDrywallDefaults,

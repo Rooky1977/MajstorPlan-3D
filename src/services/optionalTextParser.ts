@@ -12,6 +12,10 @@ import {
   detectFireplacePurpose,
   fireplacePurposeLabel,
 } from '../calculators/fireplace'
+import {
+  DEFAULT_SIDE_ENTRANCE_WIDTH_CM,
+  detectSideEntranceIntent,
+} from '../calculators/gateFence'
 import { recommendGateProfiles } from '../calculators/profileRecommend'
 import type {
   FireplaceParams,
@@ -126,6 +130,28 @@ export function parseProjectHintLocally(text: string): ParseResult {
   } else if (isFence) {
     gateFence.mode = 'fence'
     notes.push('Režim: ograda')
+  }
+
+  const wantsSideEntrance = detectSideEntranceIntent(raw)
+  if (wantsSideEntrance) {
+    moduleHint = 'gateFence'
+    gateFence.sideEntrance = true
+    const sideW =
+      matchNum(raw, [
+        /(?:poseban|zaseban|zasebn\w*|neovisan|neovisn\w*|bočn\w*|bocn\w*|pješačk\w*|pjesack\w*)\s+(?:ulaz|kapij)\w*\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*cm/i,
+        /(?:ulaz|kapij)\w*\s+[:=]?\s*(\d+(?:[.,]\d+)?)\s*cm\s*(?:(?:poseban|zaseban|pješač|pjesac|bočn|bocn))/i,
+      ]) ?? DEFAULT_SIDE_ENTRANCE_WIDTH_CM
+    gateFence.sideEntranceWidthCm = sideW
+    if (!gateFence.mode && (isSliding || /klizn/i.test(raw))) {
+      gateFence.mode = 'sliding'
+    }
+    if (!gateFence.heightCm && !/(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)/.test(raw)) {
+      // Visina usklađena s tipičnom kliznom ako nije navedena
+      if (gateFence.mode === 'sliding' || isSliding) gateFence.heightCm = 150
+    }
+    notes.push(
+      `Poseban / zaseban ulaz: ${sideW} cm širine · visina usklađena s kapijom · zasebni stubovi i okvir`,
+    )
   }
 
   const pair = parsePairCm(raw)

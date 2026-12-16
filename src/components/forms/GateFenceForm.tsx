@@ -57,6 +57,48 @@ export function GateFenceForm() {
         </div>
       </fieldset>
 
+      <fieldset className="fieldset">
+        <legend>Poseban / pješački ulaz</legend>
+        <div className="seg" style={{ marginBottom: 8 }}>
+          <button
+            type="button"
+            className={p.sideEntrance ? 'seg-btn active' : 'seg-btn'}
+            onClick={() =>
+              patch({
+                sideEntrance: true,
+                sideEntranceWidthCm: p.sideEntranceWidthCm > 0 ? p.sideEntranceWidthCm : 90,
+              })
+            }
+          >
+            Uključen
+          </button>
+          <button
+            type="button"
+            className={!p.sideEntrance ? 'seg-btn active' : 'seg-btn'}
+            onClick={() => patch({ sideEntrance: false })}
+          >
+            Isključen
+          </button>
+        </div>
+        {p.sideEntrance ? (
+          <div className="fields-2">
+            <NumberField
+              label="Širina ulaza"
+              unit="cm"
+              value={p.sideEntranceWidthCm > 0 ? p.sideEntranceWidthCm : 90}
+              onChange={(v) => patch({ sideEntranceWidthCm: v })}
+              hint="Zasebni stubovi i okvir · visina = kapija"
+              min={60}
+              max={140}
+            />
+          </div>
+        ) : (
+          <p className="hint-inline" style={{ margin: 0, color: 'var(--muted)', fontSize: '0.82rem' }}>
+            Za kliznu + tekst „poseban / zaseban ulaz” parser automatski uključuje ~90 cm ulaz.
+          </p>
+        )}
+      </fieldset>
+
       <div className={manual ? 'auto-banner manual' : 'auto-banner'}>
         <div>
           <strong>{manual ? 'Ručni profili' : 'Auto-preporuka prema dimenzijama'}</strong>

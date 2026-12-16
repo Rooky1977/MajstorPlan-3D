@@ -130,6 +130,51 @@ describe('gateFence PRO calculator', () => {
     expect(lw + 1.5 * 2).toBeCloseTo(open, 5)
   })
 
+  it('sliding + side entrance adds posts/frame/hinges without duplicate purchase rows', () => {
+    const p = {
+      ...DEFAULT_GATE_FENCE,
+      ...DEFAULT_SLIDING_GATE,
+      mode: 'sliding' as const,
+      sideEntrance: true,
+      sideEntranceWidthCm: 90,
+      wastePercent: 8,
+    }
+    const raw = calcGateFence(p)
+    const result = computeModuleResult({
+      name: 'Klizna + ulaz',
+      moduleId: 'gateFence',
+      updatedAt: '2026-03-16T10:00:00.000Z',
+      gateFence: p,
+      fireplace: { ...DEFAULT_FIREPLACE },
+      painting: { ...DEFAULT_PAINTING },
+      showDimensions: true,
+      showLayers: true,
+      animationPlaying: false,
+      gateOpenPercent: 0,
+      layers: {
+        gate: true,
+        wheelsRail: true,
+        postsGuides: true,
+        concrete: true,
+        dimensions: true,
+      },
+      gateProfileManual: false,
+    })
+    expect(raw.extras.posts).toBe(4)
+    expect(raw.extras.sideEntrance).toBe(1)
+    expect(raw.extras.sideEntranceWidthCm).toBe(90)
+    expect(raw.cutList.find((c) => c.id === 'cut-side-frame-h')).toBeTruthy()
+    expect(raw.cutList.find((c) => c.id === 'cut-side-frame-v')).toBeTruthy()
+    expect(raw.materials.find((m) => m.id === 'hinges')?.totalQty).toBeGreaterThanOrEqual(3)
+    const concrete = result.materials.find((m) => m.id === 'concrete')!
+    expect(concrete.unit).toBe('m³')
+    expect(concrete.note).toMatch(/vreća|vreca/i)
+    expect(concrete.note).toMatch(/stubovi 4×/)
+    const postRows = result.materials.filter((m) => /stub|80×80|80x80/i.test(m.name) && m.unit === 'šipka')
+    expect(postRows.length).toBe(1)
+    expect(result.summary.some((s) => /poseban ulaz/i.test(s))).toBe(true)
+  })
+
   it('Cijev 20×20 ispuna: napomena nabavka = Ukupno (35×138 cm → 9 šipki)', () => {
     const result = computeModuleResult({
       name: 'Fill sync',

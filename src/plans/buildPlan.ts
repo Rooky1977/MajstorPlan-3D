@@ -1128,6 +1128,10 @@ function buildGateParamRows(state: ProjectState): string[] {
     rows.push(`Šina/beton: ${roundTo(p.railLengthCm || p.widthCm * 2)} cm`)
     rows.push(`Točkići: ${p.wheelCount} kom`)
   }
+  if (p.sideEntrance) {
+    const sw = p.sideEntranceWidthCm > 0 ? p.sideEntranceWidthCm : 90
+    rows.push(`Poseban ulaz: ${roundTo(sw)} × ${roundTo(p.heightCm)} cm (zasebni stubovi)`)
+  }
   rows.push(state.gateProfileManual ? 'Profili: ručno' : 'Profili: auto-preporuka')
   return rows
 }

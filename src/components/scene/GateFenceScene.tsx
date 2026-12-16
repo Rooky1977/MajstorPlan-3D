@@ -87,17 +87,35 @@ export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
     })
   })
 
+  const sideOpening = Math.max(0, (geo.sideEntranceWidthCm || 0) * S)
+  const sideLeafW = Math.max(0, (geo.sideEntranceLeafWidthCm || 0) * S)
+  const sideGap = post * 1.4
+
   const posts = useMemo(() => {
     if (geo.mode === 'sliding') {
-      return [{ x: -opening / 2 - post / 2 }, { x: opening / 2 + post / 2 }]
+      const main = [{ x: -opening / 2 - post / 2 }, { x: opening / 2 + post / 2 }]
+      if (!geo.sideEntrance || sideOpening <= 0) return main
+      const sideStart = opening / 2 + post + sideGap
+      return [
+        ...main,
+        { x: sideStart + post / 2 },
+        { x: sideStart + post + sideOpening + post / 2 },
+      ]
     }
     const halfW = (geo.widthCm * S) / 2
-    const count = Math.max(2, geo.posts)
-    return Array.from({ length: count }, (_, i) => {
-      const t = count === 1 ? 0.5 : i / (count - 1)
+    const mainCount = Math.max(2, geo.mainPosts ?? geo.posts)
+    const main = Array.from({ length: mainCount }, (_, i) => {
+      const t = mainCount === 1 ? 0.5 : i / (mainCount - 1)
       return { x: -halfW + post / 2 + t * (geo.widthCm * S - post) }
     })
-  }, [geo, post, opening])
+    if (!geo.sideEntrance || sideOpening <= 0) return main
+    const sideStart = halfW + sideGap
+    return [
+      ...main,
+      { x: sideStart + post / 2 },
+      { x: sideStart + post + sideOpening + post / 2 },
+    ]
+  }, [geo, post, opening, sideOpening, sideGap])
 
   const hingedLeaves = useMemo(() => {
     if (geo.mode === 'sliding') return []
@@ -113,19 +131,20 @@ export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
     }))
   }, [geo, clearance])
 
-  function renderFill(leafWidthM: number) {
+  function renderFill(leafWidthM: number, slatCount = geo.slatsPerLeaf) {
     const innerW = Math.max(0, leafWidthM - 2 * fp)
     const innerH = Math.max(0.02, h - 2 * fp)
+    const count = Math.max(0, slatCount)
     const items: Array<{ x: number; y: number; w: number; hh: number }> = []
     if (geo.slatOrientation === 'vertical') {
       let x = -innerW / 2 + slatW / 2
-      for (let s = 0; s < geo.slatsPerLeaf; s++) {
+      for (let s = 0; s < count; s++) {
         items.push({ x, y: h / 2, w: slatW * 0.96, hh: innerH })
         x += slatW + gap
       }
     } else {
       let y = fp + slatW / 2
-      for (let s = 0; s < geo.slatsPerLeaf; s++) {
+      for (let s = 0; s < count; s++) {
         items.push({ x: 0, y, w: innerW, hh: slatW * 0.96 })
         y += slatW + gap
       }
@@ -327,6 +346,32 @@ export function GateFenceScene({ geo, showDimensions, showLayers }: Props) {
             </group>
           )
         })}
+
+      {showGate && geo.sideEntrance && sideLeafW > 0 && (
+        <group
+          position={[
+            (geo.mode === 'sliding' ? opening / 2 + post : (geo.widthCm * S) / 2) +
+              sideGap +
+              post +
+              sideOpening / 2,
+            0,
+            0,
+          ]}
+        >
+          {renderFrame(sideLeafW)}
+          {renderFill(sideLeafW, geo.sideEntranceSlats || 0)}
+          {[0.22, 0.5, 0.78].map((t, hi) => (
+            <mesh
+              key={`side-hinge-${hi}`}
+              position={[-(sideLeafW / 2 + 0.01), h * t, 0]}
+              castShadow
+            >
+              <boxGeometry args={[0.024, 0.09, frameT * 1.15]} />
+              <AnthraciteSteel roughness={0.32} />
+            </mesh>
+          ))}
+        </group>
+      )}
 
       <DimensionGuides
         width={geo.mode === 'sliding' ? geo.openingWidthCm : geo.widthCm}

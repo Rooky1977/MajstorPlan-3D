@@ -38,6 +38,24 @@ describe('optionalTextParser', () => {
     expect(r.patches.gateFence?.widthCm).toBe(500)
   })
 
+  it('parses klizna kapija + poseban ulaz without dropping the entrance', () => {
+    const r = parseProjectHintLocally('klizna kapija + poseban ulaz')
+    expect(r.moduleHint).toBe('gateFence')
+    expect(r.patches.gateFence?.mode).toBe('sliding')
+    expect(r.patches.gateFence?.sideEntrance).toBe(true)
+    expect(r.patches.gateFence?.sideEntranceWidthCm).toBe(90)
+    expect(r.notes.some((n) => /poseban|zaseban|ulaz/i.test(n))).toBe(true)
+  })
+
+  it('parses zaseban / pješački ulaz width beside sliding gate', () => {
+    const r = parseProjectHintLocally('klizna kapija 400x150 sa zasebnim ulazom 100 cm')
+    expect(r.patches.gateFence?.mode).toBe('sliding')
+    expect(r.patches.gateFence?.sideEntrance).toBe(true)
+    expect(r.patches.gateFence?.sideEntranceWidthCm).toBe(100)
+    expect(r.patches.gateFence?.widthCm).toBe(400)
+    expect(r.patches.gateFence?.heightCm).toBe(150)
+  })
+
   it('parses fireplace intent', () => {
     const r = parseProjectHintLocally('kamin širina 140 cm dubina 70 cm visina 160 cm sa napom')
     expect(r.moduleHint).toBe('fireplace')

@@ -55,7 +55,72 @@ function slatLength(p: GateFenceParams): number {
   return Math.max(0, leafWidth(p) - 2 * p.frameProfileCm)
 }
 
-export function postCount(p: GateFenceParams): number {
+/** Podrazumijevana širina posebnog / pješačkog ulaza (cm). */
+export const DEFAULT_SIDE_ENTRANCE_WIDTH_CM = 90
+
+/** true ako tekst traži poseban / zaseban / pješački / bočni ulaz uz kapiju. */
+export function detectSideEntranceIntent(text: string): boolean {
+  const t = text.toLowerCase()
+  return (
+    /poseban\s+ulaz|zaseban\s+ulaz|zasebn\w*\s+ulaz|neovisan\s+ulaz|neovisn\w*\s+ulaz/i.test(t) ||
+    /bočn\w*\s+ulaz|bocn\w*\s+ulaz|pješačk\w*\s+(?:ulaz|kapij)|pjesack\w*\s+(?:ulaz|kapij)/i.test(
+      t,
+    ) ||
+    /(?:ulaz|kapij)\w*\s+(?:za\s+)?(?:pješake|pjesake)/i.test(t) ||
+    /zasebn\w*\s+(?:pješačk\w*|pjesack\w*)\s+kapij/i.test(t)
+  )
+}
+
+export function effectiveSideEntranceWidthCm(p: GateFenceParams): number {
+  if (!p.sideEntrance) return 0
+  return p.sideEntranceWidthCm > 0 ? p.sideEntranceWidthCm : DEFAULT_SIDE_ENTRANCE_WIDTH_CM
+}
+
+/** Svijetli otvor posebnog ulaza (cm); 0 ako isključen. */
+export function sideEntranceOpeningCm(p: GateFenceParams): number {
+  return effectiveSideEntranceWidthCm(p)
+}
+
+/** Širina krila posebnog ulaza (cm). */
+export function sideEntranceLeafWidth(p: GateFenceParams): number {
+  const opening = sideEntranceOpeningCm(p)
+  if (opening <= 0) return 0
+  return Math.max(0, opening - CLEARANCE_CM * 2)
+}
+
+export function sideEntrancePostCount(p: GateFenceParams): number {
+  return p.sideEntrance ? 2 : 0
+}
+
+function sideInnerSlatCount(p: GateFenceParams): number {
+  const lw = sideEntranceLeafWidth(p)
+  if (lw <= 0) return 0
+  if (p.slatOrientation === 'vertical') {
+    const innerW = Math.max(0, lw - 2 * p.frameProfileCm)
+    const pitch = p.slatWidthCm + p.slatGapCm
+    if (pitch <= 0 || innerW <= 0) return 0
+    return Math.max(0, Math.floor((innerW + p.slatGapCm) / pitch))
+  }
+  const innerH = Math.max(0, p.heightCm - 2 * p.frameProfileCm)
+  const pitch = p.slatWidthCm + p.slatGapCm
+  if (pitch <= 0 || innerH <= 0) return 0
+  return Math.max(0, Math.floor((innerH + p.slatGapCm) / pitch))
+}
+
+function sideSlatLength(p: GateFenceParams): number {
+  if (p.slatOrientation === 'vertical') {
+    return Math.max(0, p.heightCm - 2 * p.frameProfileCm)
+  }
+  return Math.max(0, sideEntranceLeafWidth(p) - 2 * p.frameProfileCm)
+}
+
+/** Šarke na posebnom ulazu (klizna glavna nema šarki). */
+export function sideEntranceHingeCount(p: GateFenceParams): number {
+  if (!p.sideEntrance) return 0
+  return Math.max(3, p.hingeCountPerLeaf || 3)
+}
+
+export function mainPostCount(p: GateFenceParams): number {
   if (p.mode === 'sliding') return 2 // prihvatni + krajnji/vodilica stub
   if (p.mode !== 'fence') return 2
   const opening = openingWidth(p)
@@ -63,13 +128,34 @@ export function postCount(p: GateFenceParams): number {
   return 2 + intermediate
 }
 
-export function jointCount(p: GateFenceParams, slatsPerLeaf: number, hinges: number): number {
+export function postCount(p: GateFenceParams): number {
+  return mainPostCount(p) + sideEntrancePostCount(p)
+}
+
+export function jointCount(
+  p: GateFenceParams,
+  slatsPerLeaf: number,
+  hinges: number,
+  sideSlats = 0,
+  sideHinges = 0,
+): number {
   const leaves = leafCount(p.mode)
   const frameJoints = leaves * 4 * 2
   const slatJoints = leaves * slatsPerLeaf * 2
   const hingeFasteners = hinges * 4
   const wheelFasteners = p.mode === 'sliding' ? p.wheelCount * 4 : 0
-  return frameJoints + slatJoints + hingeFasteners + wheelFasteners
+  const sideFrameJoints = p.sideEntrance ? 4 * 2 : 0
+  const sideSlatJoints = sideSlats * 2
+  const sideHingeFasteners = sideHinges * 4
+  return (
+    frameJoints +
+    slatJoints +
+    hingeFasteners +
+    wheelFasteners +
+    sideFrameJoints +
+    sideSlatJoints +
+    sideHingeFasteners
+  )
 }
 
 const DEFAULT_STRIP_WIDTH_CM = 35
@@ -152,6 +238,8 @@ function modeLabel(mode: GateFenceParams['mode']): string {
 export function calcGateFence(p: GateFenceParams): ModuleResult {
   const leaves = leafCount(p.mode)
   const posts = postCount(p)
+  const mainPosts = mainPostCount(p)
+  const sidePosts = sideEntrancePostCount(p)
   const postLen = p.heightCm + (p.mode === 'sliding' ? 20 : 0) // stubovi malo više od krila
   const lw = leafWidth(p)
   const slatsPerLeaf = innerSlatCount(p)
@@ -160,7 +248,14 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
   const frameH = 2 * leaves
   const frameV = 2 * leaves
   const hinges = p.mode === 'fence' || p.mode === 'sliding' ? 0 : p.hingeCountPerLeaf * leaves
-  const joints = jointCount(p, slatsPerLeaf, hinges)
+  const sideW = sideEntranceLeafWidth(p)
+  const sideOpening = sideEntranceOpeningCm(p)
+  const sideSlats = sideInnerSlatCount(p)
+  const sideSlatLen = sideSlatLength(p)
+  const sideHinges = sideEntranceHingeCount(p)
+  const sideFrameH = p.sideEntrance ? 2 : 0
+  const sideFrameV = p.sideEntrance ? 2 : 0
+  const joints = jointCount(p, slatsPerLeaf, hinges, sideSlats, sideHinges)
   const railLen = effectiveRailLength(p)
   const wall = Math.max(0.5, p.wallThicknessMm)
   const fillWall = Math.max(0.5, p.fillWallThicknessMm)
@@ -171,11 +266,16 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
   const slatFlatName = slatLabel(p.slatWidthCm, p.slatThicknessCm)
 
   // Nabavka = broj šipki iz kroja (packing), ne dupli red „kom + šipka”
+  // Poseban ulaz dijeli iste profile → isti nabavni redovi, packing sabira dužine.
   const postBars = stocksForPieces(posts, postLen, p.stockLengthCm)
   const frameBars =
     stocksForPieces(frameH, lw, p.stockLengthCm) +
-    stocksForPieces(frameV, p.heightCm, p.stockLengthCm)
-  const slatBars = stocksForPieces(slatPieces, slatLen, p.stockLengthCm)
+    stocksForPieces(frameV, p.heightCm, p.stockLengthCm) +
+    (sideFrameH > 0 ? stocksForPieces(sideFrameH, sideW, p.stockLengthCm) : 0) +
+    (sideFrameV > 0 ? stocksForPieces(sideFrameV, p.heightCm, p.stockLengthCm) : 0)
+  const slatBars =
+    stocksForPieces(slatPieces, slatLen, p.stockLengthCm) +
+    (sideSlats > 0 ? stocksForPieces(sideSlats, sideSlatLen, p.stockLengthCm) : 0)
 
   // Šipke: Čisto = packing; Ukupno = isti broj (ostatak na šipci = rezerva, ne +1 zbog %)
   const postBuy = withPurchase(postBars, p.wastePercent)
@@ -188,7 +288,9 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
   const paintAreaM2 =
     posts * 4 * (p.postSizeCm / 100) * (postLen / 100) +
     ((frameH * lw + frameV * p.heightCm) / 100) * 4 * (p.frameProfileCm / 100) +
-    slatPieces * (slatLen / 100) * (p.slatWidthCm / 100) * 2
+    slatPieces * (slatLen / 100) * (p.slatWidthCm / 100) * 2 +
+    (sideFrameH * sideW + sideFrameV * p.heightCm) / 100 * 4 * (p.frameProfileCm / 100) +
+    sideSlats * (sideSlatLen / 100) * (p.slatWidthCm / 100) * 2
   const paint = withWaste(paintAreaM2, p.wastePercent)
 
   const materials: MaterialLine[] = [
@@ -200,7 +302,9 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
       wasteQty: postBuy.wasteQty,
       totalQty: postBuy.totalQty,
       wastePercent: p.wastePercent,
-      note: `${posts}× stub L=${roundTo(postLen)} cm · ${piecesPerStock(postLen, p.stockLengthCm)} kom/šipka · nabavka ${postBuy.totalQty}`,
+      note: p.sideEntrance
+        ? `${mainPosts}× stub kapije + ${sidePosts}× stub ulaza · L=${roundTo(postLen)} cm · nabavka ${postBuy.totalQty}`
+        : `${posts}× stub L=${roundTo(postLen)} cm · ${piecesPerStock(postLen, p.stockLengthCm)} kom/šipka · nabavka ${postBuy.totalQty}`,
     },
     {
       id: 'frame-bars',
@@ -210,7 +314,9 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
       wasteQty: frameBuy.wasteQty,
       totalQty: frameBuy.totalQty,
       wastePercent: p.wastePercent,
-      note: `Ram: ${frameH}×H + ${frameV}×V · nabavka ${frameBuy.totalQty} šipki`,
+      note: p.sideEntrance
+        ? `Ram kapije ${frameH}×H+${frameV}×V + ulaz ${sideFrameH}×H+${sideFrameV}×V · nabavka ${frameBuy.totalQty}`
+        : `Ram: ${frameH}×H + ${frameV}×V · nabavka ${frameBuy.totalQty} šipki`,
     },
     {
       id: 'slats',
@@ -220,7 +326,9 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
       wasteQty: slatBuy.wasteQty,
       totalQty: slatBuy.totalQty,
       wastePercent: p.wastePercent,
-      note: `${slatPieces} ispuna (${p.slatOrientation === 'vertical' ? 'vertikalno' : 'horizontalno'}) · nabavka ${slatBuy.totalQty}`,
+      note: p.sideEntrance
+        ? `${slatPieces}+${sideSlats} ispuna (kapija+ulaz) · nabavka ${slatBuy.totalQty}`
+        : `${slatPieces} ispuna (${p.slatOrientation === 'vertical' ? 'vertikalno' : 'horizontalno'}) · nabavka ${slatBuy.totalQty}`,
     },
   ]
 
@@ -269,16 +377,21 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
     )
   }
 
-  if (hinges > 0) {
+  const totalHinges = hinges + sideHinges
+  if (totalHinges > 0) {
     materials.push({
       id: 'hinges',
       name: 'Šarke (teške)',
       unit: 'kom',
-      cleanQty: hinges,
+      cleanQty: totalHinges,
       wasteQty: 0,
-      totalQty: hinges,
+      totalQty: totalHinges,
       wastePercent: 0,
-      note: `${p.hingeCountPerLeaf} po krilu`,
+      note: p.sideEntrance
+        ? hinges > 0
+          ? `${hinges} na krilu + ${sideHinges} na posebnom ulazu`
+          : `${sideHinges} na posebnom / pješačkom ulazu`
+        : `${p.hingeCountPerLeaf} po krilu`,
     })
   }
 
@@ -358,6 +471,40 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
     })
   }
 
+  if (p.sideEntrance && sideW > 0) {
+    cutList.push(
+      {
+        id: 'cut-side-frame-h',
+        label: `${frameName} — ulaz horizontalni`,
+        lengthCm: roundTo(sideW),
+        count: sideFrameH,
+        fromStockCm: p.stockLengthCm,
+        perStock: piecesPerStock(sideW, p.stockLengthCm),
+        note: 'Poseban / pješački ulaz',
+      },
+      {
+        id: 'cut-side-frame-v',
+        label: `${frameName} — ulaz vertikalni`,
+        lengthCm: roundTo(p.heightCm),
+        count: sideFrameV,
+        fromStockCm: p.stockLengthCm,
+        perStock: piecesPerStock(p.heightCm, p.stockLengthCm),
+        note: 'Poseban / pješački ulaz',
+      },
+    )
+    if (sideSlats > 0) {
+      cutList.push({
+        id: 'cut-side-slats',
+        label: `${p.slatWidthCm <= 3 ? fillName : slatFlatName} — ulaz ispuna`,
+        lengthCm: roundTo(sideSlatLen),
+        count: sideSlats,
+        fromStockCm: p.stockLengthCm,
+        perStock: piecesPerStock(sideSlatLen, p.stockLengthCm),
+        note: 'Poseban / pješački ulaz',
+      })
+    }
+  }
+
   if (p.mode === 'sliding') {
     cutList.push({
       id: 'cut-rail',
@@ -369,29 +516,43 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
     })
   }
 
+  const summary = [
+    `${modeLabel(p.mode)}: otvor/širina ${roundTo(p.widthCm)} × visina ${roundTo(p.heightCm)} cm`,
+    p.mode === 'sliding'
+      ? `Krilo ${roundTo(lw)} cm · šina ${roundTo(railLen)} cm · točkići ${p.wheelCount}`
+      : `Otvor ${roundTo(openingWidth(p))} cm · krilo ${roundTo(lw)} cm`,
+    `Ispuna: ${slatPieces} · stubovi: ${posts} · otpad ${p.wastePercent}%`,
+    `Ram ${frameName} · ispuna ${p.slatWidthCm <= 3 ? fillName : slatFlatName}`,
+  ]
+  if (p.sideEntrance) {
+    summary.push(
+      `Poseban ulaz: otvor ${roundTo(sideOpening)} × ${roundTo(p.heightCm)} cm · krilo ${roundTo(sideW)} cm · ${sidePosts} stubova · šarke ${sideHinges}`,
+    )
+  }
+
   return {
     materials,
     cutList,
-    summary: [
-      `${modeLabel(p.mode)}: otvor/širina ${roundTo(p.widthCm)} × visina ${roundTo(p.heightCm)} cm`,
-      p.mode === 'sliding'
-        ? `Krilo ${roundTo(lw)} cm · šina ${roundTo(railLen)} cm · točkići ${p.wheelCount}`
-        : `Otvor ${roundTo(openingWidth(p))} cm · krilo ${roundTo(lw)} cm`,
-      `Ispuna: ${slatPieces} · stubovi: ${posts} · otpad ${p.wastePercent}%`,
-      `Ram ${frameName} · ispuna ${p.slatWidthCm <= 3 ? fillName : slatFlatName}`,
-    ],
+    summary,
     extras: {
       leafWidthCm: roundTo(lw),
       openingWidthCm: roundTo(openingWidth(p)),
       slatsPerLeaf,
       leaves,
       posts,
+      mainPosts,
+      sideEntrance: p.sideEntrance ? 1 : 0,
+      sideEntranceWidthCm: roundTo(sideOpening),
+      sideEntranceLeafWidthCm: roundTo(sideW),
+      sideEntrancePosts: sidePosts,
+      sideEntranceSlats: sideSlats,
+      sideEntranceHinges: sideHinges,
       clearanceCm: p.mode === 'sliding' ? 0 : CLEARANCE_CM,
       midGapCm: p.mode === 'double' ? MID_GAP_CM : 0,
       railLengthCm: roundTo(railLen),
       wheelCount: p.wheelCount,
       paintAreaM2: roundTo(paintAreaM2, 2),
-      hinges,
+      hinges: totalHinges,
       joints,
       wallThicknessMm: wall,
       fillWallThicknessMm: fillWall,
@@ -404,6 +565,8 @@ export function gateFenceGeometry(p: GateFenceParams) {
   const leaves = leafCount(p.mode)
   const opening = openingWidth(p)
   const lw = leafWidth(p)
+  const sideOpening = sideEntranceOpeningCm(p)
+  const sideLeaf = sideEntranceLeafWidth(p)
   return {
     widthCm: p.widthCm,
     heightCm: p.heightCm,
@@ -420,6 +583,7 @@ export function gateFenceGeometry(p: GateFenceParams) {
     mode: p.mode,
     leaves,
     posts: postCount(p),
+    mainPosts: mainPostCount(p),
     openingWidthCm: opening,
     leafWidthCm: lw,
     midGapCm: p.mode === 'double' ? MID_GAP_CM : 0,
@@ -428,5 +592,11 @@ export function gateFenceGeometry(p: GateFenceParams) {
     slatLengthCm: slatLength(p),
     railLengthCm: effectiveRailLength(p),
     wheelCount: Math.max(2, p.wheelCount),
+    sideEntrance: p.sideEntrance,
+    sideEntranceWidthCm: sideOpening,
+    sideEntranceLeafWidthCm: sideLeaf,
+    sideEntrancePosts: sideEntrancePostCount(p),
+    sideEntranceSlats: sideInnerSlatCount(p),
+    sideEntranceHinges: sideEntranceHingeCount(p),
   }
 }
