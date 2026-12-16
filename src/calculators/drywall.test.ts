@@ -3,7 +3,7 @@ import { parseProjectHintLocally } from '../services/optionalTextParser'
 import {
   DEFAULT_FIREPLACE,
   DEFAULT_GATE_FENCE,
-  DEFAULT_PAINTING,
+  DEFAULT_BATHROOM, DEFAULT_ELECTRICAL, DEFAULT_PAINTING,
   DRYWALL_OPENING_PRESET,
   type ProjectState,
 } from '../types/project'
@@ -26,6 +26,8 @@ function project(painting: Partial<ProjectState['painting']> = {}): ProjectState
     gateFence: { ...DEFAULT_GATE_FENCE },
     fireplace: { ...DEFAULT_FIREPLACE },
     painting: { ...DEFAULT_PAINTING, ...DRYWALL_OPENING_PRESET, ...painting },
+    bathroom: { ...DEFAULT_BATHROOM },
+    electrical: { ...DEFAULT_ELECTRICAL },
     showDimensions: true,
     showLayers: true,
     animationPlaying: false,

@@ -5,7 +5,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import {
   DEFAULT_FIREPLACE,
   DEFAULT_GATE_FENCE,
-  DEFAULT_PAINTING,
+  DEFAULT_BATHROOM, DEFAULT_ELECTRICAL, DEFAULT_PAINTING,
   type ProjectState,
 } from '../types/project'
 import { computeModuleResult } from '../calculators'
@@ -19,6 +19,8 @@ function baseProject(): ProjectState {
     gateFence: { ...DEFAULT_GATE_FENCE, mode: 'sliding' },
     fireplace: { ...DEFAULT_FIREPLACE },
     painting: { ...DEFAULT_PAINTING },
+    bathroom: { ...DEFAULT_BATHROOM },
+    electrical: { ...DEFAULT_ELECTRICAL },
     showDimensions: true,
     showLayers: true,
     animationPlaying: false,

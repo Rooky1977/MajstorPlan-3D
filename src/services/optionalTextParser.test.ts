@@ -90,6 +90,28 @@ describe('optionalTextParser', () => {
     expect(r.patches.painting?.coats).toBe(2)
   })
 
+  it('parses bathroom layout without touching gate/fireplace', () => {
+    const r = parseProjectHintLocally('kupatilo 180x220 tuš WC umivaonik bojler')
+    expect(r.moduleHint).toBe('bathroom')
+    expect(r.patches.bathroom?.lengthCm).toBe(180)
+    expect(r.patches.bathroom?.widthCm).toBe(220)
+    expect(r.patches.bathroom?.wetZone).toBe('showerWalkIn')
+    expect(r.patches.bathroom?.boiler).toBe(true)
+    expect(r.patches.gateFence).toBeUndefined()
+    expect(r.patches.fireplace).toBeUndefined()
+    expect(r.notes.some((n) => /Najbolji prijedlog|Kupatilo/i.test(n))).toBe(true)
+  })
+
+  it('parses electrical FID / sockets scope', () => {
+    const r = parseProjectHintLocally('elektroinstalacije 6 utičnica FID bojler klima')
+    expect(r.moduleHint).toBe('electrical')
+    expect(r.patches.electrical?.socketsNormal).toBe(6)
+    expect(r.patches.electrical?.boiler).toBe(true)
+    expect(r.patches.electrical?.acUnit).toBe(true)
+    expect(r.patches.bathroom).toBeUndefined()
+    expect(r.notes.some((n) => /Krugovi|Elektro/i.test(n))).toBe(true)
+  })
+
   it('gives feedback when empty', () => {
     const r = parseProjectHintLocally('   ')
     expect(r.notes[0]).toMatch(/ručn/i)

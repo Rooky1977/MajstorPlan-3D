@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_FIREPLACE,
   DEFAULT_GATE_FENCE,
-  DEFAULT_PAINTING,
+  DEFAULT_BATHROOM, DEFAULT_ELECTRICAL, DEFAULT_PAINTING,
   DEFAULT_SLIDING_GATE,
   type ProjectState,
 } from '../types/project'
@@ -17,6 +17,8 @@ function base(partial: Partial<ProjectState> = {}): ProjectState {
     gateFence: { ...DEFAULT_GATE_FENCE },
     fireplace: { ...DEFAULT_FIREPLACE },
     painting: { ...DEFAULT_PAINTING },
+    bathroom: { ...DEFAULT_BATHROOM },
+    electrical: { ...DEFAULT_ELECTRICAL },
     showDimensions: true,
     showLayers: true,
     animationPlaying: false,

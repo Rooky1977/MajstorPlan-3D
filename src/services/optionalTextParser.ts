@@ -13,6 +13,15 @@ import {
   fireplacePurposeLabel,
 } from '../calculators/fireplace'
 import {
+  applyBathroomLayoutPreset,
+  detectBathroomIntent,
+  resolveBathroomLayout,
+} from '../calculators/bathroom'
+import {
+  detectElectricalIntent,
+  resolveElectricalCircuits,
+} from '../calculators/electrical'
+import {
   DEFAULT_SIDE_ENTRANCE_WIDTH_CM,
   describeSideEntranceParams,
   detectSideEntranceIntent,
@@ -20,12 +29,20 @@ import {
 } from '../calculators/sideEntrance'
 import { recommendGateProfiles } from '../calculators/profileRecommend'
 import type {
+  BathroomParams,
+  ElectricalParams,
   FireplaceParams,
   GateFenceParams,
   ModuleId,
   PaintingParams,
 } from '../types/project'
-import { DEFAULT_FIREPLACE, DEFAULT_GATE_FENCE, DEFAULT_PAINTING } from '../types/project'
+import {
+  DEFAULT_BATHROOM,
+  DEFAULT_ELECTRICAL,
+  DEFAULT_FIREPLACE,
+  DEFAULT_GATE_FENCE,
+  DEFAULT_PAINTING,
+} from '../types/project'
 
 export interface ParseResult {
   moduleHint?: ModuleId
@@ -33,6 +50,8 @@ export interface ParseResult {
     gateFence?: Partial<GateFenceParams>
     fireplace?: Partial<FireplaceParams>
     painting?: Partial<PaintingParams>
+    bathroom?: Partial<BathroomParams>
+    electrical?: Partial<ElectricalParams>
   }
   notes: string[]
   usedExternalLlm: false
@@ -57,7 +76,7 @@ function parsePairCm(text: string): { w?: number; h?: number } {
   const mCm = text.match(/(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*cm/i)
   if (mCm) return { w: num(mCm[1]), h: num(mCm[2]) }
   const mBare = text.match(
-    /(?:kapij[ae]?|ograd[ae]?|klizn\w*)\s+(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)/i,
+    /(?:kapij[ae]?|ograd[ae]?|klizn\w*|kupatil\w*|kupaonic\w*)\s+(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)/i,
   )
   if (mBare) {
     let w = num(mBare[1])
@@ -77,6 +96,17 @@ function detectModule(text: string): ModuleId | undefined {
   const t = text.toLowerCase()
   if (/kamin|ro[sš]tilj|lož|loziste|šamot|shamot|dimnjak|cigl|janj|ra[zž]anj|stoli[cć]/.test(t))
     return 'fireplace'
+  // Elektro prije kupatila kad je eksplicitno (FID/kabl/utičnice) — „bojler” ne smije preuzeti modul.
+  if (
+    detectElectricalIntent(t) &&
+    /elektro|struj|fid\b|rcd|utičnic|uticnic|prekidač|prekidac|kabl|osigurač|osigurac|ormar|rasvjet|dozn|bužir|buzir/i.test(
+      t,
+    )
+  ) {
+    return 'electrical'
+  }
+  if (detectBathroomIntent(t)) return 'bathroom'
+  if (detectElectricalIntent(t)) return 'electrical'
   if (detectDrywallIntent(t) || /kre[cč]|farb|boj|plafon|prostorij|zidov|grund|podlog/.test(t)) {
     return 'painting'
   }
@@ -101,6 +131,8 @@ export function parseProjectHintLocally(text: string): ParseResult {
   const gateFence: Partial<GateFenceParams> = {}
   const fireplace: Partial<FireplaceParams> = {}
   const painting: Partial<PaintingParams> = {}
+  const bathroom: Partial<BathroomParams> = {}
+  const electrical: Partial<ElectricalParams> = {}
   let explicitProfiles = false
 
   const isSliding = /klizn/i.test(raw)
@@ -115,6 +147,8 @@ export function parseProjectHintLocally(text: string): ParseResult {
   if (moduleHint === 'gateFence') notes.push('Modul: Kapija / Ograda')
   if (moduleHint === 'fireplace') notes.push('Modul: Zidani kamin / Roštilj')
   if (moduleHint === 'painting') notes.push('Modul: Krečenje / Farbanje')
+  if (moduleHint === 'bathroom') notes.push('Modul: Kupatilo')
+  if (moduleHint === 'electrical') notes.push('Modul: Elektroinstalacije')
 
   if (isSliding) {
     gateFence.mode = 'sliding'
@@ -168,14 +202,16 @@ export function parseProjectHintLocally(text: string): ParseResult {
   const widthM = matchNum(raw, [/(?:širina|sirina|otvor)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*m(?![²2])/i])
   const heightMGate = matchNum(raw, [/(?:visina)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*m(?![²2])/i])
 
-  if (widthCm !== undefined) {
+  const applyGateDims =
+    !moduleHint || moduleHint === 'gateFence' || Boolean(isSliding || isDouble || isSingle || isFence)
+  if (applyGateDims && widthCm !== undefined) {
     gateFence.widthCm = widthCm
     notes.push(`Širina/otvor: ${widthCm} cm`)
   } else if (widthM !== undefined && moduleHint === 'gateFence') {
     gateFence.widthCm = widthM * 100
     notes.push(`Širina/otvor: ${gateFence.widthCm} cm (iz metara)`)
   }
-  if (heightCm !== undefined) {
+  if (applyGateDims && heightCm !== undefined) {
     gateFence.heightCm = heightCm
     notes.push(`Visina: ${heightCm} cm`)
   } else if (heightMGate !== undefined && moduleHint === 'gateFence') {
@@ -405,9 +441,64 @@ export function parseProjectHintLocally(text: string): ParseResult {
     }
   }
 
+  // —— Kupatilo ——
+  if (moduleHint === 'bathroom' || detectBathroomIntent(raw)) {
+    moduleHint = 'bathroom'
+    Object.assign(bathroom, { ...DEFAULT_BATHROOM })
+    const pair = parsePairCm(raw)
+    if (pair.w && pair.h) {
+      bathroom.lengthCm = pair.w
+      bathroom.widthCm = pair.h
+      notes.push(`Kupatilo tlocrt: ${pair.w}×${pair.h} cm`)
+    }
+    if (/kad/i.test(raw)) {
+      bathroom.wetZone = 'bathtub'
+      notes.push('Mokra zona: kada')
+    } else if (/tuš|tus|walk/i.test(raw)) {
+      bathroom.wetZone = 'showerWalkIn'
+      notes.push('Mokra zona: tuš walk-in')
+    }
+    if (/ugradben|vodokot/i.test(raw)) bathroom.wcType = 'wallHung'
+    if (/klasičn|klasicn\w*\s+wc/i.test(raw)) bathroom.wcType = 'floor'
+    bathroom.sinkCabinet = !/bez\s+umivaon/i.test(raw)
+    bathroom.boiler = /bojler/i.test(raw) || bathroom.boiler
+    bathroom.washingMachine = /veš|ves\s*mašin|masina/i.test(raw)
+    bathroom.drainType = /kanalica/i.test(raw) ? 'channel' : /sifon/i.test(raw) ? 'floorTrap' : 'channel'
+    bathroom.floorHeating = /podno\s+grij|podno\s+grej/i.test(raw)
+    bathroom.towelRadiator = /ljestv|radijator/i.test(raw) || true
+    const laid = applyBathroomLayoutPreset({ ...DEFAULT_BATHROOM, ...bathroom })
+    Object.assign(bathroom, laid)
+    const layout = resolveBathroomLayout({ ...DEFAULT_BATHROOM, ...bathroom })
+    for (const line of layout.summary) notes.push(line)
+  }
+
+  // —— Elektro ——
+  if (moduleHint === 'electrical' || (detectElectricalIntent(raw) && moduleHint !== 'bathroom')) {
+    moduleHint = 'electrical'
+    Object.assign(electrical, { ...DEFAULT_ELECTRICAL })
+    if (/garaž|garaz|radionic/i.test(raw)) electrical.scope = 'garage'
+    else if (/soba|stan/i.test(raw)) electrical.scope = 'room'
+    else if (/kupatil|kupaonic/i.test(raw)) electrical.scope = 'bathroom'
+    const sock = matchNum(raw, [/(\d+)\s*utičnic/i, /(\d+)\s*uticnic/i])
+    if (sock !== undefined) electrical.socketsNormal = Math.round(sock)
+    if (/ip\s*44|ip\s*55|vodootpor/i.test(raw)) {
+      electrical.socketsIp44 = Math.max(2, electrical.socketsIp44 ?? DEFAULT_ELECTRICAL.socketsIp44)
+    }
+    electrical.boiler = /bojler/i.test(raw) || electrical.boiler
+    electrical.washingMachine = /veš|ves\s*mašin/i.test(raw) || electrical.washingMachine
+    electrical.induction3ph = /indukcij/i.test(raw)
+    electrical.acUnit = /klima/i.test(raw)
+    electrical.oven = /pećnic|pecnic/i.test(raw)
+    electrical.floorHeating = /podno\s+grij|podno\s+grej/i.test(raw)
+    const plan = resolveElectricalCircuits({ ...DEFAULT_ELECTRICAL, ...electrical })
+    for (const line of plan.summary) notes.push(line)
+  }
+
   if (waste !== undefined) {
     if (moduleHint === 'fireplace') fireplace.wastePercent = waste
     else if (moduleHint === 'painting') painting.wastePercent = waste
+    else if (moduleHint === 'bathroom') bathroom.wastePercent = waste
+    else if (moduleHint === 'electrical') electrical.wastePercent = waste
     else gateFence.wastePercent = waste
     notes.push(`Otpad/rezerva: ${waste}%`)
   }
@@ -420,9 +511,16 @@ export function parseProjectHintLocally(text: string): ParseResult {
   if (Object.keys(gateFence).length) patches.gateFence = gateFence
   if (Object.keys(fireplace).length) patches.fireplace = fireplace
   if (Object.keys(painting).length) patches.painting = painting
+  if (Object.keys(bathroom).length) patches.bathroom = bathroom
+  if (Object.keys(electrical).length) patches.electrical = electrical
 
   const appliedSomething =
-    Object.keys(gateFence).length + Object.keys(fireplace).length + Object.keys(painting).length > 0
+    Object.keys(gateFence).length +
+      Object.keys(fireplace).length +
+      Object.keys(painting).length +
+      Object.keys(bathroom).length +
+      Object.keys(electrical).length >
+    0
 
   if (!appliedSomething) {
     notes.push('Nije prepoznat pouzdan parametar — koristite ručni unos u formi.')

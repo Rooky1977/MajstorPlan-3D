@@ -13,6 +13,8 @@ import {
 import type { Group, PerspectiveCamera } from 'three'
 import { useProjectStore, type CameraPreset } from '../../store/projectStore'
 import { useUiStore } from '../../store/uiStore'
+import { BathroomScene } from './BathroomScene'
+import { ElectricalScene } from './ElectricalScene'
 import { GateFenceScene } from './GateFenceScene'
 import { FireplaceScene } from './FireplaceScene'
 import { PaintingScene } from './PaintingScene'
@@ -68,6 +70,17 @@ function modelBounds(geometry: ReturnType<typeof useProjectStore.getState>['geom
     const h = (g.heightCm + g.chimneyHeightCm * 0.45 + slabT) * S + 0.35
     const d = Math.max(overallD, g.depthCm) * S * 1.1
     return { cx: 0, cy: h / 2, cz: 0, sx: w, sy: h, sz: d }
+  }
+  if (geometry.moduleId === 'bathroom') {
+    const w = geometry.lengthCm * S
+    const d = geometry.widthCm * S
+    const h = geometry.heightCm * S
+    return { cx: 0, cy: h / 2, cz: 0, sx: w, sy: h, sz: d }
+  }
+  if (geometry.moduleId === 'electrical') {
+    const w = geometry.wallWidthM
+    const h = geometry.wallHeightM
+    return { cx: 0, cy: h / 2, cz: 0, sx: w, sy: h, sz: 1.2 }
   }
   return {
     cx: 0,
@@ -214,6 +227,12 @@ function SceneContent({ exportRef }: { exportRef: RefObject<Group | null> }) {
       )}
       {geometry.moduleId === 'painting' && (
         <PaintingScene geo={geometry} showDimensions={showDimensions} showLayers={showLayers} />
+      )}
+      {geometry.moduleId === 'bathroom' && (
+        <BathroomScene geo={geometry} showDimensions={showDimensions} showLayers={showLayers} />
+      )}
+      {geometry.moduleId === 'electrical' && (
+        <ElectricalScene geo={geometry} showDimensions={showDimensions} showLayers={showLayers} />
       )}
     </group>
   )

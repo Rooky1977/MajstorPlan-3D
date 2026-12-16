@@ -23,4 +23,14 @@ export const MODULE_REGISTRY: ModuleMeta[] = [
     title: 'Krečenje / Farbanje',
     description: 'Kvadratura, ruke, pokrivnost, grund i zaštitni materijal.',
   },
+  {
+    id: 'bathroom',
+    title: 'Kupatilo',
+    description: 'Voda, kanalizacija, keramika, hidroizolacija i optimalan raspored.',
+  },
+  {
+    id: 'electrical',
+    title: 'Elektroinstalacije',
+    description: 'Struja, razvodni ormar, kablovi, FID i šeme krugova.',
+  },
 ]

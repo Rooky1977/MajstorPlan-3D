@@ -9,6 +9,9 @@ export const SHOP_GROUP_LABELS: Record<ShopGroupId, string> = {
   building: 'Građevinski materijal / stovarište',
   fire: 'Šamot i ložionički program',
   consumables: 'Farbara i potrošni materijal (ček-lista)',
+  plumbing: 'Vodomaterijal i kanalizacija',
+  ceramics: 'Keramika i hidroizolacija',
+  electrical: 'Elektromaterijal i rasvjeta',
 }
 
 function classifyMaterial(m: MaterialLine, moduleId: ModuleId): ShopGroupId {
@@ -18,6 +21,24 @@ function classifyMaterial(m: MaterialLine, moduleId: ModuleId): ShopGroupId {
     (moduleId === 'fireplace' && /fire-mortar|chamotte/.test(m.id))
   ) {
     return 'fire'
+  }
+  if (moduleId === 'electrical' || /kabel|kabl|fid|rcd|ormar|utičnic|uticnic|prekidač|prekidac|bužir|buzir|dozn|wago|osigurač|osigurac|spd|sabirnic|rasvjet/i.test(t)) {
+    return 'electrical'
+  }
+  if (
+    moduleId === 'bathroom' &&
+    /pločic|plocic|hidro|prajmer|primer|fuga|ljepil|ljepil|silikon|brtven|manžet|manzet|keramik/i.test(t)
+  ) {
+    return 'ceramics'
+  }
+  if (
+    moduleId === 'bathroom' ||
+    /ppr|alupex|pvc|ht\b|sifon|kanalica|ugaoni ventil|kuglasti|koljeno|redukcij|račva|racva|vodovod|kanaliz/i.test(
+      t,
+    )
+  ) {
+    if (/pločic|plocic|hidro|prajmer|fuga|ljepil|silikon|brtven|manžet/i.test(t)) return 'ceramics'
+    if (moduleId === 'bathroom') return 'plumbing'
   }
   // Beton / malter / m³ prije „šina/stub” u nazivu (npr. „Beton — traka šine…”)
   if (
@@ -133,6 +154,50 @@ function recommendedConsumables(moduleId: ModuleId): ShoppingItem[] {
       },
     ]
   }
+  if (moduleId === 'bathroom') {
+    return [
+      {
+        id: 'rec-bath-tools',
+        name: 'Križ / libela / gumena gleterica',
+        unit: 'komplet',
+        qty: 1,
+        note: 'Preporučeni potrošni · keramika',
+        group: 'consumables',
+        recommended: true,
+      },
+      {
+        id: 'rec-bath-spacers',
+        name: 'Križići / klinovi za pločice',
+        unit: 'komplet',
+        qty: 1,
+        note: 'Preporučeni potrošni',
+        group: 'consumables',
+        recommended: true,
+      },
+    ]
+  }
+  if (moduleId === 'electrical') {
+    return [
+      {
+        id: 'rec-elec-tape',
+        name: 'Izolir-traka / označne etikete',
+        unit: 'komplet',
+        qty: 1,
+        note: 'Preporučeni potrošni · elektro',
+        group: 'consumables',
+        recommended: true,
+      },
+      {
+        id: 'rec-elec-testers',
+        name: 'Ispitivač napona / fazna olovka',
+        unit: 'kom',
+        qty: 1,
+        note: 'Preporučeni potrošni',
+        group: 'consumables',
+        recommended: true,
+      },
+    ]
+  }
   return [
     {
       id: 'rec-tape',
@@ -210,6 +275,9 @@ export function groupShoppingItems(items: ShoppingItem[]): Record<ShopGroupId, S
     building: [],
     fire: [],
     consumables: [],
+    plumbing: [],
+    ceramics: [],
+    electrical: [],
   }
   for (const it of items) empty[it.group].push(it)
   return empty

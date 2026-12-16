@@ -1,4 +1,6 @@
 import type { ProjectState } from '../types/project'
+import { resolveBathroomLayout } from './bathroom'
+import { resolveElectricalCircuits } from './electrical'
 import { effectivePostEmbedDepthCm, effectiveStripDepthCm } from './gateFence'
 import { resolveFireplaceLayout } from './fireplace'
 import { recommendGateProfiles } from './profileRecommend'
@@ -22,7 +24,78 @@ export function buildMasterWarnings(state: ProjectState): MasterWarning[] {
   if (state.moduleId === 'gateFence') return gateWarnings(state)
   if (state.moduleId === 'fireplace') return fireplaceWarnings(state)
   if (state.moduleId === 'painting') return paintingWarnings(state)
+  if (state.moduleId === 'bathroom') return bathroomWarnings(state)
+  if (state.moduleId === 'electrical') return electricalWarnings(state)
   return []
+}
+
+function bathroomWarnings(state: ProjectState): MasterWarning[] {
+  const p = state.bathroom
+  const layout = resolveBathroomLayout(p)
+  const out: MasterWarning[] = []
+  if (layout.fallCmPerM + 1e-9 < 1.5) {
+    out.push({
+      id: 'bath-fall-low',
+      severity: 'warn',
+      message: `Pad kanalizacije ${layout.fallCmPerM}% je ispod preporučenih 1,5–2% (1,5–2 cm/m za Ø50/Ø110).`,
+    })
+  } else {
+    out.push({
+      id: 'bath-fall-ok',
+      severity: 'info',
+      message: `Planirani pad kanalizacije ≈ ${layout.fallCmPerM} cm/m — držati min. 1,5–2% na Ø50/Ø110.`,
+    })
+  }
+  if (layout.wcToStackM > 3.5) {
+    out.push({
+      id: 'bath-wc-run-long',
+      severity: 'warn',
+      message: `Trasa WC→vertikala ≈ ${layout.wcToStackM} m — preporučuje se odušak / provjetravanje ako nema bliske vertikale.`,
+    })
+  }
+  if (layout.wetHeightCm + 1e-9 < 200) {
+    out.push({
+      id: 'bath-hydro-height',
+      severity: 'warn',
+      message: `Hidroizolacija tuš zone treba min. 200 cm visine (sada ${layout.wetHeightCm} cm) + manžetne oko cijevi.`,
+    })
+  } else {
+    out.push({
+      id: 'bath-sleeves',
+      severity: 'warn',
+      message:
+        'Obavezne manžetne i brtvena traka u tuš zoni + 2 premaza hidroizolacije na podu i mokrim zidovima.',
+    })
+  }
+  return out
+}
+
+function electricalWarnings(state: ProjectState): MasterWarning[] {
+  const p = state.electrical
+  const plan = resolveElectricalCircuits(p)
+  const out: MasterWarning[] = []
+  if (p.scope === 'bathroom' || p.socketsIp44 > 0) {
+    out.push({
+      id: 'elec-zones',
+      severity: 'warn',
+      message:
+        'Kupatilo Zone 0/1/2: zabranjene obične utičnice blizu kade/tuša; obavezna FID 30 mA i galvansko izjednačavanje potencijala na metal / kanalicu.',
+    })
+  }
+  if (plan.circuits.some((c) => c.dedicated)) {
+    out.push({
+      id: 'elec-dedicated',
+      severity: 'info',
+      message:
+        'Potrošači preko ≈2 kW (bojler, veš, pećnica, klima, indukcija) moraju biti na zasebnim krugovima — već razdvojeno u specifikaciji.',
+    })
+  }
+  out.push({
+    id: 'elec-deep-boxes',
+    severity: 'info',
+    message: 'Preporuka: duboke dozne Ø60 mm radi lakšeg spajanja (WAGO) u zidu.',
+  })
+  return out
 }
 
 function paintingWarnings(state: ProjectState): MasterWarning[] {

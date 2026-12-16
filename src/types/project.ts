@@ -1,4 +1,4 @@
-export type ModuleId = 'gateFence' | 'fireplace' | 'painting'
+export type ModuleId = 'gateFence' | 'fireplace' | 'painting' | 'bathroom' | 'electrical'
 
 export type GateLeafMode = 'single' | 'double' | 'fence' | 'sliding'
 export type SlatOrientation = 'vertical' | 'horizontal'
@@ -185,7 +185,7 @@ export interface ShoppingLine {
   unit: string
   qty: number
   note?: string
-  group: 'metal' | 'building' | 'fire' | 'consumables'
+  group: 'metal' | 'building' | 'fire' | 'consumables' | 'plumbing' | 'ceramics' | 'electrical'
   recommended?: boolean
 }
 
@@ -202,6 +202,65 @@ export interface ModuleResult {
   shoppingList?: ShoppingLine[]
 }
 
+export type BathroomWetZone = 'showerWalkIn' | 'bathtub'
+export type BathroomWcType = 'floor' | 'wallHung'
+export type BathroomDrainType = 'channel' | 'floorTrap'
+
+/** Izolovani SSOT parametri za modul Kupatilo. */
+export interface BathroomParams {
+  lengthCm: number
+  widthCm: number
+  heightCm: number
+  /** Centar vrata duž dužine (cm od 0). */
+  doorPosCm: number
+  doorWidthCm: number
+  /** 0 = bez prozora. */
+  windowWidthCm: number
+  windowPosCm: number
+  /** Pozicija glavne vertikale duž dužine (cm). */
+  stackPosCm: number
+  wetZone: BathroomWetZone
+  wcType: BathroomWcType
+  sinkCabinet: boolean
+  boiler: boolean
+  washingMachine: boolean
+  drainType: BathroomDrainType
+  floorHeating: boolean
+  towelRadiator: boolean
+  /** Auto-layout koordinate (cm); 0 = resolveBathroomLayout. */
+  layoutWcXCm: number
+  layoutWcYCm: number
+  layoutSinkXCm: number
+  layoutSinkYCm: number
+  layoutWetXCm: number
+  layoutWetYCm: number
+  wastePercent: number
+}
+
+export type ElectricalScope = 'bathroom' | 'room' | 'garage' | 'byPoints'
+
+/** Izolovani SSOT parametri za modul Elektroinstalacije. */
+export interface ElectricalParams {
+  scope: ElectricalScope
+  areaM2: number
+  routeLengthM: number
+  socketsNormal: number
+  socketsMulti: number
+  socketsIp44: number
+  lights: number
+  switchesSimple: number
+  switchesSeries: number
+  switchesAlternating: number
+  boiler: boolean
+  washingMachine: boolean
+  dryer: boolean
+  oven: boolean
+  induction3ph: boolean
+  acUnit: boolean
+  floorHeating: boolean
+  wastePercent: number
+}
+
 export interface ProjectState {
   name: string
   moduleId: ModuleId
@@ -209,6 +268,8 @@ export interface ProjectState {
   gateFence: GateFenceParams
   fireplace: FireplaceParams
   painting: PaintingParams
+  bathroom: BathroomParams
+  electrical: ElectricalParams
   showDimensions: boolean
   showLayers: boolean
   animationPlaying: boolean
@@ -409,4 +470,51 @@ export const DRYWALL_OPENING_PRESET: Partial<PaintingParams> = {
   drywallCdSpacingCm: 40,
   drywallStockCm: 300,
   wastePercent: 10,
+}
+
+export const DEFAULT_BATHROOM: BathroomParams = {
+  lengthCm: 220,
+  widthCm: 180,
+  heightCm: 250,
+  doorPosCm: 40,
+  doorWidthCm: 70,
+  windowWidthCm: 60,
+  windowPosCm: 160,
+  stackPosCm: 30,
+  wetZone: 'showerWalkIn',
+  wcType: 'wallHung',
+  sinkCabinet: true,
+  boiler: true,
+  washingMachine: false,
+  drainType: 'channel',
+  floorHeating: false,
+  towelRadiator: true,
+  layoutWcXCm: 0,
+  layoutWcYCm: 0,
+  layoutSinkXCm: 0,
+  layoutSinkYCm: 0,
+  layoutWetXCm: 0,
+  layoutWetYCm: 0,
+  wastePercent: 10,
+}
+
+export const DEFAULT_ELECTRICAL: ElectricalParams = {
+  scope: 'bathroom',
+  areaM2: 4,
+  routeLengthM: 18,
+  socketsNormal: 2,
+  socketsMulti: 0,
+  socketsIp44: 2,
+  lights: 2,
+  switchesSimple: 1,
+  switchesSeries: 0,
+  switchesAlternating: 0,
+  boiler: true,
+  washingMachine: true,
+  dryer: false,
+  oven: false,
+  induction3ph: false,
+  acUnit: false,
+  floorHeating: false,
+  wastePercent: 12,
 }

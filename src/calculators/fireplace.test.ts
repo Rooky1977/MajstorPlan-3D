@@ -3,7 +3,7 @@ import { computeModuleResult } from './index'
 import {
   DEFAULT_FIREPLACE,
   DEFAULT_GATE_FENCE,
-  DEFAULT_PAINTING,
+  DEFAULT_BATHROOM, DEFAULT_ELECTRICAL, DEFAULT_PAINTING,
   LAMB_GRILL_PRESET,
   type ProjectState,
 } from '../types/project'
@@ -26,6 +26,8 @@ function baseProject(fireplace = DEFAULT_FIREPLACE): ProjectState {
     gateFence: { ...DEFAULT_GATE_FENCE },
     fireplace: { ...fireplace },
     painting: { ...DEFAULT_PAINTING },
+    bathroom: { ...DEFAULT_BATHROOM },
+    electrical: { ...DEFAULT_ELECTRICAL },
     showDimensions: true,
     showLayers: true,
     animationPlaying: false,

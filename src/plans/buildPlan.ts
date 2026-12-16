@@ -1,4 +1,6 @@
 import { moduleLabel, pipeLabel, roundTo } from '../calculators'
+import { bathroomGeometry, resolveBathroomLayout } from '../calculators/bathroom'
+import { electricalGeometry, resolveElectricalCircuits } from '../calculators/electrical'
 import { resolveFireplaceLayout } from '../calculators/fireplace'
 import {
   concreteVolumeM3,
@@ -1424,6 +1426,40 @@ function buildCatalogData(
     }
   }
 
+  if (state.moduleId === 'bathroom') {
+    const layout = resolveBathroomLayout(state.bathroom)
+    return {
+      headers: ['KIT', 'Modul', 'Tlocrt', 'Mokra zona', 'Napomena'],
+      rows: [
+        [
+          'MP-KUP ★',
+          'Kupatilo',
+          `${roundTo(layout.lengthCm)}×${roundTo(layout.widthCm)} cm`,
+          state.bathroom.wetZone === 'bathtub' ? 'Kada' : 'Tuš walk-in',
+          result.summary[0]?.slice(0, 42) ?? '—',
+        ],
+      ],
+      heroCaption: '3D PREGLED — kupatilo (katalog)',
+    }
+  }
+
+  if (state.moduleId === 'electrical') {
+    const plan = resolveElectricalCircuits(state.electrical)
+    return {
+      headers: ['KIT', 'Modul', 'Krugovi', 'Ormar', 'Napomena'],
+      rows: [
+        [
+          'MP-ELE ★',
+          'Elektro',
+          String(plan.circuits.length),
+          `${plan.panelModules} mod`,
+          result.summary[0]?.slice(0, 42) ?? '—',
+        ],
+      ],
+      heroCaption: '3D PREGLED — elektroinstalacije (katalog)',
+    }
+  }
+
   const paintMats = result.materials.slice(0, 4).map((m) => `${m.name}: ${roundTo(m.totalQty)} ${m.unit}`)
   return {
     headers: ['KIT', 'Modul', 'Površina / ključ', 'Slojevi', 'Napomena'],
@@ -1440,6 +1476,306 @@ function buildCatalogData(
   }
 }
 
+function buildBathroomPlan(state: ProjectState, _result: ModuleResult): PlanView[] {
+  const geo = bathroomGeometry(state.bathroom)
+  const layout = resolveBathroomLayout(state.bathroom)
+  const L = geo.lengthCm
+  const W = geo.widthCm
+  const ink = INK
+
+  const shapes: PlanShape[] = [
+    {
+      kind: 'rect',
+      id: 'room',
+      x: 0,
+      y: 0,
+      w: L,
+      h: W,
+      fill: '#ffffff',
+      stroke: ink,
+      strokeWidth: 2,
+      label: 'Kupatilo',
+    },
+    {
+      kind: 'line',
+      id: 'stack',
+      x1: geo.stackPosCm,
+      y1: 0,
+      x2: geo.stackPosCm,
+      y2: W,
+      stroke: ink,
+      strokeWidth: 1.5,
+      dash: '6 4',
+    },
+  ]
+
+  for (const f of layout.fixtures) {
+    shapes.push({
+      kind: 'rect',
+      id: `fx-${f.id}`,
+      x: f.xCm,
+      y: f.yCm,
+      w: f.wCm,
+      h: f.dCm,
+      fill: FILL_INNER,
+      stroke: ink,
+      strokeWidth: 1.2,
+      label: f.label,
+    })
+  }
+
+  // Vrata na donjem zidu
+  const doorX = Math.max(5, Math.min(L - geo.doorWidthCm - 5, geo.doorPosCm))
+  shapes.push({
+    kind: 'line',
+    id: 'door',
+    x1: doorX,
+    y1: W,
+    x2: doorX + geo.doorWidthCm,
+    y2: W,
+    stroke: ink,
+    strokeWidth: 4,
+  })
+
+  if (geo.windowWidthCm > 0) {
+    const wx = Math.max(5, Math.min(L - geo.windowWidthCm - 5, geo.windowPosCm))
+    shapes.push({
+      kind: 'line',
+      id: 'window',
+      x1: wx,
+      y1: 0,
+      x2: wx + geo.windowWidthCm,
+      y2: 0,
+      stroke: ink,
+      strokeWidth: 3,
+      dash: '4 3',
+    })
+  }
+
+  const floorPlan: PlanView = {
+    id: 'bath-plan',
+    title: '1 — Tlocrt kupatila (raspored)',
+    contentWidthCm: L,
+    contentHeightCm: W,
+    shapes,
+    dimensions: [
+      dimH('bath-len', 0, L, 0, -28, roundTo(L), 'Dužina'),
+      dimV('bath-wid', 0, W, 0, -28, roundTo(W), 'Širina'),
+      dimH('bath-stack', geo.stackPosCm - 5, geo.stackPosCm + 5, W, 22, roundTo(geo.stackPosCm), 'Vertikala'),
+    ],
+  }
+
+  const H = geo.heightCm
+  const elevShapes: PlanShape[] = [
+    {
+      kind: 'rect',
+      id: 'elev-wall',
+      x: 0,
+      y: 0,
+      w: L,
+      h: H,
+      fill: '#ffffff',
+      stroke: ink,
+      strokeWidth: 2,
+      label: 'Prednji izgled',
+    },
+    {
+      kind: 'rect',
+      id: 'wet-zone',
+      x: 5,
+      y: 0,
+      w: Math.min(L - 10, state.bathroom.wetZone === 'bathtub' ? 170 : 90),
+      h: Math.min(H, layout.wetHeightCm),
+      fill: FILL_SLAT,
+      stroke: ink,
+      strokeWidth: 1,
+      label: 'Hidro zona',
+    },
+  ]
+
+  const elevation: PlanView = {
+    id: 'bath-elev',
+    title: '2 — Hidro zona / visine',
+    contentWidthCm: L,
+    contentHeightCm: H,
+    shapes: elevShapes,
+    dimensions: [
+      dimH('elev-len', 0, L, 0, -28, roundTo(L), 'Dužina'),
+      dimV('elev-h', 0, H, 0, -28, roundTo(H), 'Visina'),
+      dimV('elev-wet', 0, layout.wetHeightCm, L, 28, roundTo(layout.wetHeightCm), 'Hidro H'),
+    ],
+  }
+
+  return [floorPlan, elevation]
+}
+
+function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanView[] {
+  const geo = electricalGeometry(state.electrical)
+  const plan = resolveElectricalCircuits(state.electrical)
+  const wallW = geo.wallWidthM * 100
+  const wallH = geo.wallHeightM * 100
+  const ink = INK
+
+  const shapes: PlanShape[] = [
+    {
+      kind: 'rect',
+      id: 'wall',
+      x: 0,
+      y: 0,
+      w: wallW,
+      h: wallH,
+      fill: '#ffffff',
+      stroke: ink,
+      strokeWidth: 2,
+      label: `Zid · ${state.electrical.scope}`,
+    },
+  ]
+
+  // Ormar lijevo gore
+  shapes.push({
+    kind: 'rect',
+    id: 'panel',
+    x: 8,
+    y: wallH - 55,
+    w: 35,
+    h: 45,
+    fill: FILL_POST,
+    stroke: ink,
+    strokeWidth: 1.5,
+    label: `Ormar ${plan.panelModules}`,
+  })
+
+  const sockN = Math.min(8, Math.max(1, geo.socketsNormal))
+  for (let i = 0; i < sockN; i++) {
+    const x = 50 + i * Math.max(28, (wallW - 80) / sockN)
+    shapes.push({
+      kind: 'rect',
+      id: `sock-${i}`,
+      x,
+      y: geo.socketHeightCm - 4,
+      w: 12,
+      h: 8,
+      fill: FILL_INNER,
+      stroke: ink,
+      strokeWidth: 1,
+      label: i === 0 ? 'Utičnica' : undefined,
+    })
+  }
+
+  const ipN = Math.min(4, Math.max(0, geo.socketsIp44))
+  for (let i = 0; i < ipN; i++) {
+    const x = 60 + i * 40
+    shapes.push({
+      kind: 'rect',
+      id: `ip44-${i}`,
+      x,
+      y: geo.counterHeightCm - 4,
+      w: 14,
+      h: 10,
+      fill: FILL_SLAT,
+      stroke: ink,
+      strokeWidth: 1.2,
+      label: i === 0 ? 'IP44' : undefined,
+    })
+  }
+
+  const swN = Math.min(4, Math.max(1, geo.switches))
+  for (let i = 0; i < swN; i++) {
+    const x = 40 + i * 35
+    shapes.push({
+      kind: 'rect',
+      id: `sw-${i}`,
+      x,
+      y: geo.switchHeightCm - 4,
+      w: 10,
+      h: 8,
+      fill: FILL_INNER,
+      stroke: ink,
+      strokeWidth: 1,
+      label: i === 0 ? 'Prekidač' : undefined,
+    })
+  }
+
+  // Trase kablova (shematski)
+  shapes.push({
+    kind: 'line',
+    id: 'route-main',
+    x1: 25,
+    y1: wallH - 30,
+    x2: wallW - 20,
+    y2: wallH - 30,
+    stroke: ink,
+    strokeWidth: 1,
+    dash: '5 3',
+  })
+  shapes.push({
+    kind: 'line',
+    id: 'route-down',
+    x1: wallW * 0.4,
+    y1: wallH - 30,
+    x2: wallW * 0.4,
+    y2: geo.socketHeightCm,
+    stroke: ink,
+    strokeWidth: 1,
+    dash: '5 3',
+  })
+
+  const elev: PlanView = {
+    id: 'elec-elev',
+    title: '1 — Razvod po zidu',
+    contentWidthCm: wallW,
+    contentHeightCm: wallH,
+    shapes,
+    dimensions: [
+      dimH('elec-w', 0, wallW, 0, -28, roundTo(wallW), 'Širina zida'),
+      dimV('elec-h', 0, wallH, 0, -28, roundTo(wallH), 'Visina'),
+      dimV('elec-sock', 0, geo.socketHeightCm, wallW, 28, roundTo(geo.socketHeightCm), 'Utičnica'),
+      dimV('elec-sw', 0, geo.switchHeightCm, wallW, 48, roundTo(geo.switchHeightCm), 'Prekidač'),
+    ],
+  }
+
+  // Shema krugova
+  const circShapes: PlanShape[] = [
+    {
+      kind: 'rect',
+      id: 'circ-frame',
+      x: 0,
+      y: 0,
+      w: 220,
+      h: Math.max(80, plan.circuits.length * 22 + 30),
+      fill: '#ffffff',
+      stroke: ink,
+      strokeWidth: 1.5,
+      label: 'Krugovi',
+    },
+  ]
+  plan.circuits.forEach((c, i) => {
+    circShapes.push({
+      kind: 'rect',
+      id: `circ-${c.id}`,
+      x: 10,
+      y: 20 + i * 22,
+      w: 200,
+      h: 18,
+      fill: FILL_INNER,
+      stroke: ink,
+      strokeWidth: 1,
+      label: `${c.label} · ${c.breaker} · ${c.cable}`,
+    })
+  })
+
+  const circView: PlanView = {
+    id: 'elec-circuits',
+    title: '2 — Pregled krugova',
+    contentWidthCm: 220,
+    contentHeightCm: Math.max(80, plan.circuits.length * 22 + 30),
+    shapes: circShapes,
+    dimensions: [],
+  }
+
+  return [elev, circView]
+}
+
 export function buildProjectPlan(state: ProjectState, result: ModuleResult): ProjectPlan {
   let views: PlanView[]
   switch (state.moduleId) {
@@ -1451,6 +1787,12 @@ export function buildProjectPlan(state: ProjectState, result: ModuleResult): Pro
       break
     case 'painting':
       views = buildPaintingPlan(state, result)
+      break
+    case 'bathroom':
+      views = buildBathroomPlan(state, result)
+      break
+    case 'electrical':
+      views = buildElectricalPlan(state, result)
       break
     default: {
       const _exhaustive: never = state.moduleId

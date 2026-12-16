@@ -1,4 +1,6 @@
 import type { ModuleId, ModuleResult, ProjectState } from '../types/project'
+import { bathroomGeometry, calcBathroom } from './bathroom'
+import { calcElectrical, electricalGeometry } from './electrical'
 import { calcFireplace, fireplaceGeometry } from './fireplace'
 import { calcGateFence, gateFenceGeometry } from './gateFence'
 import { buildMasterWarnings } from './masterWarnings'
@@ -26,6 +28,19 @@ export {
   resolveSideEntrance,
 } from './sideEntrance'
 export { calcPainting, paintingGeometry } from './painting'
+export {
+  applyBathroomLayoutPreset,
+  bathroomGeometry,
+  calcBathroom,
+  detectBathroomIntent,
+  resolveBathroomLayout,
+} from './bathroom'
+export {
+  calcElectrical,
+  detectElectricalIntent,
+  electricalGeometry,
+  resolveElectricalCircuits,
+} from './electrical'
 export {
   applyDrywallDefaults,
   calcDrywall,
@@ -102,6 +117,12 @@ export function computeModuleResult(state: ProjectState): ModuleResult {
     case 'painting':
       raw = calcPainting(state.painting)
       break
+    case 'bathroom':
+      raw = calcBathroom(state.bathroom)
+      break
+    case 'electrical':
+      raw = calcElectrical(state.electrical)
+      break
     default: {
       const _exhaustive: never = state.moduleId
       return _exhaustive
@@ -125,6 +146,10 @@ export function computeGeometry(state: ProjectState) {
       return { moduleId: 'fireplace' as const, ...fireplaceGeometry(state.fireplace) }
     case 'painting':
       return { moduleId: 'painting' as const, ...paintingGeometry(state.painting) }
+    case 'bathroom':
+      return { moduleId: 'bathroom' as const, ...bathroomGeometry(state.bathroom) }
+    case 'electrical':
+      return { moduleId: 'electrical' as const, ...electricalGeometry(state.electrical) }
     default: {
       const _exhaustive: never = state.moduleId
       return _exhaustive
@@ -140,6 +165,10 @@ export function moduleLabel(id: ModuleId): string {
       return 'Zidani kamin / Roštilj'
     case 'painting':
       return 'Krečenje / Farbanje'
+    case 'bathroom':
+      return 'Kupatilo'
+    case 'electrical':
+      return 'Elektroinstalacije'
     default: {
       const _exhaustive: never = id
       return _exhaustive

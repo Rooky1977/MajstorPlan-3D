@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
 import type { Group } from 'three'
+import { BathroomForm } from './components/forms/BathroomForm'
+import { ElectricalForm } from './components/forms/ElectricalForm'
 import { GateFenceForm } from './components/forms/GateFenceForm'
 import { FireplaceForm } from './components/forms/FireplaceForm'
 import { PaintingForm } from './components/forms/PaintingForm'
@@ -36,6 +38,10 @@ export default function App() {
       <GateFenceForm />
     ) : moduleId === 'fireplace' ? (
       <FireplaceForm />
+    ) : moduleId === 'bathroom' ? (
+      <BathroomForm />
+    ) : moduleId === 'electrical' ? (
+      <ElectricalForm />
     ) : (
       <PaintingForm />
     )

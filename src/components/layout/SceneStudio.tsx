@@ -90,6 +90,28 @@ export function SceneStudio({ sceneRef, tall = false }: Props) {
         wheels: 0,
       }
     }
+    if (geometry.moduleId === 'bathroom') {
+      return {
+        opening: Math.round(geometry.lengthCm),
+        height: Math.round(geometry.heightCm),
+        rail: null as number | null,
+        frame: '',
+        fill: '',
+        slats: 0,
+        wheels: 0,
+      }
+    }
+    if (geometry.moduleId === 'electrical') {
+      return {
+        opening: Math.round(geometry.wallWidthM * 100),
+        height: Math.round(geometry.wallHeightM * 100),
+        rail: null as number | null,
+        frame: '',
+        fill: '',
+        slats: 0,
+        wheels: 0,
+      }
+    }
     return {
       opening: Math.round(geometry.lengthM * 100),
       height: Math.round(geometry.heightM * 100),

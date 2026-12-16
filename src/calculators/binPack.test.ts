@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_GATE_FENCE, DEFAULT_SLIDING_GATE } from '../types/project'
+import { DEFAULT_GATE_FENCE, DEFAULT_SLIDING_GATE, DEFAULT_BATHROOM, DEFAULT_ELECTRICAL } from '../types/project'
 import {
   buildStockPackPlans,
   packFirstFitDecreasing,
@@ -84,6 +84,8 @@ describe('buildStockPackPlans + purchase sync', () => {
       },
       fireplace: { ...DEFAULT_FIREPLACE },
       painting: { ...DEFAULT_PAINTING },
+    bathroom: { ...DEFAULT_BATHROOM },
+    electrical: { ...DEFAULT_ELECTRICAL },
       showDimensions: true,
       showLayers: true,
       animationPlaying: false,

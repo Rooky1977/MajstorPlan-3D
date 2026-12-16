@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { computeModuleResult } from '../calculators'
 import {
+  DEFAULT_BATHROOM,
+  DEFAULT_ELECTRICAL,
   DEFAULT_FIREPLACE,
   DEFAULT_GATE_FENCE,
   DEFAULT_PAINTING,
@@ -17,6 +19,8 @@ function baseProject(partial: Partial<ProjectState> = {}): ProjectState {
     gateFence: { ...DEFAULT_GATE_FENCE },
     fireplace: { ...DEFAULT_FIREPLACE },
     painting: { ...DEFAULT_PAINTING },
+    bathroom: { ...DEFAULT_BATHROOM },
+    electrical: { ...DEFAULT_ELECTRICAL },
     showDimensions: true,
     showLayers: true,
     animationPlaying: false,
@@ -175,5 +179,22 @@ describe('project plan builder', () => {
     const detailWheel = plan.views.find((v) => v.id === 'detail')!.dimensions.find((d) => d.id === 'det-wheel')!
     const sideWheel = side.dimensions.find((d) => d.id === 'side-wheel')!
     expect(detailWheel.valueCm).toBe(sideWheel.valueCm)
+  })
+
+  it('bathroom plan has floor layout and hydro elevation', () => {
+    const project = baseProject({ moduleId: 'bathroom', bathroom: { ...DEFAULT_BATHROOM } })
+    const plan = buildProjectPlan(project, computeModuleResult(project))
+    expect(plan.views.map((v) => v.id)).toEqual(['bath-plan', 'bath-elev'])
+    expect(plan.moduleId).toBe('bathroom')
+    expect(plan.catalogRows?.[0]?.[0]).toContain('MP-KUP')
+    expect(plan.views[0].dimensions.some((d) => d.id === 'bath-len')).toBe(true)
+  })
+
+  it('electrical plan has wall routing and circuit overview', () => {
+    const project = baseProject({ moduleId: 'electrical', electrical: { ...DEFAULT_ELECTRICAL } })
+    const plan = buildProjectPlan(project, computeModuleResult(project))
+    expect(plan.views.map((v) => v.id)).toEqual(['elec-elev', 'elec-circuits'])
+    expect(plan.catalogRows?.[0]?.[0]).toContain('MP-ELE')
+    expect(plan.views[0].shapes.some((s) => s.id === 'panel')).toBe(true)
   })
 })

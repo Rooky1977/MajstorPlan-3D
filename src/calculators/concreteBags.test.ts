@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_FIREPLACE,
   DEFAULT_GATE_FENCE,
-  DEFAULT_PAINTING,
+  DEFAULT_BATHROOM, DEFAULT_ELECTRICAL, DEFAULT_PAINTING,
   DEFAULT_SLIDING_GATE,
 } from '../types/project'
 import {
@@ -96,6 +96,8 @@ describe('concrete bags on module specs', () => {
       },
       fireplace: { ...DEFAULT_FIREPLACE },
       painting: { ...DEFAULT_PAINTING },
+    bathroom: { ...DEFAULT_BATHROOM },
+    electrical: { ...DEFAULT_ELECTRICAL },
       showDimensions: true,
       showLayers: true,
       animationPlaying: false,

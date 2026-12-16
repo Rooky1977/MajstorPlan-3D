@@ -3,7 +3,7 @@ import { computeModuleResult } from '../calculators'
 import {
   DEFAULT_FIREPLACE,
   DEFAULT_GATE_FENCE,
-  DEFAULT_PAINTING,
+  DEFAULT_BATHROOM, DEFAULT_ELECTRICAL, DEFAULT_PAINTING,
   type ProjectState,
 } from '../types/project'
 import { buildCsv, formatCsvNumber } from './exportCsv'
@@ -16,6 +16,8 @@ function baseProject(): ProjectState {
     gateFence: { ...DEFAULT_GATE_FENCE, mode: 'sliding', railLengthCm: 700 },
     fireplace: { ...DEFAULT_FIREPLACE },
     painting: { ...DEFAULT_PAINTING },
+    bathroom: { ...DEFAULT_BATHROOM },
+    electrical: { ...DEFAULT_ELECTRICAL },
     showDimensions: true,
     showLayers: true,
     animationPlaying: false,

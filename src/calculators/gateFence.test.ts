@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_FIREPLACE, DEFAULT_GATE_FENCE, DEFAULT_PAINTING, DEFAULT_SLIDING_GATE } from '../types/project'
+import { DEFAULT_FIREPLACE, DEFAULT_GATE_FENCE, DEFAULT_BATHROOM, DEFAULT_ELECTRICAL, DEFAULT_PAINTING, DEFAULT_SLIDING_GATE } from '../types/project'
 import { computeModuleResult } from './index'
 import {
   calcGateFence,
@@ -153,6 +153,8 @@ describe('gateFence PRO calculator', () => {
       gateFence: p,
       fireplace: { ...DEFAULT_FIREPLACE },
       painting: { ...DEFAULT_PAINTING },
+    bathroom: { ...DEFAULT_BATHROOM },
+    electrical: { ...DEFAULT_ELECTRICAL },
       showDimensions: true,
       showLayers: true,
       animationPlaying: false,
@@ -203,6 +205,8 @@ describe('gateFence PRO calculator', () => {
       },
       fireplace: { ...DEFAULT_FIREPLACE },
       painting: { ...DEFAULT_PAINTING },
+    bathroom: { ...DEFAULT_BATHROOM },
+    electrical: { ...DEFAULT_ELECTRICAL },
       showDimensions: true,
       showLayers: true,
       animationPlaying: false,

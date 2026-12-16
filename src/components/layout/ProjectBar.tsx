@@ -28,6 +28,8 @@ export function ProjectBar({ sceneRef }: Props) {
   const restoreAutoProfiles = useProjectStore((s) => s.restoreAutoProfiles)
   const patchFireplace = useProjectStore((s) => s.patchFireplace)
   const patchPainting = useProjectStore((s) => s.patchPainting)
+  const patchBathroom = useProjectStore((s) => s.patchBathroom)
+  const patchElectrical = useProjectStore((s) => s.patchElectrical)
   const view = useUiStore((s) => s.workspaceView)
   const fileRef = useRef<HTMLInputElement>(null)
   const [hint, setHint] = useState('')
@@ -170,7 +172,7 @@ export function ProjectBar({ sceneRef }: Props) {
           <textarea
             value={hint}
             onChange={(e) => setHint(e.target.value)}
-            placeholder='npr. "klizna kapija 400x150" ili "kamin za janje i bočni stolić"'
+            placeholder='npr. "klizna kapija 400x150", "kupatilo tuš WC", "elektro FID utičnice"'
             rows={2}
           />
           <button
@@ -186,6 +188,8 @@ export function ProjectBar({ sceneRef }: Props) {
               }
               if (parsed.patches.fireplace) patchFireplace(parsed.patches.fireplace)
               if (parsed.patches.painting) patchPainting(parsed.patches.painting)
+              if (parsed.patches.bathroom) patchBathroom(parsed.patches.bathroom)
+              if (parsed.patches.electrical) patchElectrical(parsed.patches.electrical)
               flash('Parser primijenjen')
             }}
           >

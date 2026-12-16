@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { computeGeometry, computeModuleResult } from '../calculators'
+import { applyBathroomLayoutPreset } from '../calculators/bathroom'
 import { applyFireplacePurpose, applyLambGrillPreset } from '../calculators/fireplace'
 import type { FireplacePurpose } from '../types/project'
 import {
@@ -7,6 +8,8 @@ import {
   recommendGateProfiles,
 } from '../calculators/profileRecommend'
 import type {
+  BathroomParams,
+  ElectricalParams,
   FireplaceParams,
   GateFenceParams,
   ModuleId,
@@ -16,6 +19,8 @@ import type {
   SceneLayers,
 } from '../types/project'
 import {
+  DEFAULT_BATHROOM,
+  DEFAULT_ELECTRICAL,
   DEFAULT_FIREPLACE,
   DEFAULT_GATE_FENCE,
   DEFAULT_LAYERS,
@@ -63,6 +68,9 @@ interface ProjectStore {
   patchFireplace: (patch: Partial<FireplaceParams>) => void
   applyFireplacePurposePreset: (purpose: FireplacePurpose) => void
   patchPainting: (patch: Partial<PaintingParams>) => void
+  patchBathroom: (patch: Partial<BathroomParams>) => void
+  applyBathroomBestLayout: () => void
+  patchElectrical: (patch: Partial<ElectricalParams>) => void
   setShowDimensions: (v: boolean) => void
   setShowLayers: (v: boolean) => void
   setAnimationPlaying: (v: boolean) => void
@@ -85,6 +93,8 @@ function buildDefaults(): ProjectState {
     gateFence,
     fireplace: { ...DEFAULT_FIREPLACE },
     painting: { ...DEFAULT_PAINTING },
+    bathroom: { ...DEFAULT_BATHROOM },
+    electrical: { ...DEFAULT_ELECTRICAL },
     showDimensions: true,
     showLayers: true,
     animationPlaying: false,
@@ -200,6 +210,28 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     const project = touch({
       ...get().project,
       painting: { ...get().project.painting, ...patch },
+    })
+    set({ project, ...derive(project) })
+  },
+
+  patchBathroom: (patch) => {
+    const project = touch({
+      ...get().project,
+      bathroom: { ...get().project.bathroom, ...patch },
+    })
+    set({ project, ...derive(project) })
+  },
+
+  applyBathroomBestLayout: () => {
+    const bathroom = applyBathroomLayoutPreset(get().project.bathroom)
+    const project = touch({ ...get().project, bathroom })
+    set({ project, ...derive(project) })
+  },
+
+  patchElectrical: (patch) => {
+    const project = touch({
+      ...get().project,
+      electrical: { ...get().project.electrical, ...patch },
     })
     set({ project, ...derive(project) })
   },
