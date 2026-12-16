@@ -19,13 +19,13 @@ export function formatCm(v: number): string {
  * Fit-to-box: maksimalno popuni okvir uz sigurnosnu marginu (kote/trase unutra).
  * NAPOMENA: clipPath i transform NE smiju biti na istom <g>.
  */
-const VIEW_FRAME_PAD = 32
+const VIEW_FRAME_PAD = 28
 const VIEW_TITLE_H = 26
-const VIEW_SCALE_CAP = 9
-/** Sigurnosna margina — ne lijepi se za ivicu (kote + tekst). */
-const VIEW_FIT = 0.92
+const VIEW_SCALE_CAP = 10
+/** Sigurnosna margina — veći nacrt, i dalje bez izlaska (kote + tekst). */
+const VIEW_FIT = 0.94
 /** Dozvoljeni bleed kota/oznaka izvan content boxa (cm). */
-const DIM_BLEED_CM = 64
+const DIM_BLEED_CM = 72
 
 function expandBoundsFromShape(
   s: PlanShape,
@@ -105,8 +105,8 @@ export function viewScale(view: PlanView, maxW: number, maxH: number): number {
 export function fittedBandHeight(
   view: PlanView,
   boxW: number,
-  minH = 460,
-  maxH = 820,
+  minH = 480,
+  maxH = 880,
 ): number {
   const paint = viewPaintSize(view)
   const usableW = Math.max(80, boxW - VIEW_FRAME_PAD * 2)
@@ -575,10 +575,10 @@ function renderCatalogSvg(
   // Visina pojasa: iskoristi širinu okvira (tlocrt/prednji), bez izlaska iz okvira
   const elevH = elevView
     ? Math.max(
-        fittedBandHeight(elevView, elevW, 460, sectionView ? 780 : 820),
-        sectionView ? fittedBandHeight(sectionView, secW, 400, 700) : 0,
+        fittedBandHeight(elevView, elevW, 480, sectionView ? 820 : 880),
+        sectionView ? fittedBandHeight(sectionView, secW, 420, 740) : 0,
       )
-    : 500
+    : 520
 
   let elevMarkup = ''
   if (elevView) {

@@ -37,8 +37,8 @@ Agent je **glavni projektant i izvršni motor**: kad stigne projekat, nacrt, sli
   - **Ukupno** = `roundPurchase(exactTotal, cleanQty)` — ne `Math.ceil` na sitni otpad.
 - Specifikacija i krojna lista dijele iste dimenzije/jedinice iz aktivnog stanja projekta.
 - Bez AI poziva u runtime proračunu.
-- **AI projektantska provjera** (opciono, free tier): korisnikov Gemini key (+ opcionalno Groq) u `localStorage` (`aiKeysStorage.ts`); `aiAuditClient.ts` vraća **samo** strukturirani JSON nalaza; **Primijeni** → `applyAuditFindings` (whitelist patch + `planOverlays`) → `replaceProject` → `computeModuleResult`. Matematika/otpad/cijene **nikad** iz AI. UI: `AiAuditPanel` u SpecPanel — bez promjene stila nacrta/kartica.
-- **Nacrt fit-to-box + trase**: `renderSvg` (`viewPaintSize` / `VIEW_FIT`) maksimizira tlocrt u okviru bez izlaska; AI/SSOT `planOverlays` (HV/TV/odvod/elektro polilinije + oznake) crta `planOverlays.ts` → `buildPlan` u istom CAD stilu (pad odvoda + strelica).
+- **AI projektantska provjera** (1A/2A): korisnikov Gemini key (+ Groq) u `localStorage`; `AI_AUDIT_SYSTEM` + checklista (voda/odvod/struja/ostalo, BiH najpovoljniji materijal); JSON nalazi; **Primijeni odabrano** → whitelist patch + `planOverlays` → `computeModuleResult`. Matematika/cijene **nikad** iz AI. Trase se crtaju tek nakon Primijeni.
+- **Nacrt fit-to-box + trase**: `viewPaintSize` / `VIEW_FIT≈0,94` — veći tlocrt u okviru bez izlaska; `planOverlays` (HV/TV/odvod+pad/elektro + oznake) u CAD stilu.
 
 ## 2a. Plan rezanja šipki (1D FFD), kupovina, majstorska upozorenja
 

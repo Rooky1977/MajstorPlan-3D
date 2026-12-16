@@ -17,7 +17,23 @@ const CATEGORIES: AuditCategory[] = [
   'general',
 ]
 
-function buildAuditPrompt(project: ProjectState, result: ModuleResult): string {
+/** Sistemska uputstva — AI samo audit/JSON; matematika u lokalnom kodu. */
+export const AI_AUDIT_SYSTEM = `Ti si glavni majstorski projektant za BiH (KM).
+Zadatak: nađi greške, neusaglašenosti i NEDOSTAJUĆE tehničke stavke; predloži whitelist patch + trase.
+ZABRANJENO: računati količine, otpad, zaokruživanje ili cijene — to radi lokalni deterministički kod (computeModuleResult / bihPrices).
+Fokus: najpovoljnija tehnički ispravna opcija SAMO MATERIJAL (BiH KM) — predloži jeftiniju ispravnu varijantu u tekstu nalaza, bez kompromisa za sigurnost, pad odvoda, hidro, nosivost, vatrootpornost i ispravan rad.
+Gdje fali kota/podatak: usvoji logičnu pretpostavku i stavi je u "assumptions" + summaryNote.
+Odgovor: ISKLJUČIVO validan JSON (bez markdown).`
+
+const VIEW_HINTS: Record<string, string> = {
+  bathroom: 'bath-plan (tlocrt), bath-elev, bath-mep',
+  electrical: 'elec-plan (tlocrt), elec-elev, elec-circuits',
+  fireplace: 'front, side, top, foundation',
+  painting: 'plan, elevation, drywall',
+  gateFence: 'front, top, side, foundation',
+}
+
+export function buildAuditPrompt(project: ProjectState, result: ModuleResult): string {
   const materials = result.materials.map((m) => ({
     id: m.id,
     name: m.name,
@@ -50,21 +66,40 @@ function buildAuditPrompt(project: ProjectState, result: ModuleResult): string {
             ? project.painting
             : project.gateFence
 
-  return `Ti si majstorski projektant (BiH). Analiziraj projekat i nađi greške, neusaglašenosti i nedostajuće stavke.
-NE RAČUNAJ količine, otpad ni cijene — to radi lokalni kod. Vrati SAMO JSON (bez markdown).
+  const overlays = project.planOverlays ?? { routes: [], marks: [] }
+  const viewHint = VIEW_HINTS[project.moduleId] ?? 'plan'
+
+  return `${AI_AUDIT_SYSTEM}
 
 Modul: ${project.moduleId}
 Naziv: ${project.name}
+View id-jevi za planOverlays: ${viewHint}
 Parametri (SSOT): ${JSON.stringify(slice)}
 Sažetak: ${JSON.stringify(result.summary)}
-Materijal: ${JSON.stringify(materials)}
+Materijal (već u SSOT): ${JSON.stringify(materials)}
 Kupovina: ${JSON.stringify(shopping)}
 Postojeća upozorenja: ${JSON.stringify(warnings)}
+Već primijenjene trase/oznake: ${JSON.stringify(overlays)}
 
-Provjeri po domeni:
-- voda/odvod: trase H/T, pad 1.5–2%/m, fitinzi, ventili, sifoni/slivnici, izolacija, hidro, 2×45° umjesto horizontalnih 90
-- struja: FID, osigurači, IP44 u mokrim zonama, PE/uzemljenje, dozne, kablovi za veća trošila
-- konstrukcija/ložište/završni: profili, sidrenje, šamot, spojni materijal
+CHECKLISTA — redovno provjeri i predloži što fali (kao finding + po potrebi patches/planOverlays):
+
+VODA/ODVOD (kupatilo / vodovod):
+- trase hladne i tople vode + odvod („kuda šta ide”) kao planOverlays.routes (coldWater / hotWater / drain)
+- pad odvoda 1,5–2%/m (fallPercent 1.5–2 na drain), strelica smjera pada
+- gdje stane: 2× koljeno 45° umjesto horizontalnog 90° na PVC/HT
+- fitinzi, zaporni/kutni ventili, sifoni/slivnici, cijevna izolacija, obujmice, zaptivni materijal
+- hidroizolacija usklađena s mokrim zonama + manžetne; oznake elemenata koji fale (marks)
+
+STRUJA:
+- FID (RCD), MCB osigurači po krugovima, IP44 u zonama vlage
+- uzemljenje / izjednačavanje potencijala (PE)
+- dozne / razvodne kutije / spojnice (WAGO)
+- kablovi i namjenski krugovi za veća trošila (bojler, veš, pećnica, klima, indukcija)
+- strujne trase od GRO ormara kao planOverlays kind=electrical (viewId elec-plan)
+
+OSTALO (bravarija / kapija, ložište/roštilj/pečenjara, farbanje/rigips):
+- konstruktivni profili, sidrenje/temelj, šamot/vatrootpornost, spojni/potrošni elementi
+- jasno označi pretpostavke u assumptions[]
 
 JSON shema:
 {
@@ -75,36 +110,34 @@ JSON shema:
       "severity": "error"|"warn"|"info",
       "category": "plumbing"|"electrical"|"structure"|"fire"|"finish"|"consistency"|"general",
       "title": "kratko",
-      "detail": "objašnjenje",
-      "summaryNote": "opciono napomena za sažetak",
+      "detail": "objašnjenje + jeftinija ispravna opcija ako ima",
+      "summaryNote": "opciono",
       "patches": {
-        "bathroom": { },
-        "electrical": { },
-        "fireplace": { },
-        "gateFence": { },
-        "painting": { },
+        "bathroom": {},
+        "electrical": {},
+        "fireplace": {},
+        "gateFence": {},
+        "painting": {},
         "planOverlays": {
           "routes": [
             {
               "id": "drain-1",
               "kind": "coldWater"|"hotWater"|"drain"|"electrical"|"other",
-              "viewId": "bath-plan|elec-plan|…",
+              "viewId": "bath-plan",
               "points": [{"x":0,"y":0},{"x":100,"y":50}],
               "label": "opciono",
               "fallPercent": 1.5
             }
           ],
-          "marks": [
-            { "id": "m1", "viewId": "bath-plan", "x": 40, "y": 80, "text": "Sifon Ø50" }
-          ]
+          "marks": [{ "id": "m1", "viewId": "bath-plan", "x": 40, "y": 80, "text": "Sifon Ø50" }]
         }
       }
     }
   ],
-  "assumptions": ["kratke pretpostavke gdje fali podatak"]
+  "assumptions": ["projektantska pretpostavka…"]
 }
-patches: samo poznata SSOT polja (cm, boolean, enum) + planOverlays trase/oznake u cm.
-Za odvod stavi kind=drain + fallPercent 1.5–2 i strelica (renderer). Nemoj stavljati qty/cijene.`
+patches: samo poznata SSOT polja + planOverlays (cm). Trase se crtaju TEK kad korisnik klikne Primijeni.
+Nemoj duplicirati postojeće overlay id-jeve. Nemoj qty/cijene.`
 }
 
 function extractJsonObject(text: string): unknown {
@@ -178,6 +211,7 @@ async function callGemini(apiKey: string, prompt: string): Promise<string> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      systemInstruction: { parts: [{ text: AI_AUDIT_SYSTEM }] },
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: {
         temperature: 0.2,
@@ -209,11 +243,7 @@ async function callGroq(apiKey: string, prompt: string): Promise<string> {
       temperature: 0.2,
       response_format: { type: 'json_object' },
       messages: [
-        {
-          role: 'system',
-          content:
-            'Vraćaš isključivo validan JSON za majstorski audit projekta. Bez markdowna.',
-        },
+        { role: 'system', content: AI_AUDIT_SYSTEM },
         { role: 'user', content: prompt },
       ],
     }),

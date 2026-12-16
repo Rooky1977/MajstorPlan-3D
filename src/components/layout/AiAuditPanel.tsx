@@ -98,8 +98,9 @@ export function AiAuditPanel() {
         <span className="badge">Gemini · Groq rezervno</span>
       </div>
       <p className="ai-audit-lead">
-        AI traži greške i nedostajuće stavke (JSON). Količine, otpad i cijene računa lokalni kod —
-        0 KM troška aplikacije. Unesi svoj besplatni API key.
+        AI traži greške, nedostajuće stavke i trase instalacija (JSON). Količine, otpad i cijene računa
+        lokalni kod (0 KM). Trase/oznake na nacrtu tek nakon „Primijeni odabrano”. Unesi svoj besplatni
+        API key.
       </p>
 
       <div className="ai-audit-keys">
