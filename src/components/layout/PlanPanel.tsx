@@ -17,10 +17,11 @@ export function PlanPanel({ spacious = false }: Props) {
   const result = useProjectStore((s) => s.result)
   const [flash, setFlash] = useState('')
 
+  // SSOT: svaka Primijeni / patch → novi updatedAt + result → odmah novi nacrt
   const svg = useMemo(() => {
     const plan = buildProjectPlan(project, result)
     return renderPlanSvgClean(plan).replace(/^\s*<\?xml[^?]*\?>\s*/i, '')
-  }, [project, result])
+  }, [project, result, project.updatedAt])
 
   function note(msg: string) {
     setFlash(msg)
@@ -77,7 +78,11 @@ export function PlanPanel({ spacious = false }: Props) {
         </button>
         {flash ? <span className="inline-toast">{flash}</span> : null}
       </div>
-      <div className="plan-preview" dangerouslySetInnerHTML={{ __html: svg }} />
+      <div
+        className="plan-preview"
+        key={`plan-${project.updatedAt}-${project.moduleId}-${result.materials.length}`}
+        dangerouslySetInnerHTML={{ __html: svg }}
+      />
     </section>
   )
 }

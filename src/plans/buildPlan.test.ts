@@ -46,7 +46,8 @@ describe('project plan builder', () => {
     const result = computeModuleResult(project)
     const plan = buildProjectPlan(project, result)
 
-    expect(plan.views.length).toBeGreaterThanOrEqual(2)
+    expect(plan.views.length).toBeGreaterThanOrEqual(3)
+    expect(plan.views.some((v) => v.id === 'foundation')).toBe(true)
     const front = plan.views.find((v) => v.id === 'front')!
     const openW = front.dimensions.find((d) => d.id === 'w-open')!
     const totalH = front.dimensions.find((d) => d.id === 'h-total')!
@@ -55,6 +56,57 @@ describe('project plan builder', () => {
     expect(totalH.valueCm).toBe(180)
     expect(plan.materials.length).toBe(result.materials.length)
     expect(plan.cutList.length).toBe(result.cutList.length)
+  })
+
+  it('foundation section tracks SSOT postEmbedDepthCm and footing width after AI-like patch', () => {
+    const shallow = baseProject({
+      moduleId: 'gateFence',
+      gateFence: {
+        ...DEFAULT_GATE_FENCE,
+        mode: 'double',
+        postEmbedDepthCm: 50,
+        postFootingWidthCm: 30,
+        postFootingLengthCm: 30,
+      },
+    })
+    const deep = baseProject({
+      moduleId: 'gateFence',
+      updatedAt: '2026-03-16T14:00:00.000Z',
+      gateFence: {
+        ...DEFAULT_GATE_FENCE,
+        mode: 'double',
+        postEmbedDepthCm: 80,
+        postFootingWidthCm: 40,
+        postFootingLengthCm: 40,
+      },
+      manualMaterials: [
+        { id: 'ai-brava', name: 'Brava za kapiju', unit: 'kom', qty: 1, unitPriceKm: 22 },
+        { id: 'ai-zasun', name: 'Vertikalni zasun', unit: 'kom', qty: 1, unitPriceKm: 0 },
+        { id: 'ai-stop', name: 'Podni graničnik', unit: 'kom', qty: 1, unitPriceKm: 12 },
+      ],
+    })
+    const planA = buildProjectPlan(shallow, computeModuleResult(shallow))
+    const planB = buildProjectPlan(deep, computeModuleResult(deep))
+    const foundA = planA.views.find((v) => v.id === 'foundation')!
+    const foundB = planB.views.find((v) => v.id === 'foundation')!
+    expect(foundA.dimensions.find((d) => d.id === 'found-embed')!.valueCm).toBe(50)
+    expect(foundB.dimensions.find((d) => d.id === 'found-embed')!.valueCm).toBe(80)
+    expect(foundA.dimensions.find((d) => d.id === 'found-foot-w')!.valueCm).toBe(30)
+    expect(foundB.dimensions.find((d) => d.id === 'found-foot-w')!.valueCm).toBe(40)
+    expect(foundB.shapes.some((s) => s.id === 'found-ground-lbl')).toBe(true)
+    expect(foundB.shapes.some((s) => s.id === 'found-soil')).toBe(true)
+    expect(foundB.shapes.some((s) => s.hatch === 'concrete')).toBe(true)
+
+    const frontB = planB.views.find((v) => v.id === 'front')!
+    expect(frontB.shapes.some((s) => s.id === 'front-lock')).toBe(true)
+    expect(frontB.shapes.some((s) => s.id === 'front-bolt')).toBe(true)
+    expect(frontB.shapes.some((s) => s.id === 'front-floor-stop')).toBe(true)
+    expect(frontB.shapes.some((s) => s.id === 'front-ground-lbl')).toBe(true)
+
+    const svg = renderPlanSvgClean(planB)
+    expect(svg).toMatch(/80/)
+    expect(svg).toMatch(/±0[,.]00|teren/i)
+    expect(svg).toContain('hatch-soil')
   })
 
   it('builds pečenjara CAD: front/side/top/detail (+slab)', () => {
@@ -142,8 +194,9 @@ describe('project plan builder', () => {
     // Detalji okova ne smiju ponavljati tlocrt — samo kartice / pravi detalj
     expect(svg).toContain('Detalji okova / hardver')
     expect(svg).toContain('okov / stavka')
-    const tlocrtHits = (svg.match(/TLOCRT/g) ?? []).length
-    expect(tlocrtHits).toBe(1)
+    // Hero: prednji + presjek stope (SSOT ukop) — tlocrt može biti u detaljima
+    expect(svg).toMatch(/PRESJEK STOPE|UKOP/i)
+    expect(svg).toMatch(/±0[,.]00|teren/i)
   })
 
   it('fireplace with slab includes foundation section and catalog row', () => {
@@ -197,9 +250,13 @@ describe('project plan builder', () => {
     expect(svg).toContain('<circle')
     expect(svg).toContain('Profil / stavka')
     expect(svg).toContain('Krojna lista')
-    expect(svg).toContain('gornja armatura')
+    expect(svg).toMatch(/PRESJEK STOPE|TRAKA ŠINE|BETON/i)
+    expect(svg).toContain('hatch-soil')
     expect(svg).toContain('IZREZ OKOVA')
     expect(svg).toContain('Detalji okova / hardver')
+    const found = plan.views.find((v) => v.id === 'foundation')!
+    expect(found.dimensions.some((d) => d.id === 'found-embed')).toBe(true)
+    expect(found.dimensions.some((d) => d.id === 'found-foot-w')).toBe(true)
     const front = plan.views.find((v) => v.id === 'front')!
     expect(front.dimensions.find((d) => d.id === 'h-total')!.offset).toBeLessThan(-40)
     const side = plan.views.find((v) => v.id === 'side')!

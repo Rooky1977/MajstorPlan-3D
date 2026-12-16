@@ -19,13 +19,14 @@ export function formatCm(v: number): string {
  * Fit-to-box: maksimalno popuni okvir uz sigurnosnu marginu (kote/trase unutra).
  * NAPOMENA: clipPath i transform NE smiju biti na istom <g>.
  */
-const VIEW_FRAME_PAD = 28
+/** Sigurnosna margina 24–32 px oko geometrije + kota. */
+const VIEW_FRAME_PAD = 30
 const VIEW_TITLE_H = 26
 const VIEW_SCALE_CAP = 10
-/** Sigurnosna margina — veći nacrt, i dalje bez izlaska (kote + tekst). */
-const VIEW_FIT = 0.94
+/** Sigurnosna margina — max okvir bez izlaska (kote + tekst + legenda). */
+const VIEW_FIT = 0.92
 /** Dozvoljeni bleed kota/oznaka izvan content boxa (cm). */
-const DIM_BLEED_CM = 72
+const DIM_BLEED_CM = 88
 
 function expandBoundsFromShape(
   s: PlanShape,
@@ -148,6 +149,10 @@ export function pickHeroViews(plan: ProjectPlan): {
 function hatchAttr(s: PlanRect): string {
   if (s.hatch === 'concrete') return 'fill="url(#hatch-concrete)"'
   if (s.hatch === 'steel') return 'fill="url(#hatch-steel)"'
+  if (s.hatch === 'soil') return 'fill="url(#hatch-soil)"'
+  if (s.fill === 'none' || s.stroke === 'none') {
+    return s.fill === 'none' ? 'fill="none"' : `fill="${s.fill}"`
+  }
   return `fill="${s.fill}"`
 }
 
@@ -176,11 +181,14 @@ function renderShape(s: PlanShape): string {
   return `<polygon id="${esc(s.id)}" points="${pts}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${s.strokeWidth ?? 1}"/>`
 }
 
-/** Kota sa strelicama / graničnicima — katalog stil. */
+/** Kota sa strelicama + arhitektonskim kosim crticama — PRO katalog stil. */
 function renderDimension(d: PlanDimension): string {
   const tick = 5
-  const label = d.label ? `${esc(d.label)} ${formatCm(d.valueCm)}` : `${formatCm(d.valueCm)}`
-  const labelW = Math.max(36, label.length * 6.6)
+  const slash = 4.2
+  const label = d.label
+    ? `${esc(d.label)} ${formatCm(d.valueCm)} cm`
+    : `${formatCm(d.valueCm)} cm`
+  const labelW = Math.max(40, label.length * 6.4)
   if (d.orientation === 'h') {
     const y = d.y1 + d.offset
     const left = Math.min(d.x1, d.x2)
@@ -192,11 +200,13 @@ function renderDimension(d: PlanDimension): string {
     const plateX = cramped ? textX - labelW : textX - labelW / 2
     return `
       <g class="dim" id="${esc(d.id)}">
-        <line x1="${d.x1}" y1="${d.y1}" x2="${d.x1}" y2="${y}" stroke="#111" stroke-width="0.55"/>
-        <line x1="${d.x2}" y1="${d.y2}" x2="${d.x2}" y2="${y}" stroke="#111" stroke-width="0.55"/>
-        <line x1="${left}" y1="${y}" x2="${right}" y2="${y}" stroke="#111" stroke-width="1.05" marker-start="url(#arrow-start)" marker-end="url(#arrow-end)"/>
-        <line x1="${left}" y1="${y - tick}" x2="${left}" y2="${y + tick}" stroke="#111" stroke-width="1.1"/>
-        <line x1="${right}" y1="${y - tick}" x2="${right}" y2="${y + tick}" stroke="#111" stroke-width="1.1"/>
+        <line x1="${d.x1}" y1="${d.y1}" x2="${d.x1}" y2="${y}" stroke="#111" stroke-width="0.45"/>
+        <line x1="${d.x2}" y1="${d.y2}" x2="${d.x2}" y2="${y}" stroke="#111" stroke-width="0.45"/>
+        <line x1="${left}" y1="${y}" x2="${right}" y2="${y}" stroke="#111" stroke-width="0.95" marker-start="url(#arrow-start)" marker-end="url(#arrow-end)"/>
+        <line x1="${left}" y1="${y - tick}" x2="${left}" y2="${y + tick}" stroke="#111" stroke-width="0.95"/>
+        <line x1="${right}" y1="${y - tick}" x2="${right}" y2="${y + tick}" stroke="#111" stroke-width="0.95"/>
+        <line x1="${left - slash}" y1="${y + slash}" x2="${left + slash}" y2="${y - slash}" stroke="#111" stroke-width="0.85"/>
+        <line x1="${right - slash}" y1="${y + slash}" x2="${right + slash}" y2="${y - slash}" stroke="#111" stroke-width="0.85"/>
         <rect x="${plateX}" y="${y - 14}" width="${labelW}" height="12" fill="#fff"/>
         <text x="${textX}" y="${y - 4}" text-anchor="${anchor}" font-size="11" font-family="IBM Plex Sans, Segoe UI, sans-serif" fill="#111">${label}</text>
       </g>`
@@ -212,11 +222,13 @@ function renderDimension(d: PlanDimension): string {
   const plateX = anchor === 'start' ? labelX - 2 : labelX - labelW + 2
   return `
     <g class="dim" id="${esc(d.id)}">
-      <line x1="${d.x1}" y1="${d.y1}" x2="${x}" y2="${d.y1}" stroke="#111" stroke-width="0.55"/>
-      <line x1="${d.x2}" y1="${d.y2}" x2="${x}" y2="${d.y2}" stroke="#111" stroke-width="0.55"/>
-      <line x1="${x}" y1="${top}" x2="${x}" y2="${bottom}" stroke="#111" stroke-width="1.05" marker-start="url(#arrow-start)" marker-end="url(#arrow-end)"/>
-      <line x1="${x - tick}" y1="${top}" x2="${x + tick}" y2="${top}" stroke="#111" stroke-width="1.1"/>
-      <line x1="${x - tick}" y1="${bottom}" x2="${x + tick}" y2="${bottom}" stroke="#111" stroke-width="1.1"/>
+      <line x1="${d.x1}" y1="${d.y1}" x2="${x}" y2="${d.y1}" stroke="#111" stroke-width="0.45"/>
+      <line x1="${d.x2}" y1="${d.y2}" x2="${x}" y2="${d.y2}" stroke="#111" stroke-width="0.45"/>
+      <line x1="${x}" y1="${top}" x2="${x}" y2="${bottom}" stroke="#111" stroke-width="0.95" marker-start="url(#arrow-start)" marker-end="url(#arrow-end)"/>
+      <line x1="${x - tick}" y1="${top}" x2="${x + tick}" y2="${top}" stroke="#111" stroke-width="0.95"/>
+      <line x1="${x - tick}" y1="${bottom}" x2="${x + tick}" y2="${bottom}" stroke="#111" stroke-width="0.95"/>
+      <line x1="${x - slash}" y1="${top + slash}" x2="${x + slash}" y2="${top - slash}" stroke="#111" stroke-width="0.85"/>
+      <line x1="${x - slash}" y1="${bottom + slash}" x2="${x + slash}" y2="${bottom - slash}" stroke="#111" stroke-width="0.85"/>
       <rect x="${plateX}" y="${midY - 8}" width="${labelW}" height="13" fill="#fff"/>
       <text x="${labelX}" y="${midY + 3}" text-anchor="${anchor}" font-size="11" font-family="IBM Plex Sans, Segoe UI, sans-serif" fill="#111">${label}</text>
     </g>`
@@ -335,6 +347,12 @@ function defsBlock(): string {
       <rect width="6" height="6" fill="#fff"/>
       <line x1="0" y1="0" x2="0" y2="6" stroke="#333" stroke-width="0.7"/>
     </pattern>
+    <pattern id="hatch-soil" patternUnits="userSpaceOnUse" width="10" height="10">
+      <rect width="10" height="10" fill="#fafaf9"/>
+      <path d="M1,9 Q3,6 5,9 Q7,6 9,9" fill="none" stroke="#78716c" stroke-width="0.7"/>
+      <circle cx="2.5" cy="3" r="0.55" fill="#a8a29e"/>
+      <circle cx="7" cy="4.5" r="0.45" fill="#a8a29e"/>
+    </pattern>
     <style>
       text { font-family: "IBM Plex Sans", "Segoe UI", sans-serif; }
     </style>
@@ -394,7 +412,7 @@ function catalogTableSvg(
 
 function isHardwareMaterial(name: string, id: string): boolean {
   const t = `${name} ${id}`.toLowerCase()
-  return /šark|sark|hinge|točk|tock|vijak|vijci|anker|nosač|nosac|rešet|reset|okov|malter|mrež|mrez|šamot|samot|boja|primer|traka/i.test(
+  return /šark|sark|hinge|točk|tock|vijak|vijci|anker|nosač|nosac|rešet|reset|okov|brava|zasun|graničnik|granicnik|kvak|malter|mrež|mrez|šamot|samot|boja|primer|traka|ventil|sifon|osigura|fid|rcd/i.test(
     t,
   )
 }
@@ -410,7 +428,11 @@ function hardwareStripSvg(
 ): string {
   const gap = 10
   const detailViews = plan.views
-    .filter((v) => (v.id === 'detail' || v.id === 'side') && !usedViewIds.has(v.id))
+    .filter(
+      (v) =>
+        (v.id === 'detail' || v.id === 'side' || v.id === 'top' || v.id === 'foundation') &&
+        !usedViewIds.has(v.id),
+    )
     .slice(0, 3)
 
   let markup = `

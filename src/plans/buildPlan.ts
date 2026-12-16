@@ -12,6 +12,9 @@ import { resolveFireplaceLayout } from '../calculators/fireplace'
 import { buildPecenjaraPlan } from './pecenjaraPlan'
 import {
   concreteVolumeM3,
+  effectivePostEmbedDepthCm,
+  effectivePostFootingLengthCm,
+  effectivePostFootingWidthCm,
   effectiveStripDepthCm,
   effectiveStripWidthCm,
   foundationStripLengthCm,
@@ -24,12 +27,17 @@ import { applyOverlaysToViews } from './planOverlays'
 import { sanitizeProjectPlan } from './sanitizePlan'
 import type { CatalogRow, PlanDimension, PlanShape, PlanView, ProjectPlan } from './types'
 
-/** Tehnički crno-bijeli katalog stil. */
+/** Tehnički crno-bijeli katalog stil — hijerarhija linija (PRO). */
 const INK = '#111111'
 const FILL_STEEL = '#ffffff'
 const FILL_POST = '#f0f0f0'
 const FILL_INNER = '#ffffff'
 const FILL_SLAT = '#fafafa'
+/** Glavne konture / osi / kote (strokeWidth u cm-prostoru ≈ px pri skali 1). */
+const SW_HEAVY = 2.1
+const SW_MAIN = 1.55
+const SW_MED = 1.15
+const SW_AXIS = 0.85
 
 function dimH(
   id: string,
@@ -62,6 +70,149 @@ function onlyValidDims(
   return items.filter(
     (d): d is PlanDimension => !!d && Number.isFinite(d.valueCm) && d.valueCm > 0,
   )
+}
+
+/** Detektuj okove iz AI/ručnih + SSOT materijala. */
+function detectGateHardware(state: ProjectState, result: ModuleResult) {
+  const blob = [
+    ...(state.manualMaterials ?? []).map((m) => `${m.id} ${m.name}`),
+    ...result.materials.map((m) => `${m.id} ${m.name}`),
+  ]
+    .join(' ')
+    .toLowerCase()
+  return {
+    lock: /brava|lock|kvak|ručic|rucic|cilindar/i.test(blob),
+    bolt: /zasun|bolt|reza|vertikal/i.test(blob),
+    stop: /graničnik|granicnik|stop|odbojnik/i.test(blob),
+    hinge: /šark|sark|hinge/i.test(blob) || state.gateFence.mode === 'single' || state.gateFence.mode === 'double',
+  }
+}
+
+/** Okovi na prednjem izgledu — pozicije iz SSOT + AI addMaterials. */
+function appendGateFrontHardware(
+  shapes: PlanShape[],
+  opts: {
+    leafX: number
+    leafW: number
+    H: number
+    post: number
+    fp: number
+    mode: ProjectState['gateFence']['mode']
+    hw: ReturnType<typeof detectGateHardware>
+    frameLabel: string
+    fillLabel: string
+  },
+): void {
+  const { leafX, leafW, H, post, fp, mode, hw, frameLabel, fillLabel } = opts
+  const ink = INK
+  // Presjek profila — legenda u uglu
+  shapes.push({
+    kind: 'text',
+    id: 'front-prof-frame',
+    x: 4,
+    y: H + (mode === 'sliding' ? 12 : 8),
+    text: `Ram ${frameLabel}`,
+    size: 9,
+    anchor: 'start',
+  })
+  shapes.push({
+    kind: 'text',
+    id: 'front-prof-fill',
+    x: 4,
+    y: H + (mode === 'sliding' ? 18 : 14),
+    text: `Ispuna ${fillLabel}`,
+    size: 9,
+    anchor: 'start',
+  })
+
+  if (hw.hinge && (mode === 'single' || mode === 'double')) {
+    const hy = [H * 0.18, H * 0.5, H * 0.82]
+    hy.forEach((y, i) => {
+      shapes.push({
+        kind: 'rect',
+        id: `hinge-l-${i}`,
+        x: post - 1.2,
+        y: y - 2.2,
+        w: 3.2,
+        h: 4.4,
+        fill: FILL_STEEL,
+        stroke: ink,
+        strokeWidth: SW_MED,
+        hatch: 'steel',
+      })
+    })
+  }
+
+  if (hw.lock) {
+    shapes.push({
+      kind: 'rect',
+      id: 'front-lock',
+      x: leafX + leafW - fp - 5,
+      y: H * 0.48,
+      w: 4.2,
+      h: 10,
+      fill: FILL_STEEL,
+      stroke: ink,
+      strokeWidth: SW_MAIN,
+      hatch: 'steel',
+    })
+    shapes.push({
+      kind: 'text',
+      id: 'front-lock-lbl',
+      x: leafX + leafW - fp - 3,
+      y: H * 0.48 - 2,
+      text: 'Brava',
+      size: 9,
+      anchor: 'middle',
+    })
+  }
+
+  if (hw.bolt) {
+    shapes.push({
+      kind: 'rect',
+      id: 'front-bolt',
+      x: leafX + leafW / 2 - 1.1,
+      y: fp,
+      w: 2.2,
+      h: Math.max(14, H * 0.22),
+      fill: FILL_STEEL,
+      stroke: ink,
+      strokeWidth: SW_MED,
+      hatch: 'steel',
+    })
+    shapes.push({
+      kind: 'text',
+      id: 'front-bolt-lbl',
+      x: leafX + leafW / 2,
+      y: fp + Math.max(14, H * 0.22) + 6,
+      text: 'Zasun',
+      size: 9,
+      anchor: 'middle',
+    })
+  }
+
+  if (hw.stop) {
+    shapes.push({
+      kind: 'rect',
+      id: 'front-floor-stop',
+      x: leafX + leafW - 8,
+      y: -4,
+      w: 6,
+      h: 3.5,
+      fill: FILL_STEEL,
+      stroke: ink,
+      strokeWidth: SW_MAIN,
+    })
+    shapes.push({
+      kind: 'text',
+      id: 'front-floor-stop-lbl',
+      x: leafX + leafW - 5,
+      y: -6,
+      text: 'Graničnik',
+      size: 9,
+      anchor: 'middle',
+    })
+  }
 }
 
 function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
@@ -304,6 +455,42 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
     )
   }
 
+  const leafDrawX = isSliding ? post : post + clearance
+  const leafDrawW = Math.min(leafW, opening)
+  const hw = detectGateHardware(state, result)
+  appendGateFrontHardware(shapes, {
+    leafX: leafDrawX,
+    leafW: leafDrawW,
+    H,
+    post,
+    fp,
+    mode: p.mode,
+    hw,
+    frameLabel: pipeLabel(p.frameProfileCm, p.frameThicknessCm, p.wallThicknessMm),
+    fillLabel: pipeLabel(p.slatWidthCm, p.slatThicknessCm, p.fillWallThicknessMm),
+  })
+  // Kota terena na prednjem izgledu
+  shapes.push({
+    kind: 'line',
+    id: 'front-ground',
+    x1: -8,
+    y1: 0,
+    x2: W + 8,
+    y2: 0,
+    stroke: INK,
+    strokeWidth: SW_AXIS,
+    dash: '6 3',
+  })
+  shapes.push({
+    kind: 'text',
+    id: 'front-ground-lbl',
+    x: W + 10,
+    y: 2,
+    text: '±0,00',
+    size: 10,
+    anchor: 'start',
+  })
+
   const front: PlanView = {
     id: 'front',
     title: sideOn
@@ -313,8 +500,8 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
       : isSliding
         ? '1 — Prednji izgled (klizna kapija)'
         : '1 — Prednji izgled',
-    contentWidthCm: W,
-    contentHeightCm: H + (isSliding ? 20 : 0),
+    contentWidthCm: W + 28,
+    contentHeightCm: H + (isSliding ? 24 : 18) + (hw.stop ? 8 : 0),
     shapes,
     dimensions: dims,
   }
@@ -373,7 +560,6 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
       strokeWidth: 1.2,
     })
   }
-  const leafDrawW = Math.min(leafW, opening)
   const slideStart = post + leafDrawW
   const slideEnd = Math.max(slideStart, rail)
   if (isSliding) {
@@ -444,10 +630,39 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
       },
     )
   }
+  // Stope stubova (SSOT) — tlocrt betona ispod
+  {
+    const fw = effectivePostFootingWidthCm(p)
+    const fl = effectivePostFootingLengthCm(p)
+    const mainPosts = [post / 2, post + opening + post / 2]
+    mainPosts.forEach((px, i) => {
+      topShapes.push({
+        kind: 'rect',
+        id: `top-main-foot-${i}`,
+        x: px - fw / 2,
+        y: depth + 4,
+        w: fw,
+        h: fl,
+        fill: '#ffffff',
+        stroke: INK,
+        strokeWidth: SW_MED,
+        hatch: 'concrete',
+      })
+    })
+    topShapes.push({
+      kind: 'text',
+      id: 'top-foot-lbl',
+      x: mainPosts[0],
+      y: depth + 4 + fl + 8,
+      text: `Stopa ${roundTo(fw)}×${roundTo(fl)} · ukop ${roundTo(effectivePostEmbedDepthCm(p))} cm`,
+      size: 10,
+      anchor: 'start',
+    })
+  }
   if (sideOn) {
     const sx0 = mainW + sideGap
-    const fw = Math.max(30, p.postFootingWidthCm || Math.max(30, post + 10))
-    const fl = Math.max(30, p.postFootingLengthCm || fw)
+    const fw = effectivePostFootingWidthCm(p)
+    const fl = effectivePostFootingLengthCm(p)
     for (const [i, px] of [
       sx0 + post / 2,
       sx0 + post + sideOpen + post / 2,
@@ -462,7 +677,7 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
           h: fl,
           fill: '#ffffff',
           stroke: INK,
-          strokeWidth: 1,
+          strokeWidth: SW_MED,
           hatch: 'concrete',
         },
         {
@@ -474,7 +689,7 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
           h: depth,
           fill: FILL_POST,
           stroke: INK,
-          strokeWidth: 1.2,
+          strokeWidth: SW_MAIN,
         },
       )
     }
@@ -533,19 +748,26 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
       : isSliding
         ? '2 — Tlocrt (šina / beton / krilo)'
         : '2 — Tlocrt',
-    contentWidthCm: topW,
-    contentHeightCm: depth + (isSliding || sideOn ? 52 : 14) + (sideOn ? 24 : 0),
+    contentWidthCm: topW + 20,
+    contentHeightCm:
+      depth +
+      effectivePostFootingLengthCm(p) +
+      (isSliding || sideOn ? 56 : 36) +
+      (sideOn ? 24 : 0),
     shapes: topShapes,
     dimensions: topDims,
   }
 
-  void result
+  const foundation = buildGateFoundationSection(state)
   if (isSliding) {
     const wheelR = 5
     const wheelD = wheelR * 2
     const railOuter = 16
     const railX = 14
-    const railY = 8
+    const stripDepth = effectiveStripDepthCm(p)
+    const stripW = effectiveStripWidthCm(p)
+    const sideConcH = Math.max(8, Math.min(24, stripDepth * 0.35))
+    const railY = sideConcH
     const railLip = 2
     const wheelCx = railX + railOuter / 2
     const wheelCy = railY + railLip + wheelR
@@ -558,12 +780,21 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
         id: 'side-concrete',
         x: 4,
         y: 0,
-        w: 36,
-        h: 8,
+        w: Math.max(36, stripW * 1.1),
+        h: sideConcH,
         fill: '#ffffff',
         stroke: INK,
-        strokeWidth: 1.2,
+        strokeWidth: SW_MAIN,
         hatch: 'concrete',
+      },
+      {
+        kind: 'text',
+        id: 'side-conc-lbl',
+        x: 22,
+        y: sideConcH / 2,
+        text: `${roundTo(stripW)}×${roundTo(stripDepth)}`,
+        size: 9,
+        anchor: 'middle',
       },
       {
         kind: 'rect',
@@ -574,7 +805,7 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
         h: railLip,
         fill: FILL_STEEL,
         stroke: INK,
-        strokeWidth: 1.2,
+        strokeWidth: SW_MAIN,
       },
       {
         kind: 'line',
@@ -749,110 +980,231 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
         dimV('det-stack', 0, detTop, beamX - 4 + railW, 32, roundTo(detTop), 'Sklop'),
       ],
     }
-    return [front, top, buildGateFoundationSection(state), side, detail]
+    return [front, top, foundation, side, detail]
   }
-  return [front, top]
+  return [front, top, foundation]
 }
 
-/** Presjek betonskog temelja ispod šine — FAAC katalog stil (armatura + A/B/C). */
+/**
+ * Presjek stope stuba + ukop (SSOT) — kota terena ±0,00, šrafura betona/tla.
+ * Za kliznu: dodatno traka šine A×B×C.
+ */
 function buildGateFoundationSection(state: ProjectState): PlanView {
   const p = state.gateFence
-  const A = Math.max(40, foundationStripLengthCm(p) || Math.round(p.widthCm * 1.4))
-  const B = effectiveStripWidthCm(p)
-  const C = effectiveStripDepthCm(p)
+  const embed = effectivePostEmbedDepthCm(p)
+  const fw = effectivePostFootingWidthCm(p)
+  const fl = effectivePostFootingLengthCm(p)
+  const post = Math.max(4, p.postSizeCm)
+  const stripB = effectiveStripWidthCm(p)
+  const stripC = effectiveStripDepthCm(p)
+  const stripA = foundationStripLengthCm(p)
+  const isSliding = p.mode === 'sliding'
   const ink = INK
-  const secW = Math.max(B, 48)
-  const padX = 56
-  const groundY = C + 18
-  const blockX = padX
-  const blockY = 18
-  const shapes: PlanShape[] = [
-    {
+
+  // Koordinate: y=0 dno sadržaja; groundY = kota terena (±0,00)
+  const soilPad = 14
+  const above = Math.max(28, post * 1.8)
+  const groundY = soilPad + embed
+  const footX = 72
+  const footW = Math.max(fw, 36)
+  // Centriraj stopu; stub u sredini
+  const postX = footX + footW / 2 - post / 2
+  const footBottom = groundY - embed
+
+  const shapes: PlanShape[] = []
+
+  // Tlo (šrafura) ispod i oko stope
+  shapes.push({
+    kind: 'rect',
+    id: 'found-soil',
+    x: 20,
+    y: 0,
+    w: footX + footW + 80,
+    h: groundY,
+    fill: '#fff',
+    stroke: 'none',
+    hatch: 'soil',
+  })
+
+  // Betonska stopa
+  shapes.push({
+    kind: 'rect',
+    id: 'found-footing',
+    x: footX,
+    y: footBottom,
+    w: footW,
+    h: embed,
+    fill: '#ffffff',
+    stroke: ink,
+    strokeWidth: SW_HEAVY,
+    hatch: 'concrete',
+    label: 'Stopa',
+  })
+
+  // Armatura u stopi
+  shapes.push({
+    kind: 'line',
+    id: 'found-rebar-top',
+    x1: footX + 6,
+    y1: footBottom + embed * 0.72,
+    x2: footX + footW - 6,
+    y2: footBottom + embed * 0.72,
+    stroke: ink,
+    strokeWidth: SW_MAIN,
+  })
+  shapes.push({
+    kind: 'line',
+    id: 'found-rebar-bot',
+    x1: footX + 6,
+    y1: footBottom + embed * 0.28,
+    x2: footX + footW - 6,
+    y2: footBottom + embed * 0.28,
+    stroke: ink,
+    strokeWidth: SW_MAIN,
+  })
+
+  // Stub (čelik) — iznad terena + ukop u beton
+  const postEmbedIn = Math.min(embed * 0.85, embed - 4)
+  shapes.push({
+    kind: 'rect',
+    id: 'found-post',
+    x: postX,
+    y: groundY - postEmbedIn,
+    w: post,
+    h: above + postEmbedIn,
+    fill: FILL_POST,
+    stroke: ink,
+    strokeWidth: SW_HEAVY,
+    hatch: 'steel',
+  })
+
+  // Kota terena ±0,00
+  const groundX2 = footX + footW + 70
+  shapes.push({
+    kind: 'line',
+    id: 'found-ground',
+    x1: 12,
+    y1: groundY,
+    x2: groundX2,
+    y2: groundY,
+    stroke: ink,
+    strokeWidth: SW_MAIN,
+    dash: '8 3',
+  })
+  shapes.push({
+    kind: 'text',
+    id: 'found-ground-lbl',
+    x: groundX2 + 4,
+    y: groundY + 1,
+    text: '±0,00 (teren)',
+    size: 11,
+    anchor: 'start',
+  })
+  shapes.push({
+    kind: 'text',
+    id: 'found-embed-lbl',
+    x: footX + footW / 2,
+    y: footBottom + embed / 2,
+    text: 'BETON',
+    size: 10,
+    anchor: 'middle',
+  })
+  shapes.push({
+    kind: 'text',
+    id: 'found-post-lbl',
+    x: postX + post / 2,
+    y: groundY + above - 4,
+    text: pipeLabel(p.postSizeCm, p.postThicknessCm, p.wallThicknessMm),
+    size: 9,
+    anchor: 'middle',
+  })
+
+  // Legenda / sastavnica u uglu
+  const legX = footX + footW + 24
+  const legY = groundY + above - 8
+  const legend = [
+    `Stopa ${roundTo(fw)}×${roundTo(fl)} cm`,
+    `Ukop ${roundTo(embed)} cm`,
+    `Stub ${pipeLabel(p.postSizeCm, p.postThicknessCm, p.wallThicknessMm)}`,
+  ]
+  if (isSliding && stripA > 0) {
+    legend.push(`Traka ${roundTo(stripB)}×${roundTo(stripC)} · L=${roundTo(stripA)}`)
+  }
+  legend.forEach((t, i) => {
+    shapes.push({
+      kind: 'text',
+      id: `found-leg-${i}`,
+      x: legX,
+      y: legY - i * 8,
+      text: t,
+      size: 9,
+      anchor: 'start',
+    })
+  })
+
+  // Opciono: mali presjek trake šine desno (klizna)
+  let contentW = legX + 90
+  let contentH = groundY + above + 20
+  const dims: PlanDimension[] = onlyValidDims(
+    dimH('found-foot-w', footX, footX + footW, groundY, -32, roundTo(fw), 'Stopa'),
+    dimV('found-embed', footBottom, groundY, footX, -40, roundTo(embed), 'Ukop'),
+    dimV('found-above', groundY, groundY + above, postX + post, 28, roundTo(above), 'Stub iznad'),
+  )
+
+  if (isSliding && stripA > 0) {
+    const sx = footX + footW + 100
+    const sw = Math.max(stripB, 28)
+    const stripTop = groundY
+    const stripBot = groundY - stripC
+    shapes.push({
       kind: 'rect',
-      id: 'found-block',
-      x: blockX,
-      y: blockY,
-      w: secW,
-      h: C,
-      fill: '#ffffff',
+      id: 'found-strip',
+      x: sx,
+      y: stripBot,
+      w: sw,
+      h: stripC,
+      fill: '#fff',
       stroke: ink,
-      strokeWidth: 1.6,
+      strokeWidth: SW_HEAVY,
       hatch: 'concrete',
-      label: 'Temelj',
-    },
-    {
+    })
+    shapes.push({
       kind: 'line',
-      id: 'found-top-bar',
-      x1: blockX + 6,
-      y1: blockY + C * 0.28,
-      x2: blockX + secW - 6,
-      y2: blockY + C * 0.28,
-      stroke: ink,
-      strokeWidth: 1.8,
-    },
-    {
-      kind: 'line',
-      id: 'found-bot-bar',
-      x1: blockX + 6,
-      y1: blockY + C * 0.72,
-      x2: blockX + secW - 6,
-      y2: blockY + C * 0.72,
-      stroke: ink,
-      strokeWidth: 1.8,
-    },
-    {
-      kind: 'text',
-      id: 'found-top-label',
-      x: blockX + secW / 2,
-      y: blockY + C * 0.28 - 3,
-      text: 'gornja armatura Ø14',
-      size: 10,
-      anchor: 'middle',
-    },
-    {
-      kind: 'text',
-      id: 'found-bot-label',
-      x: blockX + secW / 2,
-      y: blockY + C * 0.72 + 8,
-      text: 'donja armatura Ø14',
-      size: 10,
-      anchor: 'middle',
-    },
-    {
-      kind: 'rect',
-      id: 'found-bracket',
-      x: blockX + secW / 2 - 7,
-      y: blockY + C,
-      w: 14,
-      h: 6,
-      fill: FILL_STEEL,
-      stroke: ink,
-      strokeWidth: 1.3,
-      hatch: 'steel',
-    },
-    {
-      kind: 'line',
-      id: 'found-ground',
-      x1: 8,
+      id: 'found-strip-ground',
+      x1: sx - 8,
       y1: groundY,
-      x2: padX + secW + 36,
+      x2: sx + sw + 20,
       y2: groundY,
       stroke: ink,
-      strokeWidth: 1.1,
-      dash: '3 2',
-    },
-  ]
+      strokeWidth: SW_AXIS,
+      dash: '6 3',
+    })
+    shapes.push({
+      kind: 'text',
+      id: 'found-strip-lbl',
+      x: sx + sw / 2,
+      y: stripBot + stripC / 2,
+      text: 'Traka šine',
+      size: 9,
+      anchor: 'middle',
+    })
+    dims.push(
+      dimH('found-strip-b', sx, sx + sw, stripBot, -28, roundTo(stripB), 'B'),
+      dimV('found-strip-c', stripBot, stripTop, sx, -28, roundTo(stripC), 'C'),
+      dimH('found-strip-a', sx, sx + Math.min(sw, 40), stripBot, 28, roundTo(stripA), 'A (L)'),
+    )
+    contentW = sx + sw + 56
+  }
+
   return {
     id: 'foundation',
-    title: '3 — Presjek temelja (armatura)',
-    contentWidthCm: padX + secW + 48,
-    contentHeightCm: groundY + 28,
+    title: isSliding
+      ? '3 — Presjek stope stuba + traka šine'
+      : '3 — Presjek stope stuba / ukop',
+    contentWidthCm: contentW,
+    contentHeightCm: contentH,
     shapes,
-    dimensions: [
-      dimH('found-b', blockX, blockX + secW, blockY, -28, roundTo(B), 'B'),
-      dimV('found-c', blockY, blockY + C, blockX, -32, roundTo(C), 'C'),
-      dimH('found-a', blockX, blockX + Math.min(secW, 40), groundY, 28, roundTo(A), 'A (L)'),
-    ],
+    dimensions: dims,
   }
 }
 
@@ -1639,7 +1991,14 @@ function buildGateParamRows(state: ProjectState): string[] {
   if (p.mode === 'sliding') {
     rows.push(`Šina/beton: ${roundTo(p.railLengthCm || Math.round(p.widthCm * 1.4))} cm`)
     rows.push(`Točkići: ${p.wheelCount} kom`)
+    rows.push(
+      `Traka: ${roundTo(effectiveStripWidthCm(p))}×${roundTo(effectiveStripDepthCm(p))} cm`,
+    )
   }
+  rows.push(
+    `Stopa stuba: ${roundTo(effectivePostFootingWidthCm(p))}×${roundTo(effectivePostFootingLengthCm(p))} cm`,
+  )
+  rows.push(`Ukop stuba: ${roundTo(effectivePostEmbedDepthCm(p))} cm`)
   if (p.sideEntrance) {
     const sw = p.sideEntranceWidthCm > 0 ? p.sideEntranceWidthCm : 95
     rows.push(
@@ -1667,6 +2026,8 @@ function buildCatalogData(
     const A = foundationStripLengthCm(p) || (p.mode === 'sliding' ? geo.railLengthCm : p.widthCm)
     const B = effectiveStripWidthCm(p)
     const C = effectiveStripDepthCm(p)
+    const footW = effectivePostFootingWidthCm(p)
+    const embed = effectivePostEmbedDepthCm(p)
     const vol = concreteVolumeM3(p, posts)
     const kit =
       p.mode === 'sliding'
@@ -1676,8 +2037,8 @@ function buildCatalogData(
           : `MP-KAP-${Math.round(r1)}`
     const headers =
       p.mode === 'sliding'
-        ? ['KIT', 'R1 max (m)', 'R2 (m)', 'Visina (m)', 'Temelj A×B×C (m)', 'Beton (m³)']
-        : ['KIT', 'Širina (m)', 'Visina (m)', 'Stubovi', 'Temelj B×C (m)', 'Beton (m³)']
+        ? ['KIT', 'R1 max (m)', 'R2 (m)', 'Visina (m)', 'Traka A×B×C', 'Stopa×ukop', 'Beton (m³)']
+        : ['KIT', 'Širina (m)', 'Visina (m)', 'Stubovi', 'Stopa (cm)', 'Ukop (cm)', 'Beton (m³)']
     const active: CatalogRow =
       p.mode === 'sliding'
         ? [
@@ -1686,6 +2047,7 @@ function buildCatalogData(
             mFromCm(r2),
             mFromCm(p.heightCm),
             `${mFromCm(A)}×${mFromCm(B)}×${mFromCm(C)}`,
+            `${roundTo(footW)}×${roundTo(embed)}`,
             roundTo(vol, 3).toString(),
           ]
         : [
@@ -1693,7 +2055,8 @@ function buildCatalogData(
             mFromCm(p.widthCm),
             mFromCm(p.heightCm),
             String(posts),
-            `${mFromCm(B)}×${mFromCm(C)}`,
+            String(roundTo(footW)),
+            String(roundTo(embed)),
             roundTo(vol, 3).toString(),
           ]
     const rows: CatalogRow[] = [active]
@@ -1702,16 +2065,19 @@ function buildCatalogData(
         const openCm = openM * 100
         if (Math.abs(openCm - r1) < 15) continue
         const r2m = openM / 3
-        const aM = openM * 2
+        const aM = openM * 1.4
         const bM = B / 100
         const cM = C / 100
-        const v = aM * bM * cM + posts * (B / 100) * (B / 100) * 0.5
+        const v =
+          aM * bM * cM +
+          posts * (footW / 100) * (footW / 100) * (embed / 100)
         rows.push([
           `MP-KLIZ-${openCm}`,
           openM.toFixed(2),
           r2m.toFixed(2),
           mFromCm(p.heightCm),
           `${aM.toFixed(2)}×${bM.toFixed(2)}×${cM.toFixed(2)}`,
+          `${roundTo(footW)}×${roundTo(embed)}`,
           roundTo(v, 3).toString(),
         ])
       }

@@ -13,13 +13,31 @@ const INK = '#111'
 
 const ROUTE_STYLE: Record<
   PlanRouteKind,
-  { strokeWidth: number; dash?: string; arrow: boolean; labelPrefix: string }
+  { strokeWidth: number; dash?: string; arrow: boolean; labelPrefix: string; legend: string }
 > = {
-  coldWater: { strokeWidth: 1.35, arrow: false, labelPrefix: 'HV' },
-  hotWater: { strokeWidth: 1.35, dash: '7 3', arrow: false, labelPrefix: 'TV' },
-  drain: { strokeWidth: 1.55, dash: '9 4', arrow: true, labelPrefix: 'ODVOD' },
-  electrical: { strokeWidth: 1.2, dash: '2 3', arrow: false, labelPrefix: 'E' },
-  other: { strokeWidth: 1.2, dash: '4 3', arrow: false, labelPrefix: '' },
+  coldWater: { strokeWidth: 1.55, arrow: false, labelPrefix: 'HV Ø20', legend: 'HV — hladna voda (puna)' },
+  hotWater: {
+    strokeWidth: 1.55,
+    dash: '7 3',
+    arrow: false,
+    labelPrefix: 'TV Ø20',
+    legend: 'TV — topla voda (isprekidana)',
+  },
+  drain: {
+    strokeWidth: 1.75,
+    dash: '9 4',
+    arrow: true,
+    labelPrefix: 'ODVOD Ø110',
+    legend: 'Odvod + strelica toka / pad %',
+  },
+  electrical: {
+    strokeWidth: 1.35,
+    dash: '2 3',
+    arrow: false,
+    labelPrefix: 'E PP-Y',
+    legend: 'Elektro trasa (kabl)',
+  },
+  other: { strokeWidth: 1.25, dash: '4 3', arrow: false, labelPrefix: '', legend: 'Ostalo' },
 }
 
 function finitePoints(points: PlanRouteOverlay['points']): Array<{ x: number; y: number }> {
@@ -134,7 +152,7 @@ export function shapesFromOverlaysForView(
   return out
 }
 
-/** Ubaci overlay shapes u views; proširi content box ako treba. */
+/** Ubaci overlay shapes u views; proširi content box ako treba + legenda. */
 export function applyOverlaysToViews(
   views: PlanView[],
   overlays: PlanOverlays | undefined,
@@ -143,9 +161,54 @@ export function applyOverlaysToViews(
     return views
   }
   const primaryId = primaryFloorViewId(views)
+  const kindsPresent = new Set(
+    (overlays.routes ?? []).map((r) => r.kind).filter(Boolean) as PlanRouteKind[],
+  )
   return views.map((view) => {
     const extra = shapesFromOverlaysForView(overlays, view, primaryId)
     if (!extra.length) return view
+
+    // Diskretna legenda trasa u uglu (samo tlocrt / primarni view)
+    if (view.id === primaryId && kindsPresent.size > 0) {
+      let ly = view.contentHeightCm + 10
+      const lx = 8
+      extra.push({
+        kind: 'text',
+        id: 'ov-legend-title',
+        x: lx,
+        y: ly,
+        text: 'LEGENDA TRASA',
+        size: 9,
+        anchor: 'start',
+      })
+      ly += 8
+      for (const kind of kindsPresent) {
+        const style = ROUTE_STYLE[kind] ?? ROUTE_STYLE.other
+        extra.push({
+          kind: 'line',
+          id: `ov-leg-line-${kind}`,
+          x1: lx,
+          y1: ly,
+          x2: lx + 18,
+          y2: ly,
+          stroke: INK,
+          strokeWidth: style.strokeWidth,
+          dash: style.dash,
+          arrow: style.arrow,
+        })
+        extra.push({
+          kind: 'text',
+          id: `ov-leg-txt-${kind}`,
+          x: lx + 22,
+          y: ly + 2,
+          text: style.legend,
+          size: 9,
+          anchor: 'start',
+        })
+        ly += 9
+      }
+    }
+
     let maxX = view.contentWidthCm
     let maxY = view.contentHeightCm
     for (const s of extra) {
@@ -155,18 +218,21 @@ export function applyOverlaysToViews(
           maxY = Math.max(maxY, p.y + 16)
         }
       } else if (s.kind === 'text') {
-        maxX = Math.max(maxX, s.x + 80)
-        maxY = Math.max(maxY, s.y + 12)
+        maxX = Math.max(maxX, s.x + 100)
+        maxY = Math.max(maxY, s.y + 14)
       } else if (s.kind === 'circle') {
         maxX = Math.max(maxX, s.cx + s.r + 8)
         maxY = Math.max(maxY, s.cy + s.r + 8)
+      } else if (s.kind === 'line') {
+        maxX = Math.max(maxX, s.x1, s.x2)
+        maxY = Math.max(maxY, s.y1, s.y2)
       }
     }
     return {
       ...view,
       shapes: [...view.shapes, ...extra],
-      contentWidthCm: Math.max(view.contentWidthCm, maxX),
-      contentHeightCm: Math.max(view.contentHeightCm, maxY),
+      contentWidthCm: Math.max(view.contentWidthCm, maxX + 8),
+      contentHeightCm: Math.max(view.contentHeightCm, maxY + 12),
     }
   })
 }

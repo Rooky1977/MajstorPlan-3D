@@ -15,8 +15,8 @@ export interface PlanRect {
   fill: string
   stroke: string
   strokeWidth?: number
-  /** Šrafura (npr. beton) — koristi pattern u SVG rendereru. */
-  hatch?: 'concrete' | 'steel' | 'none'
+  /** Šrafura (npr. beton / tlo) — koristi pattern u SVG rendereru. */
+  hatch?: 'concrete' | 'steel' | 'soil' | 'none'
   label?: string
 }
 
