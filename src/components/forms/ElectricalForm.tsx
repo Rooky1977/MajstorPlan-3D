@@ -61,15 +61,7 @@ export function ElectricalForm() {
         </div>
         <div className="fields-2" style={{ marginTop: 10 }}>
           <NumberField
-            label="Dužina"
-            unit="cm"
-            value={p.lengthCm}
-            onChange={(v) => patchDims({ lengthCm: v })}
-            min={50}
-            step={10}
-          />
-          <NumberField
-            label="Širina"
+            label="Širina sobe"
             unit="cm"
             value={p.widthCm}
             onChange={(v) => patchDims({ widthCm: v })}
@@ -77,7 +69,15 @@ export function ElectricalForm() {
             step={10}
           />
           <NumberField
-            label="Visina"
+            label="Dužina sobe"
+            unit="cm"
+            value={p.lengthCm}
+            onChange={(v) => patchDims({ lengthCm: v })}
+            min={50}
+            step={10}
+          />
+          <NumberField
+            label="Visina sobe"
             unit="cm"
             value={p.heightCm || STANDARD_CEILING_CM}
             onChange={(v) => patchDims({ heightCm: v })}
@@ -87,9 +87,9 @@ export function ElectricalForm() {
           />
         </div>
         <p className="hint" style={{ marginTop: 8, opacity: 0.85, fontSize: 12 }}>
-          Visina predložena po standardu ({STANDARD_CEILING_CM} cm) — možeš mijenjati. Površina ≈{' '}
-          {area.toFixed(2).replace('.', ',')} m² · trasa kablova ≈ {String(route).replace('.', ',')} m
-          (auto iz L×Š).
+          Ti unosiš širinu i dužinu. Visina je standard ({STANDARD_CEILING_CM} cm) — možeš korigovati.
+          Površina ≈ {area.toFixed(2).replace('.', ',')} m² · trasa ≈ {String(route).replace('.', ',')}{' '}
+          m (auto).
         </p>
       </fieldset>
 
