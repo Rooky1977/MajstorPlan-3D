@@ -415,19 +415,23 @@ export function calcFireplace(p: FireplaceParams): ModuleResult {
       unit: 'm²',
       cleanQty: roundTo(meshWaste.cleanQty, 2),
       wasteQty: roundTo(meshWaste.wasteQty, 2),
-      totalQty: roundTo(Math.max(meshWaste.totalQty, 0.5), 2),
+      totalQty: roundTo(Math.max(meshWaste.totalQty, meshWaste.cleanQty, 0.5), 2),
       wastePercent: p.wastePercent,
       note: `Pokrov ploče ${roundTo(layout.slabLengthCm)}×${roundTo(layout.slabWidthCm)} cm`,
     })
   }
 
+  // Čisto + otpad = tačan zbir; Ukupno = nabavka (ceil kom) — bez kontradikcije
+  const bricksClean = roundTo(bodyWaste.cleanQty, 2)
+  const bricksExact = roundTo(bodyWaste.totalQty, 2)
+  const bricksWasteQty = roundTo(Math.max(0, bricksExact - bricksClean), 2)
   materials.push({
     id: 'bricks',
     name: brickLabel(p.brickLengthCm, p.brickWidthCm, p.brickHeightCm),
     unit: 'kom',
-    cleanQty: ceilPieces(bodyWaste.cleanQty),
-    wasteQty: ceilPieces(bodyWaste.wasteQty),
-    totalQty: ceilPieces(bodyWaste.totalQty),
+    cleanQty: bricksClean,
+    wasteQty: bricksWasteQty,
+    totalQty: Math.max(ceilPieces(bricksExact), ceilPieces(bricksClean)),
     wastePercent: p.wastePercent,
     note: [
       'Tijelo',
@@ -441,13 +445,16 @@ export function calcFireplace(p: FireplaceParams): ModuleResult {
       .join(' + '),
   })
 
+  const chamClean = roundTo(chamotteWaste.cleanQty, 2)
+  const chamExact = roundTo(chamotteWaste.totalQty, 2)
+  const chamWasteQty = roundTo(Math.max(0, chamExact - chamClean), 2)
   materials.push({
     id: 'chamotte-bricks',
     name: `Šamotna cigla / ploče (obloga ${p.chamotteThicknessCm} cm)`,
     unit: 'kom',
-    cleanQty: ceilPieces(chamotteWaste.cleanQty),
-    wasteQty: ceilPieces(chamotteWaste.wasteQty),
-    totalQty: ceilPieces(chamotteWaste.totalQty),
+    cleanQty: chamClean,
+    wasteQty: chamWasteQty,
+    totalQty: Math.max(ceilPieces(chamExact), ceilPieces(chamClean)),
     wastePercent: p.wastePercent,
     note: `Pod + bokovi + leđa ložišta ${roundTo(p.fireboxWidthCm)}×${roundTo(p.fireboxDepthCm)}×${roundTo(p.fireboxHeightCm)} cm`,
   })

@@ -84,8 +84,11 @@ export function normalizeMaterialLine(line: MaterialLine): MaterialLine {
 
   const exactTotal = roundTo(cleanQty + wasteQty, 4)
   let totalQty: number
+  let nextWaste = wasteQty
   if (isStockUnit(unit, name)) {
+    // Šipke: Ukupno = packing; ostatak na šipci = rezerva — wasteQty=0 da Čisto+Otpad=Ukupno
     totalQty = stockPurchaseQty(cleanQty)
+    nextWaste = 0
   } else if (isPieceUnit(unit)) {
     totalQty = roundPurchase(exactTotal, cleanQty)
   } else {
@@ -100,7 +103,7 @@ export function normalizeMaterialLine(line: MaterialLine): MaterialLine {
     name,
     unit,
     cleanQty,
-    wasteQty,
+    wasteQty: nextWaste,
     totalQty,
     wastePercent,
     note: line.note ? sanitizeText(line.note) : line.note,
@@ -287,13 +290,12 @@ export function syncStockMaterialsFromCutList(
     const base = purchaseProfileBase(m.name) || packProfileBase(m.name)
     const fromCut = barsByProfile.get(base)
     if (fromCut === undefined || fromCut <= 0) return m
-    const wastePercent = m.wastePercent ?? 0
     const cleanQty = roundTo(fromCut, 4)
-    const wasteQty = roundTo(cleanQty * (wastePercent / 100), 4)
     return {
       ...m,
       cleanQty,
-      wasteQty,
+      // Ostatak na šipci = rezerva; Otpad kolona 0 da Čisto+Otpad=Ukupno
+      wasteQty: 0,
       // Packing ostatak = prakticna rezerva; ne kupuj dodatnu šipku zbog % otpada
       totalQty: stockPurchaseQty(cleanQty),
     }

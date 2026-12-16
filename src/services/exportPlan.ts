@@ -46,8 +46,12 @@ export async function downloadPlanPng(
 ): Promise<void> {
   const plan = buildProjectPlan(project, result)
   const svg = renderPlanSvgClean(plan)
-  const width = 1240 * scale
-  const height = 1860 * scale
+  // Dimenzije iz viewBox-a — bez podrezivanja donjih kartica/spec
+  const vb = svg.match(/viewBox="0 0\s+([\d.]+)\s+([\d.]+)"/i)
+  const svgW = vb ? Number(vb[1]) : 1240
+  const svgH = vb ? Number(vb[2]) : 1860
+  const width = Math.max(1, Math.round(svgW * scale))
+  const height = Math.max(1, Math.round(svgH * scale))
 
   const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' })
   const url = URL.createObjectURL(blob)

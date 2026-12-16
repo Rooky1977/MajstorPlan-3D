@@ -367,9 +367,9 @@ export function applyAuditFindings(
     else if (f.title.trim()) notes.push(`AI: ${f.title.trim()}`)
   }
 
-  // Report-level drawingPlan (glavni AI nacrt) — uvijek pri Primijeni odabranih nalaza
+  // Report-level drawingPlan — uvijek pri Primijeni (i kad nema parametarskih nalaza)
   const reportPlan = sanitizeDrawingPlan(report.drawingPlan)
-  if (reportPlan && findings.length > 0) {
+  if (reportPlan) {
     const beforeDp = JSON.stringify(next.drawingPlan)
     next = {
       ...next,

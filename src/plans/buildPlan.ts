@@ -2144,7 +2144,7 @@ function buildCatalogData(
           'Kupatilo',
           `${roundTo(layout.lengthCm)}×${roundTo(layout.widthCm)} cm`,
           state.bathroom.wetZone === 'bathtub' ? 'Kada' : 'Tuš walk-in',
-          result.summary[0]?.slice(0, 42) ?? '—',
+          catalogNote(result.summary[0]),
         ],
       ],
       heroCaption: '3D PREGLED — kupatilo (katalog)',
@@ -2161,7 +2161,7 @@ function buildCatalogData(
           'Elektro',
           String(plan.circuits.length),
           `${plan.panelModules} mod`,
-          result.summary[0]?.slice(0, 42) ?? '—',
+          catalogNote(result.summary[0]),
         ],
       ],
       heroCaption: '3D PREGLED — elektroinstalacije (katalog)',
@@ -2177,11 +2177,24 @@ function buildCatalogData(
         'Farbanje',
         paintMats[0] ?? '—',
         String(state.painting.coats ?? '—'),
-        result.summary[0]?.slice(0, 42) ?? '—',
+        catalogNote(result.summary[0]),
       ],
     ],
     heroCaption: '3D PREGLED — prostorija (katalog)',
   }
+}
+
+/** Čitljiva napomena kataloga — bez nečitkih fragmenata. */
+function catalogNote(raw: string | undefined): string {
+  const t = (raw ?? '')
+    .replace(/\(\s*\?\s*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!t) return '—'
+  if (t.length <= 64) return t
+  const cut = t.slice(0, 61)
+  const sp = cut.lastIndexOf(' ')
+  return `${(sp > 40 ? cut.slice(0, sp) : cut).trim()}…`
 }
 
 function arcPoints(
@@ -3427,10 +3440,8 @@ export function buildProjectPlan(state: ProjectState, result: ModuleResult): Pro
   const paramNotes =
     state.moduleId === 'gateFence' ? buildGateParamRows(state) : result.summary.slice(0, 6)
   const catalog = buildCatalogData(state, result)
-  // AI drawingPlan već sadrži trase; overlays samo kao dopuna / fallback put
-  const viewsWithOverlays = useAiDrawing
-    ? views
-    : applyOverlaysToViews(views, state.planOverlays)
+  // Overlays uvijek (i uz AI drawingPlan) — Primijeni trase/oznake se vide odmah
+  const viewsWithOverlays = applyOverlaysToViews(views, state.planOverlays)
 
   const aiNotes = useAiDrawing
     ? [

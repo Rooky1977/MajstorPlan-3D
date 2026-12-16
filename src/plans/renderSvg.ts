@@ -164,7 +164,26 @@ function hatchAttr(s: PlanRect): string {
 function renderShape(s: PlanShape): string {
   if (s.kind === 'rect') {
     const stroke = s.stroke === 'none' ? 'none' : s.stroke
-    return `<rect id="${esc(s.id)}" x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" ${hatchAttr(s)} stroke="${stroke}" stroke-width="${s.strokeWidth ?? 1.2}"/>`
+    const rect = `<rect id="${esc(s.id)}" x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" ${hatchAttr(s)} stroke="${stroke}" stroke-width="${s.strokeWidth ?? 1.2}"/>`
+    const rawLabel = (s.label ?? '')
+      .replace(/\(\s*\?\s*\)/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (!rawLabel || rawLabel === '?') return rect
+    const maxChars = Math.max(6, Math.floor(s.w / 5.5))
+    const lines = wrapCardText(rawLabel, maxChars, 3)
+    if (lines.length === 0) return rect
+    const fs = Math.max(7, Math.min(11, s.h / (lines.length + 1)))
+    const startY = s.y + s.h / 2 - ((lines.length - 1) * fs * 1.15) / 2 + fs * 0.35
+    const tspans = lines
+      .map((line, i) =>
+        i === 0
+          ? `<tspan x="${s.x + s.w / 2}" y="${startY}">${esc(line)}</tspan>`
+          : `<tspan x="${s.x + s.w / 2}" dy="${(fs * 1.15).toFixed(1)}">${esc(line)}</tspan>`,
+      )
+      .join('')
+    return `${rect}
+      <text id="${esc(s.id)}-lbl" text-anchor="middle" font-size="${fs}" font-family="IBM Plex Sans, Segoe UI, sans-serif" fill="#111">${tspans}</text>`
   }
   if (s.kind === 'line') {
     const marker = s.arrow ? ' marker-end="url(#arrow-end)"' : ''
@@ -215,16 +234,20 @@ function renderDimension(d: PlanDimension): string {
   const tick = 5
   const slash = 4.2
   const label = dimensionLabelText(d)
-  const labelW = Math.max(44, Math.min(220, label.replace(/<[^>]+>/g, '').length * 6.0))
+  const plainLen = label.replace(/&[^;]+;/g, ' ').length
+  const labelW = Math.max(44, Math.min(280, plainLen * 5.8))
   if (d.orientation === 'h') {
     const y = d.y1 + d.offset
     const left = Math.min(d.x1, d.x2)
     const right = Math.max(d.x1, d.x2)
-    const span = right - left
-    const cramped = span < labelW + 6
-    const textX = cramped ? left - 6 : (left + right) / 2
-    const anchor = cramped ? 'end' : 'middle'
-    const plateX = cramped ? textX - labelW : textX - labelW / 2
+    const mid = (left + right) / 2
+    // Usko: tekst centriran iznad/ispod linije (ne gura van okvira lijevo)
+    const textX = mid
+    const anchor = 'middle'
+    const plateX = mid - labelW / 2
+    const labelAbove = d.offset <= 0
+    const plateY = labelAbove ? y - 16 : y + 4
+    const textY = labelAbove ? y - 5 : y + 14
     return `
       <g class="dim" id="${esc(d.id)}">
         <line x1="${d.x1}" y1="${d.y1}" x2="${d.x1}" y2="${y}" stroke="#111" stroke-width="0.45"/>
@@ -234,8 +257,8 @@ function renderDimension(d: PlanDimension): string {
         <line x1="${right}" y1="${y - tick}" x2="${right}" y2="${y + tick}" stroke="#111" stroke-width="0.95"/>
         <line x1="${left - slash}" y1="${y + slash}" x2="${left + slash}" y2="${y - slash}" stroke="#111" stroke-width="0.85"/>
         <line x1="${right - slash}" y1="${y + slash}" x2="${right + slash}" y2="${y - slash}" stroke="#111" stroke-width="0.85"/>
-        <rect x="${plateX}" y="${y - 14}" width="${labelW}" height="12" fill="#fff"/>
-        <text x="${textX}" y="${y - 4}" text-anchor="${anchor}" font-size="11" font-family="IBM Plex Sans, Segoe UI, sans-serif" fill="#111">${label}</text>
+        <rect x="${plateX}" y="${plateY}" width="${labelW}" height="13" fill="#fff"/>
+        <text x="${textX}" y="${textY}" text-anchor="${anchor}" font-size="10.5" font-family="IBM Plex Sans, Segoe UI, sans-serif" fill="#111">${label}</text>
       </g>`
   }
   const x = d.x1 + d.offset
@@ -435,7 +458,9 @@ function catalogTableSvg(
     body += `<rect x="${x + 1}" y="${yy}" width="${w - 2}" height="${rowH}" fill="${bg}" stroke="#d6d3d1" stroke-width="0.4"/>`
     row.forEach((cell, ci) => {
       const cx = x + 2 + ci * colW
-      body += `<text x="${cx + 6}" y="${yy + rowH * 0.68}" font-size="10" fill="#111" font-weight="${ci === 0 ? 700 : 400}">${esc(cell)}</text>`
+      const maxChars = Math.max(8, Math.floor((colW - 10) / 5.5))
+      const line = wrapCardText(String(cell ?? ''), maxChars, 1)[0] ?? ''
+      body += `<text x="${cx + 6}" y="${yy + rowH * 0.68}" font-size="10" fill="#111" font-weight="${ci === 0 ? 700 : 400}">${esc(line)}</text>`
     })
   })
   return `
@@ -599,10 +624,12 @@ function specTableSvg(
   mats.forEach((m, i) => {
     const yy = y + titleH + headH + i * rowH
     const bg = i % 2 === 0 ? '#f7f7f7' : '#ffffff'
+    const nameChars = Math.max(18, Math.floor((w * 0.48) / 5.6))
+    const nameLine = wrapCardText(m.name, nameChars, 1)[0] ?? m.name
     body += `<rect x="${x + 1}" y="${yy}" width="${w - 2}" height="${rowH}" fill="${bg}"/>
-      <text x="${x + 10}" y="${yy + 12}" font-size="9.5" fill="#111">${esc(m.name.slice(0, 52))}</text>
-      <text x="${colClean}" y="${yy + 12}" font-size="9.5" fill="#111" text-anchor="end">${fmtQty(m.cleanQty)}</text>
-      <text x="${colWaste}" y="${yy + 12}" font-size="9.5" fill="#111" text-anchor="end">${fmtQty(m.wasteQty)}</text>
+      <text x="${x + 10}" y="${yy + 12}" font-size="9.5" fill="#111">${esc(nameLine)}</text>
+      <text x="${colClean}" y="${yy + 12}" font-size="9.5" fill="#111" text-anchor="end">${fmtQty(m.cleanQty)} ${esc(m.unit)}</text>
+      <text x="${colWaste}" y="${yy + 12}" font-size="9.5" fill="#111" text-anchor="end">${fmtQty(m.wasteQty)} ${esc(m.unit)}</text>
       <text x="${colTotal}" y="${yy + 12}" font-size="9.5" font-weight="700" fill="#111" text-anchor="end">${fmtQty(m.totalQty)} ${esc(m.unit)}</text>`
   })
 
@@ -613,9 +640,12 @@ function specTableSvg(
   cuts.forEach((c, i) => {
     const yy = cutY + titleH + headH + i * rowH
     const bg = i % 2 === 0 ? '#f7f7f7' : '#ffffff'
+    const nameChars = Math.max(18, Math.floor((w * 0.55) / 5.6))
+    const nameLine = wrapCardText(c.label, nameChars, 1)[0] ?? c.label
+    const lenUnit = /m²|m2/i.test(c.note ?? '') ? 'm²' : 'cm'
     cutBody += `<rect x="${x + 1}" y="${yy}" width="${w - 2}" height="${rowH}" fill="${bg}"/>
-      <text x="${x + 10}" y="${yy + 12}" font-size="9.5" fill="#111">${esc(c.label.slice(0, 52))}</text>
-      <text x="${cutLen}" y="${yy + 12}" font-size="9.5" fill="#111" text-anchor="end">${fmtQty(c.lengthCm)} cm</text>
+      <text x="${x + 10}" y="${yy + 12}" font-size="9.5" fill="#111">${esc(nameLine)}</text>
+      <text x="${cutLen}" y="${yy + 12}" font-size="9.5" fill="#111" text-anchor="end">${fmtQty(c.lengthCm)} ${lenUnit}</text>
       <text x="${cutCount}" y="${yy + 12}" font-size="9.5" font-weight="700" fill="#111" text-anchor="end">${c.count} kom</text>`
   })
 
@@ -660,7 +690,6 @@ function renderCatalogSvg(
   const gap = 14
   const headerH = 78
   const tableH = Math.max(88, 48 + (plan.catalogRows?.length ?? 1) * 22)
-  const detailH = 200
   const specH = withSpec ? specBlockHeight(plan) : 0
 
   const contentW = pageW - gap * 2
@@ -700,6 +729,26 @@ function renderCatalogSvg(
   const spec = withSpec ? specTableSvg(plan, gap, y, contentW, specH) : ''
   if (withSpec) y += specH + gap
 
+  // Detalji/presjeci: veća kartica da kote i tekst stanu (fit-to-box unutra)
+  const detailH = Math.max(
+    240,
+    Math.min(
+      360,
+      Math.round(
+        Math.max(
+          240,
+          ...plan.views
+            .filter(
+              (v) =>
+                (v.id === 'detail' || v.id === 'side' || v.id === 'top' || v.id === 'foundation') &&
+                !usedViewIds.has(v.id),
+            )
+            .slice(0, 3)
+            .map((v) => fittedBandHeight(v, contentW / 3.2, 220, 340)),
+        ),
+      ),
+    ),
+  )
   const details = hardwareStripSvg(plan, gap, y, contentW, detailH, usedViewIds)
 
   const usedH = y + detailH + gap

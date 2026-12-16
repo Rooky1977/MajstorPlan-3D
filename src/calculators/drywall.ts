@@ -73,8 +73,6 @@ export function calcDrywall(p: PaintingParams): DrywallCalcBundle {
   const coverWaste = withWaste(coverM2Clean, p.wastePercent)
   const boardsClean = coverM2Clean / boardArea
   const boardsBuy = withPurchase(boardsClean, p.wastePercent)
-  // Ploče: nabavka cijelih komada
-  const boardsTotal = Math.max(1, ceilPieces(boardsBuy.exactTotal))
 
   const cdN = drywallCdCount(W, spacing)
   // UD okvir: 2× horizontalno + 2× vertikalno
@@ -118,13 +116,17 @@ export function calcDrywall(p: PaintingParams): DrywallCalcBundle {
   const dowelsClean = udLenClean * DOWELS_PER_UD_M
   const dowels = withPurchase(dowelsClean, p.wastePercent)
 
+  const boardCleanQty = roundTo(boardsBuy.cleanQty, 2)
+  const boardExact = roundTo(boardsBuy.exactTotal, 2)
+  const boardWasteQty = roundTo(Math.max(0, boardExact - boardCleanQty), 2)
+  const boardsTotal = Math.max(1, ceilPieces(boardExact), ceilPieces(boardCleanQty))
   const materials: MaterialLine[] = [
     {
       id: 'gkp-boards',
       name: `Gips-kartonske ploče ${roundTo(p.drywallBoardWidthCm)}×${roundTo(p.drywallBoardHeightCm)} cm`,
       unit: 'kom',
-      cleanQty: ceilPieces(boardsClean),
-      wasteQty: Math.max(0, boardsTotal - ceilPieces(boardsClean)),
+      cleanQty: boardCleanQty,
+      wasteQty: boardWasteQty,
       totalQty: boardsTotal,
       wastePercent: p.wastePercent,
       note: `${sides === 2 ? 'Obostrano' : 'Jednostrano'} · pokrov ${roundTo(coverWaste.totalQty, 2)} m² · ploča ${boardArea} m² · otvor ${roundTo(W)}×${roundTo(H)} cm`,

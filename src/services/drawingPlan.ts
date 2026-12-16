@@ -95,7 +95,13 @@ function sanitizeElement(raw: unknown, index: number): DrawingElement | null {
   if (r != null && r > 0) el.r = r
   const rot = finite(o.rotationDeg)
   if (rot != null) el.rotationDeg = rot
-  if (typeof o.label === 'string' && o.label.trim()) el.label = o.label.trim()
+  if (typeof o.label === 'string' && o.label.trim()) {
+    const label = o.label
+      .replace(/\(\s*\?\s*\)/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (label && label !== '?') el.label = label
+  }
   if (HATCHES.has(o.hatch as string)) {
     el.hatch = o.hatch as DrawingElement['hatch']
   }
@@ -135,7 +141,13 @@ function sanitizeRoute(raw: unknown, index: number): DrawingRoute | null {
       ? slug(o.id, `route-${index + 1}`)
       : `route-${index + 1}`
   const route: DrawingRoute = { id, kind, points }
-  if (typeof o.label === 'string' && o.label.trim()) route.label = o.label.trim()
+  if (typeof o.label === 'string' && o.label.trim()) {
+    const label = o.label
+      .replace(/\(\s*\?\s*\)/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (label && label !== '?') route.label = label
+  }
   if (typeof o.viewId === 'string' && o.viewId.trim()) route.viewId = o.viewId.trim()
   const fall = finite(o.fallPercent)
   if (fall != null && fall > 0) route.fallPercent = Math.min(5, fall)

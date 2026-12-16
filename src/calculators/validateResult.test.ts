@@ -208,6 +208,8 @@ describe('purchase packing and dedupe', () => {
     })
     expect(n.materials.filter((m) => /80×80/.test(m.name))).toHaveLength(1)
     expect(n.materials[0].totalQty).toBe(1)
+    expect(n.materials[0].wasteQty).toBe(0)
+    expect(n.materials[0].cleanQty + n.materials[0].wasteQty).toBe(n.materials[0].totalQty)
   })
 
   it('aligns napomena nabavka with Ukupno after cut-list sync for fill šipke', () => {
