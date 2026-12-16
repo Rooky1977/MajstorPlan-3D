@@ -8,6 +8,7 @@ import type { ShopGroupId } from '../../calculators/shoppingList'
 import { mergeSuggestedBihPrices } from '../../services/bihPrices'
 import { downloadCsv } from '../../services/exportCsv'
 import { downloadProjectJson } from '../../services/exportJson'
+import { openInvoicePdf } from '../../services/exportInvoicePdf'
 import { openProjectPlanPdf } from '../../services/exportPlan'
 import { formatQty } from '../../services/formatQty'
 import {
@@ -139,6 +140,15 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
           >
             PDF plan
           </button>
+          {shopping.length > 0 && (
+            <button
+              type="button"
+              className="btn accent"
+              onClick={() => openInvoicePdf(project, result, prices, currency)}
+            >
+              PDF faktura
+            </button>
+          )}
         </div>
       )}
 
@@ -291,6 +301,14 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
             <div className="currency-toggle">
               <button type="button" className="btn" onClick={applyBihPrices} title="Najniže BiH referentne cijene">
                 BiH cijene
+              </button>
+              <button
+                type="button"
+                className="btn accent"
+                onClick={() => openInvoicePdf(project, result, prices, currency)}
+                title="Štampaj / sačuvaj fakturu kao PDF"
+              >
+                PDF faktura
               </button>
               <button
                 type="button"
