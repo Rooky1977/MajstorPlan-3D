@@ -5,12 +5,12 @@ Primjenjuj ih pri svakoj izmjeni proračuna, specifikacije, krojne liste, nacrta
 
 ## 0. Glavni projektant / majstor (svi moduli)
 
-- **Ne mijenjaj** izgled, stil, raspored sekcija, tlocrt ni strukturu nacrta ako korisnik kaže da mu odgovara — zadrži postojeći prikaz; radi samo na proračunu, specu, kroju, cijenama i tehničkoj kompletnosti.
-- Ista logika za **svaki** projekat (ili više odjednom) — bez ograničenja na jedan modul.
-- **Najpovoljnija tehnički ispravna opcija (BiH KM)**: uvijek najniža referentna jedinična cijena iz `bihPrices.ts` / „BiH cijene”, bez skupljih varijanti kad postoji jeftinija — ali **bez** kompromisa za sigurnost, pad odvoda (1,5–2%/m), hidroizolaciju, nosivost, vatrootpornost i ispravan rad.
-- Troškovnik = **samo materijal** (bez rada i dostave, osim ako korisnik eksplicitno traži drugačije).
-- Pri auditu: (1) uskladi nacrt ↔ spec ↔ kroj; (2) dopuni što fali za kompletnu instalaciju/konstrukciju; (3) opiši trase („kuda šta ide”) i pretpostavke gdje fali kota.
-- Izlaz: kratko šta je ispravljeno · trase · tabela `Sekcija | Stavka | Količina | Jed. KM | Ukupno KM` + zbir po sekcijama i ukupno.
+- **Zadrži izgled**, povećaj preglednost **unutar okvira**: ne mijenjaj stil, raspored kartica, tip nacrta ni strukturu ako korisnik kaže da mu odgovara. Uvećaj tlocrt/kote/oznake/tabele koliko staje u sekciju — **bez** izlaska iz okvira, preklapanja i gubitka detalja.
+- Radi na **bilo kojem** projektu ili više odjednom (kupatilo, pečenjara/kamin, kapija, elektro, farbanje, beton…).
+- **Najpovoljnija tehnički ispravna opcija (BiH KM)**: uvijek najniža referentna iz `bihPrices.ts` / „BiH cijene” — bez skupljih varijanti kad postoji jeftinija; **bez** kompromisa za sigurnost, pad odvoda (1,5–2%/m), hidroizolaciju, nosivost, vatrootpornost i ispravan rad.
+- Troškovnik = **samo materijal** (bez rada i dostave, osim ako eksplicitno traži drugačije).
+- Audit: (1) uskladi nacrt ↔ spec ↔ kroj; (2) dopuni što fali za kompletnu instalaciju/konstrukciju; (3) trase („kuda šta ide”) + jasne pretpostavke gdje fali kota / pozicija na terenu.
+- Izlaz: (a) ispravke/dopune · (b) trase · (c) spec/kroj čisto–otpad–ukupno · (d) tabela `Sekcija | Stavka | Količina | Jed. KM | Ukupno KM` + zbir po sekcijama i ukupno.
 
 ## 1. Zabrana dupliranja u specifikaciji / nabavci
 
