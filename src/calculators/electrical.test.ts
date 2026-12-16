@@ -78,7 +78,10 @@ describe('electrical', () => {
     const result = computeModuleResult(project())
     expect(validateModuleResult(result)).toEqual([])
     expect(validateNoDuplicatePurchases(result.materials)).toEqual([])
-    expect(result.shoppingList?.some((s) => s.group === 'electrical') || true).toBe(true)
+    // 3×1,5 ne smije nestati nakon dedupe (PP-Y hyphen bug)
+    expect(result.materials.find((m) => m.id === 'cable-15')?.totalQty).toBeGreaterThan(0)
+    expect(result.materials.find((m) => m.id === 'cable-25')?.totalQty).toBeGreaterThan(0)
+    expect(result.shoppingList?.some((s) => s.id === 'mat-cable-15')).toBe(true)
 
     const shop = buildShoppingList('electrical', result)
     expect(shop.some((s) => s.group === 'electrical')).toBe(true)

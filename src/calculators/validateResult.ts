@@ -29,8 +29,9 @@ function isStockUnit(unit: string, name: string): boolean {
 
 /** Osnova profila/naziva za grupisanje nabavke (bez „— stub/šipke …”). */
 export function purchaseProfileBase(name: string): string {
+  // Samo em/en-dash sufiks (npr. „— šipke 600 cm”); ASCII „-” u PP-Y / 3×1,5 NE smije sjeći naziv.
   return sanitizeText(name)
-    .replace(/\s*[—-]\s*.*$/, '')
+    .replace(/\s*[—–]\s*.*$/, '')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase()

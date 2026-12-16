@@ -5,6 +5,7 @@ import {
   normalizeMaterialLine,
   normalizeModuleResult,
   purchaseBarsFromCut,
+  purchaseProfileBase,
   validateMaterialLine,
   validateModuleResult,
   validateNoDuplicatePurchases,
@@ -44,6 +45,19 @@ function baseProject(partial: Partial<ProjectState> = {}): ProjectState {
     ...partial,
   }
 }
+
+describe('purchaseProfileBase', () => {
+  it('keeps PP-Y / cable cross-sections distinct (no ASCII hyphen strip)', () => {
+    const a = purchaseProfileBase('Kabel PP-Y / NYM-J 3×1,5 mm² (rasvjeta)')
+    const b = purchaseProfileBase('Kabel PP-Y / NYM-J 3×2,5 mm² (utičnice / monofazni)')
+    expect(a).toContain('1,5')
+    expect(b).toContain('2,5')
+    expect(a).not.toBe(b)
+    expect(
+      purchaseProfileBase('Cijev 80×80×2.0 mm — šipke 600 cm'),
+    ).toBe('cijev 80×80×2.0 mm')
+  })
+})
 
 describe('normalizeMaterialLine', () => {
   it('fixes NaN/Infinity/negatives', () => {
