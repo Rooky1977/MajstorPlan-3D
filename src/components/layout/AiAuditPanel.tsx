@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { hasEnvAiApiKeys } from '../../services/aiConfig'
 import { runAiProjectAudit } from '../../services/aiAuditClient'
 import {
   applyAuditFindings,
@@ -6,24 +7,32 @@ import {
 } from '../../services/applyAuditFindings'
 import {
   clearAiApiKeys,
-  loadAiApiKeys,
+  loadAiAutoAudit,
+  loadStoredAiApiKeys,
+  resolveAiApiKeys,
   saveAiApiKeys,
+  saveAiAutoAudit,
 } from '../../services/aiKeysStorage'
 import type { AuditReport } from '../../types/aiAudit'
 import { useProjectStore } from '../../store/projectStore'
+
+const AUTO_DEBOUNCE_MS = 1400
 
 export function AiAuditPanel() {
   const project = useProjectStore((s) => s.project)
   const result = useProjectStore((s) => s.result)
   const replaceProject = useProjectStore((s) => s.replaceProject)
 
-  const [geminiKey, setGeminiKey] = useState(() => loadAiApiKeys().geminiKey)
-  const [groqKey, setGroqKey] = useState(() => loadAiApiKeys().groqKey)
+  const [geminiKey, setGeminiKey] = useState(() => loadStoredAiApiKeys().geminiKey)
+  const [groqKey, setGroqKey] = useState(() => loadStoredAiApiKeys().groqKey)
+  const [autoAudit, setAutoAudit] = useState(() => loadAiAutoAudit())
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
   const [report, setReport] = useState<AuditReport | null>(null)
   const [selected, setSelected] = useState<Record<string, boolean>>({})
   const [appliedNotes, setAppliedNotes] = useState<string[]>([])
+  const runGen = useRef(0)
+  const envHint = hasEnvAiApiKeys()
 
   const selectedIds = useMemo(() => {
     const ids = new Set<string>()
@@ -37,13 +46,27 @@ export function AiAuditPanel() {
     saveAiApiKeys({ geminiKey: nextGemini, groqKey: nextGroq })
   }
 
-  async function onRun() {
-    persistKeys(geminiKey, groqKey)
+  async function runAudit(source: 'manual' | 'auto') {
+    const keys = resolveAiApiKeys()
+    if (!keys.geminiKey && !keys.groqKey) {
+      if (source === 'manual') {
+        setStatus(
+          'Nema API ključa. Ubaci VITE_GEMINI_API_KEY u .env.local ili unesi key ovdje.',
+        )
+      }
+      return
+    }
+    const gen = ++runGen.current
     setBusy(true)
-    setStatus('')
-    setAppliedNotes([])
+    if (source === 'manual') {
+      setStatus('')
+      setAppliedNotes([])
+    } else {
+      setStatus('Automatska AI provjera…')
+    }
     try {
       const out = await runAiProjectAudit(project, result)
+      if (gen !== runGen.current) return
       if (!out.ok) {
         setReport(null)
         setStatus(out.error)
@@ -55,16 +78,30 @@ export function AiAuditPanel() {
       setSelected(init)
       setStatus(
         out.report.findings.length
-          ? `Provjera (${out.report.provider}): ${out.report.findings.length} nalaza`
-          : `Provjera (${out.report.provider}): bez kritičnih nalaza`,
+          ? `${source === 'auto' ? 'Auto' : 'Provjera'} (${out.report.provider}): ${out.report.findings.length} nalaza — pregledaj pa Primijeni`
+          : `${source === 'auto' ? 'Auto' : 'Provjera'} (${out.report.provider}): bez kritičnih nalaza`,
       )
     } catch (e) {
+      if (gen !== runGen.current) return
       setReport(null)
       setStatus(e instanceof Error ? e.message : 'AI audit nije uspio')
     } finally {
-      setBusy(false)
+      if (gen === runGen.current) setBusy(false)
     }
   }
+
+  // Automatska provjera pri učitavanju / promjeni projekta (debounce), bez auto-Primijeni
+  useEffect(() => {
+    if (!autoAudit) return
+    const keys = resolveAiApiKeys()
+    if (!keys.geminiKey && !keys.groqKey) return
+    const t = window.setTimeout(() => {
+      void runAudit('auto')
+    }, AUTO_DEBOUNCE_MS)
+    return () => window.clearTimeout(t)
+    // Namjerno: updatedAt + moduleId + autoAudit — ne na svaki result tick
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- debounce na SSOT projekat
+  }, [project.updatedAt, project.moduleId, project.name, autoAudit])
 
   function onApply() {
     if (!report) return
@@ -77,7 +114,7 @@ export function AiAuditPanel() {
     setAppliedNotes(notes)
     setStatus(
       appliedFindingIds.length
-        ? `Primijenjeno ${appliedFindingIds.length} patch-eva · SSOT preračunat`
+        ? `Primijenjeno ${appliedFindingIds.length} patch-eva · SSOT preračunat (trase na nacrtu)`
         : notes.length
           ? 'Napomene sačuvane · nema parametarskih patch-eva'
           : 'Nema odabranih izmjena za primjenu',
@@ -88,7 +125,16 @@ export function AiAuditPanel() {
     clearAiApiKeys()
     setGeminiKey('')
     setGroqKey('')
-    setStatus('API ključevi obrisani s ovog uređaja')
+    setStatus(
+      envHint
+        ? 'UI ključevi obrisani — i dalje se koristi .env.local ako postoji'
+        : 'API ključevi obrisani s ovog uređaja',
+    )
+  }
+
+  function onToggleAuto(on: boolean) {
+    setAutoAudit(on)
+    saveAiAutoAudit(on)
   }
 
   return (
@@ -98,10 +144,18 @@ export function AiAuditPanel() {
         <span className="badge">Gemini · Groq rezervno</span>
       </div>
       <p className="ai-audit-lead">
-        AI traži greške, nedostajuće stavke i trase instalacija (JSON). Količine, otpad i cijene računa
-        lokalni kod (0 KM). Trase/oznake na nacrtu tek nakon „Primijeni odabrano”. Unesi svoj besplatni
-        API key.
+        Automatska provjera (debounce) pri učitavanju projekta. Matematika lokalno (0 KM). Trase i
+        patch tek nakon „Primijeni odabrano”. Ključevi: UI localStorage &gt; .env.local.
       </p>
+
+      <label className="ai-auto-toggle">
+        <input
+          type="checkbox"
+          checked={autoAudit}
+          onChange={(e) => onToggleAuto(e.target.checked)}
+        />
+        <span>Automatska AI provjera (pri učitavanju / promjeni projekta)</span>
+      </label>
 
       <div className="ai-audit-keys">
         <label className="ai-key-field">
@@ -110,7 +164,7 @@ export function AiAuditPanel() {
             type="password"
             autoComplete="off"
             value={geminiKey}
-            placeholder="AIza…"
+            placeholder={envHint ? 'prazno = VITE_GEMINI_API_KEY iz .env.local' : 'AIza…'}
             onChange={(e) => {
               setGeminiKey(e.target.value)
               persistKeys(e.target.value, groqKey)
@@ -123,7 +177,7 @@ export function AiAuditPanel() {
             type="password"
             autoComplete="off"
             value={groqKey}
-            placeholder="gsk_…"
+            placeholder={envHint ? 'prazno = VITE_GROQ_API_KEY iz .env.local' : 'gsk_…'}
             onChange={(e) => {
               setGroqKey(e.target.value)
               persistKeys(geminiKey, e.target.value)
@@ -141,11 +195,16 @@ export function AiAuditPanel() {
         <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer">
           console.groq.com/keys
         </a>
-        . Čuva se samo u localStorage ovog preglednika.
+        . Primjer: <code>.env.example</code> → kopiraj u <code>.env.local</code>.
       </p>
 
       <div className="btn-row">
-        <button type="button" className="btn accent" disabled={busy} onClick={() => void onRun()}>
+        <button
+          type="button"
+          className="btn accent"
+          disabled={busy}
+          onClick={() => void runAudit('manual')}
+        >
           {busy ? 'Provjera…' : 'Pokreni AI provjeru'}
         </button>
         <button
@@ -153,12 +212,12 @@ export function AiAuditPanel() {
           className="btn"
           disabled={!report || busy}
           onClick={onApply}
-          title="Primijeni odabrane patch-eve u SSOT pa preračunaj"
+          title="Primijeni odabrane patch-eve i trase u SSOT pa preračunaj"
         >
           Primijeni odabrano
         </button>
         <button type="button" className="btn ghost" onClick={onClearKeys}>
-          Obriši ključeve
+          Obriši UI ključeve
         </button>
       </div>
 

@@ -37,7 +37,7 @@ Agent je **glavni projektant i izvršni motor**: kad stigne projekat, nacrt, sli
   - **Ukupno** = `roundPurchase(exactTotal, cleanQty)` — ne `Math.ceil` na sitni otpad.
 - Specifikacija i krojna lista dijele iste dimenzije/jedinice iz aktivnog stanja projekta.
 - Bez AI poziva u runtime proračunu.
-- **AI projektantska provjera** (1A/2A): korisnikov Gemini key (+ Groq) u `localStorage`; `AI_AUDIT_SYSTEM` + checklista (voda/odvod/struja/ostalo, BiH najpovoljniji materijal); JSON nalazi; **Primijeni odabrano** → whitelist patch + `planOverlays` → `computeModuleResult`. Matematika/cijene **nikad** iz AI. Trase se crtaju tek nakon Primijeni.
+- **AI projektantska provjera** (1A/2A, 0 KM): ključevi `VITE_GEMINI_API_KEY` / `VITE_GROQ_API_KEY` iz `.env.local` (`aiConfig.ts`) + prioritet UI `localStorage`; auto-provjera s debounce pri učitavanju (isključivo JSON nalazi, Gemini→Groq); **Primijeni odabrano** → whitelist + `planOverlays` → `computeModuleResult`. Matematika/cijene **nikad** iz AI. Primjer: `.env.example`.
 - **Nacrt fit-to-box + trase**: `viewPaintSize` / `VIEW_FIT≈0,94` — veći tlocrt u okviru bez izlaska; `planOverlays` (HV/TV/odvod+pad/elektro + oznake) u CAD stilu.
 
 ## 2a. Plan rezanja šipki (1D FFD), kupovina, majstorska upozorenja

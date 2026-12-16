@@ -1415,10 +1415,29 @@ textarea {
   text-decoration: underline;
 }
 
+.ai-auto-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 0.86rem;
+  line-height: 1.4;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.ai-auto-toggle input {
+  margin-top: 2px;
+}
+
 .ai-audit-keys {
   display: grid;
   gap: 8px;
   margin-bottom: 10px;
+}
+
+.ai-audit-help code {
+  font-size: 0.8em;
 }
 
 .ai-key-field {

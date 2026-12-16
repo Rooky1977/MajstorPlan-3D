@@ -4,7 +4,7 @@
  */
 import type { AuditCategory, AuditFinding, AuditReport, AuditSeverity } from '../types/aiAudit'
 import type { ModuleResult, ProjectState } from '../types/project'
-import { loadAiApiKeys } from './aiKeysStorage'
+import { resolveAiApiKeys } from './aiKeysStorage'
 
 const SEVERITIES: AuditSeverity[] = ['error', 'warn', 'info']
 const CATEGORIES: AuditCategory[] = [
@@ -269,12 +269,12 @@ export async function runAiProjectAudit(
   project: ProjectState,
   result: ModuleResult,
 ): Promise<RunAiAuditResult> {
-  const keys = loadAiApiKeys()
+  const keys = resolveAiApiKeys()
   if (!keys.geminiKey && !keys.groqKey) {
     return {
       ok: false,
       error:
-        'Unesi besplatni Gemini API key (Google AI Studio). Opciono i Groq key kao rezervu.',
+        'Nema API ključa. Dodaj VITE_GEMINI_API_KEY u .env.local ili unesi key u UI (localStorage). Opciono VITE_GROQ_API_KEY / Groq.',
     }
   }
 
