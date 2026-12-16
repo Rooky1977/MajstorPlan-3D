@@ -226,15 +226,24 @@ describe('project plan builder', () => {
     )
   })
 
-  it('electrical plan has floor, wall heights and circuits', () => {
+  it('electrical plan has CAD floor symbols, wall heights and legend', () => {
     const project = baseProject({ moduleId: 'electrical', electrical: { ...DEFAULT_ELECTRICAL } })
     const plan = buildProjectPlan(project, computeModuleResult(project))
     expect(plan.views.map((v) => v.id)).toEqual(['elec-plan', 'elec-elev', 'elec-circuits'])
     expect(plan.catalogRows?.[0]?.[0]).toContain('MP-ELE')
+    const floor = plan.views.find((v) => v.id === 'elec-plan')!
+    expect(floor.title).toMatch(/CAD/i)
+    expect(floor.shapes.some((s) => s.id === 'elec-outer')).toBe(true)
+    expect(floor.shapes.some((s) => s.kind === 'text' && 'text' in s && /DNEVNI|ULAZ|KUHINJA|WC|RADNA/i.test(s.text))).toBe(
+      true,
+    )
+    expect(floor.shapes.some((s) => s.id.includes('dev-panel') || s.id === 'dev-panel-0')).toBe(true)
+    expect(floor.shapes.some((s) => s.id.includes('-x1'))).toBe(true)
     const elev = plan.views.find((v) => v.id === 'elec-elev')!
     expect(elev.shapes.some((s) => s.id === 'panel')).toBe(true)
     expect(elev.dimensions.find((d) => d.id === 'elec-sock')!.valueCm).toBe(30)
     expect(elev.dimensions.find((d) => d.id === 'elec-sw')!.valueCm).toBe(110)
+    expect(plan.views.find((v) => v.id === 'elec-circuits')!.title).toMatch(/Legenda/i)
   })
 
   it('all modules emit only non-empty SSOT dimensions', () => {

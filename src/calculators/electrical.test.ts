@@ -11,6 +11,7 @@ import {
   calcElectrical,
   detectElectricalIntent,
   resolveElectricalCircuits,
+  resolveElectricalFloorLayout,
 } from './electrical'
 import { computeModuleResult } from './index'
 import { buildMasterWarnings } from './masterWarnings'
@@ -46,6 +47,18 @@ describe('electrical', () => {
   it('detects electrical intent', () => {
     expect(detectElectricalIntent('elektroinstalacije FID i utičnice')).toBe(true)
     expect(detectElectricalIntent('kupatilo tuš')).toBe(false)
+  })
+
+  it('CAD apartment layout has rooms, GRO, lights and sockets', () => {
+    const layout = resolveElectricalFloorLayout(DEFAULT_ELECTRICAL)
+    expect(layout.mode).toBe('apartment')
+    expect(layout.rooms.some((r) => /DNEVNI/i.test(r.label))).toBe(true)
+    expect(layout.rooms.some((r) => /ULAZ/i.test(r.label))).toBe(true)
+    expect(layout.devices.some((d) => d.kind === 'panel')).toBe(true)
+    expect(layout.devices.some((d) => d.kind === 'light')).toBe(true)
+    expect(layout.devices.some((d) => d.kind === 'socket')).toBe(true)
+    expect(layout.devices.some((d) => d.kind === 'switch')).toBe(true)
+    expect(layout.devices.every((d) => d.catalogNo > 0)).toBe(true)
   })
 
   it('resolveElectricalCircuits groups lights/sockets/dedicated', () => {

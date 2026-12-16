@@ -40,6 +40,7 @@ export {
   detectElectricalIntent,
   electricalGeometry,
   resolveElectricalCircuits,
+  resolveElectricalFloorLayout,
 } from './electrical'
 export {
   applyDrywallDefaults,

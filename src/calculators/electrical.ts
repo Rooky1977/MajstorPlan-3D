@@ -448,9 +448,323 @@ function pQty(n: number, waste: number) {
   }
 }
 
+export type ElecDeviceKind =
+  | 'light'
+  | 'socket'
+  | 'socketMulti'
+  | 'socketIp44'
+  | 'switch'
+  | 'switchSeries'
+  | 'panel'
+  | 'dedicated'
+
+export type ElecWall = 'n' | 's' | 'e' | 'w'
+
+export interface ElecRoom {
+  id: string
+  label: string
+  xCm: number
+  yCm: number
+  wCm: number
+  hCm: number
+}
+
+export interface ElecDevice {
+  id: string
+  kind: ElecDeviceKind
+  xCm: number
+  yCm: number
+  wall?: ElecWall
+  catalogNo: number
+  label: string
+  roomId: string
+}
+
+export interface ElecOpening {
+  id: string
+  kind: 'door' | 'window'
+  xCm: number
+  yCm: number
+  wCm: number
+  wall: ElecWall
+  swing?: 1 | -1
+}
+
+export interface ElectricalFloorLayout {
+  mode: 'apartment' | 'single'
+  outerWCm: number
+  outerHCm: number
+  wallCm: number
+  rooms: ElecRoom[]
+  devices: ElecDevice[]
+  openings: ElecOpening[]
+  panelModules: number
+}
+
+function roomCenter(r: ElecRoom): { x: number; y: number } {
+  return { x: r.xCm + r.wCm / 2, y: r.yCm + r.hCm / 2 }
+}
+
+/** CAD tlocrt: stan (primjer) ili jedna prostorija — tačke bez trasa kablova. */
+export function resolveElectricalFloorLayout(p: ElectricalParams): ElectricalFloorLayout {
+  const circ = resolveElectricalCircuits(p)
+
+  if (p.scope === 'bathroom') {
+    return buildSingleRoomLayout(p, circ.panelModules, {
+      id: 'wc',
+      label: 'KUPATILO / WC',
+      wCm: Math.max(160, Math.round(Math.sqrt(Math.max(3, p.areaM2)) * 100)),
+      hCm: Math.max(
+        140,
+        Math.round((Math.max(3, p.areaM2) * 10000) / Math.max(160, Math.sqrt(p.areaM2) * 100)),
+      ),
+    })
+  }
+  if (p.scope === 'garage') {
+    return buildSingleRoomLayout(p, circ.panelModules, {
+      id: 'garage',
+      label: 'GARAŽA',
+      wCm: Math.max(300, Math.round(Math.sqrt(Math.max(12, p.areaM2)) * 110)),
+      hCm: Math.max(
+        400,
+        Math.round((Math.max(12, p.areaM2) * 10000) / Math.max(300, Math.sqrt(p.areaM2) * 110)),
+      ),
+    })
+  }
+  // Jedna prostorija samo za mali „room”; inače CAD stan kao na tehničkom primjeru
+  if (p.scope === 'room' && p.areaM2 < 25) {
+    return buildSingleRoomLayout(p, circ.panelModules, {
+      id: 'room',
+      label: 'PROSTORIJA',
+      wCm: Math.max(280, Math.round(Math.sqrt(Math.max(8, p.areaM2)) * 100)),
+      hCm: Math.max(
+        240,
+        Math.round((Math.max(8, p.areaM2) * 10000) / Math.max(280, Math.sqrt(p.areaM2) * 100)),
+      ),
+    })
+  }
+
+  // Stan — raspored kao na CAD primjeru (RADNA / DNEVNI / KUHINJA / WC / ULAZ)
+  const wallCm = 10
+  const rooms: ElecRoom[] = [
+    { id: 'radna', label: 'RADNA SOBA', xCm: 0, yCm: 0, wCm: 210, hCm: 230 },
+    { id: 'dnevni-top', label: '', xCm: 210, yCm: 0, wCm: 220, hCm: 230 },
+    { id: 'kuhinja', label: 'KUHINJA', xCm: 430, yCm: 0, wCm: 260, hCm: 260 },
+    { id: 'dnevni', label: 'DNEVNI BORAVAK', xCm: 0, yCm: 230, wCm: 430, hCm: 270 },
+    { id: 'wc', label: 'WC', xCm: 0, yCm: 500, wCm: 170, hCm: 140 },
+    { id: 'ulaz', label: 'ULAZ', xCm: 170, yCm: 500, wCm: 260, hCm: 140 },
+    { id: 'ostava', label: 'OSTAVA', xCm: 430, yCm: 260, wCm: 260, hCm: 380 },
+  ]
+  const outerWCm = 690
+  const outerHCm = 640
+  const openings: ElecOpening[] = [
+    { id: 'door-ulaz', kind: 'door', xCm: 220, yCm: 640, wCm: 90, wall: 's', swing: 1 },
+    { id: 'door-wc', kind: 'door', xCm: 170, yCm: 520, wCm: 70, wall: 'e', swing: -1 },
+    { id: 'door-radna', kind: 'door', xCm: 210, yCm: 160, wCm: 80, wall: 'e', swing: 1 },
+    { id: 'door-kuhinja', kind: 'door', xCm: 430, yCm: 180, wCm: 80, wall: 'w', swing: 1 },
+    { id: 'win-radna', kind: 'window', xCm: 40, yCm: 0, wCm: 120, wall: 'n' },
+    { id: 'win-dnevni', kind: 'window', xCm: 80, yCm: 500, wCm: 0, wall: 's' },
+    { id: 'win-dnevni-s', kind: 'window', xCm: 250, yCm: 500, wCm: 140, wall: 's' },
+    { id: 'win-kuhinja', kind: 'window', xCm: 480, yCm: 0, wCm: 140, wall: 'n' },
+  ].filter((o) => o.wCm > 0)
+
+  const devices: ElecDevice[] = []
+  let cat = 1
+  const push = (
+    kind: ElecDeviceKind,
+    xCm: number,
+    yCm: number,
+    label: string,
+    roomId: string,
+    wall?: ElecWall,
+  ) => {
+    devices.push({
+      id: `dev-${kind}-${devices.length}`,
+      kind,
+      xCm,
+      yCm,
+      wall,
+      catalogNo: cat++,
+      label,
+      roomId,
+    })
+  }
+
+  // GRO u ulazu
+  push('panel', 200, 560, `GRO ${circ.panelModules}`, 'ulaz', 'w')
+
+  const lightRooms = rooms.filter((r) => r.id !== 'dnevni-top' && r.id !== 'ostava')
+  const lightCount = Math.max(1, Math.round(p.lights))
+  for (let i = 0; i < lightCount; i++) {
+    const r = lightRooms[i % lightRooms.length]!
+    const c = roomCenter(r)
+    const ox = (i % 3) * 28 - 28
+    const oy = Math.floor(i / lightRooms.length) * 36
+    push('light', c.x + ox, Math.min(r.yCm + r.hCm - 40, c.y + oy), 'Rasvjeta', r.id)
+  }
+
+  const swSimple = Math.max(0, Math.round(p.switchesSimple))
+  const swSeries = Math.max(0, Math.round(p.switchesSeries))
+  const swAlt = Math.max(0, Math.round(p.switchesAlternating))
+  const switchSlots: Array<{ x: number; y: number; roomId: string; wall: ElecWall }> = [
+    { x: 300, y: 560, roomId: 'ulaz', wall: 'n' },
+    { x: 150, y: 540, roomId: 'wc', wall: 'e' },
+    { x: 200, y: 200, roomId: 'radna', wall: 'e' },
+    { x: 440, y: 200, roomId: 'kuhinja', wall: 'w' },
+    { x: 100, y: 280, roomId: 'dnevni', wall: 'n' },
+    { x: 380, y: 280, roomId: 'dnevni', wall: 'n' },
+  ]
+  let si = 0
+  for (let i = 0; i < swSimple; i++) {
+    const s = switchSlots[si++ % switchSlots.length]!
+    push('switch', s.x, s.y, 'Prekidač', s.roomId, s.wall)
+  }
+  for (let i = 0; i < swSeries; i++) {
+    const s = switchSlots[si++ % switchSlots.length]!
+    push('switchSeries', s.x + 14, s.y, 'Serijski prekidač', s.roomId, s.wall)
+  }
+  for (let i = 0; i < swAlt; i++) {
+    const s = switchSlots[si++ % switchSlots.length]!
+    push('switch', s.x + 8, s.y + 10, 'Naizmjenični', s.roomId, s.wall)
+  }
+
+  const sockN = Math.max(0, Math.round(p.socketsNormal))
+  const sockSlots: Array<{ x: number; y: number; roomId: string; wall: ElecWall }> = [
+    { x: 40, y: 100, roomId: 'radna', wall: 'w' },
+    { x: 40, y: 180, roomId: 'radna', wall: 'w' },
+    { x: 160, y: 40, roomId: 'radna', wall: 'n' },
+    { x: 40, y: 320, roomId: 'dnevni', wall: 'w' },
+    { x: 40, y: 400, roomId: 'dnevni', wall: 'w' },
+    { x: 200, y: 480, roomId: 'dnevni', wall: 's' },
+    { x: 320, y: 480, roomId: 'dnevni', wall: 's' },
+    { x: 400, y: 320, roomId: 'dnevni', wall: 'e' },
+    { x: 480, y: 80, roomId: 'kuhinja', wall: 'n' },
+    { x: 660, y: 120, roomId: 'kuhinja', wall: 'e' },
+    { x: 80, y: 560, roomId: 'wc', wall: 'w' },
+    { x: 300, y: 620, roomId: 'ulaz', wall: 's' },
+  ]
+  for (let i = 0; i < sockN; i++) {
+    const s = sockSlots[i % sockSlots.length]!
+    const row = Math.floor(i / sockSlots.length)
+    push('socket', s.x + row * 12, s.y + row * 8, 'Utičnica', s.roomId, s.wall)
+  }
+
+  const multi = Math.max(0, Math.round(p.socketsMulti))
+  for (let i = 0; i < multi; i++) {
+    const baseX = 500 + (i % 2) * 50
+    const baseY = 200 + Math.floor(i / 2) * 40
+    push('socketMulti', baseX, baseY, 'Višestruka utičnica', 'kuhinja', 'e')
+  }
+
+  const ip44 = Math.max(0, Math.round(p.socketsIp44))
+  for (let i = 0; i < ip44; i++) {
+    if (i % 2 === 0) push('socketIp44', 100 + i * 20, 580, 'IP44', 'wc', 's')
+    else push('socketIp44', 520 + i * 18, 240, 'IP44', 'kuhinja', 's')
+  }
+
+  const dedicated: Array<{ on: boolean; label: string; x: number; y: number; roomId: string }> = [
+    { on: p.boiler, label: 'Bojler', x: 120, y: 620, roomId: 'wc' },
+    { on: p.washingMachine, label: 'Veš mašina', x: 60, y: 600, roomId: 'wc' },
+    { on: p.oven, label: 'Pećnica', x: 560, y: 180, roomId: 'kuhinja' },
+    { on: p.induction3ph, label: 'Indukcija 3f', x: 600, y: 100, roomId: 'kuhinja' },
+    { on: p.acUnit, label: 'Klima', x: 380, y: 40, roomId: 'dnevni-top' },
+    { on: p.dryer, label: 'Sušilica', x: 140, y: 620, roomId: 'wc' },
+    { on: p.floorHeating, label: 'Podno grijanje', x: 250, y: 350, roomId: 'dnevni' },
+  ]
+  for (const d of dedicated) {
+    if (!d.on) continue
+    push('dedicated', d.x, d.y, d.label, d.roomId, 'e')
+  }
+
+  return {
+    mode: 'apartment',
+    outerWCm,
+    outerHCm,
+    wallCm,
+    rooms,
+    devices,
+    openings,
+    panelModules: circ.panelModules,
+  }
+}
+
+function buildSingleRoomLayout(
+  p: ElectricalParams,
+  panelModules: number,
+  room: { id: string; label: string; wCm: number; hCm: number },
+): ElectricalFloorLayout {
+  const wallCm = 10
+  const rooms: ElecRoom[] = [{ id: room.id, label: room.label, xCm: 0, yCm: 0, wCm: room.wCm, hCm: room.hCm }]
+  const devices: ElecDevice[] = []
+  let cat = 1
+  const push = (
+    kind: ElecDeviceKind,
+    xCm: number,
+    yCm: number,
+    label: string,
+    wall?: ElecWall,
+  ) => {
+    devices.push({
+      id: `dev-${kind}-${devices.length}`,
+      kind,
+      xCm,
+      yCm,
+      wall,
+      catalogNo: cat++,
+      label,
+      roomId: room.id,
+    })
+  }
+
+  push('panel', 18, room.hCm - 40, `GRO ${panelModules}`, 'w')
+  const lights = Math.max(1, Math.round(p.lights))
+  for (let i = 0; i < lights; i++) {
+    push('light', room.wCm * (0.35 + (i % 3) * 0.2), room.hCm * (0.35 + Math.floor(i / 3) * 0.2), 'Rasvjeta')
+  }
+  const sw = Math.max(0, Math.round(p.switchesSimple + p.switchesSeries + p.switchesAlternating))
+  for (let i = 0; i < sw; i++) {
+    const series = i < p.switchesSeries
+    push(series ? 'switchSeries' : 'switch', 30 + i * 28, room.hCm - 25, series ? 'Serijski' : 'Prekidač', 's')
+  }
+  const socks = Math.max(0, Math.round(p.socketsNormal))
+  for (let i = 0; i < socks; i++) {
+    push('socket', 50 + i * Math.max(36, (room.wCm - 80) / Math.max(1, socks)), room.hCm - 14, 'Utičnica', 's')
+  }
+  for (let i = 0; i < Math.round(p.socketsMulti); i++) {
+    push('socketMulti', room.wCm - 50, 60 + i * 40, 'Višestruka', 'e')
+  }
+  for (let i = 0; i < Math.round(p.socketsIp44); i++) {
+    push('socketIp44', 40 + i * 40, 40, 'IP44', 'n')
+  }
+  if (p.boiler) push('dedicated', room.wCm - 40, 80, 'Bojler', 'e')
+  if (p.washingMachine) push('dedicated', room.wCm - 40, 130, 'Veš mašina', 'e')
+
+  return {
+    mode: 'single',
+    outerWCm: room.wCm + wallCm * 2,
+    outerHCm: room.hCm + wallCm * 2,
+    wallCm,
+    rooms,
+    devices,
+    openings: [
+      {
+        id: 'door-main',
+        kind: 'door',
+        xCm: Math.max(20, room.wCm * 0.15),
+        yCm: room.hCm,
+        wCm: 80,
+        wall: 's',
+        swing: 1,
+      },
+    ],
+    panelModules,
+  }
+}
+
 export function electricalGeometry(p: ElectricalParams) {
   const plan = resolveElectricalCircuits(p)
-  const wallW = Math.max(3, Math.sqrt(Math.max(4, p.areaM2)))
+  const layout = resolveElectricalFloorLayout(p)
+  const wallW = Math.max(3, layout.outerWCm / 100)
   return {
     areaM2: p.areaM2,
     wallWidthM: wallW,
@@ -465,5 +779,6 @@ export function electricalGeometry(p: ElectricalParams) {
     socketHeightCm: 30,
     switchHeightCm: 110,
     counterHeightCm: 112,
+    layout,
   }
 }

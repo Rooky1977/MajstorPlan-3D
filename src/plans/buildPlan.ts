@@ -1,7 +1,13 @@
 import { moduleLabel, pipeLabel, roundTo } from '../calculators'
 import { bathroomGeometry, resolveBathroomLayout } from '../calculators/bathroom'
 import { drywallCdCount } from '../calculators/drywall'
-import { electricalGeometry, resolveElectricalCircuits } from '../calculators/electrical'
+import {
+  electricalGeometry,
+  resolveElectricalCircuits,
+  resolveElectricalFloorLayout,
+  type ElecDevice,
+  type ElecWall,
+} from '../calculators/electrical'
 import { resolveFireplaceLayout } from '../calculators/fireplace'
 import {
   concreteVolumeM3,
@@ -2408,124 +2414,395 @@ function buildBathroomPlan(state: ProjectState, _result: ModuleResult): PlanView
   return [floorPlan, elevation, mep]
 }
 
+function elecSymLight(id: string, cx: number, cy: number, no: number, ink: string): PlanShape[] {
+  const r = 9
+  return [
+    { kind: 'circle', id: `${id}-c`, cx, cy, r, fill: '#ffffff', stroke: ink, strokeWidth: 1.3 },
+    {
+      kind: 'line',
+      id: `${id}-x1`,
+      x1: cx - r * 0.55,
+      y1: cy - r * 0.55,
+      x2: cx + r * 0.55,
+      y2: cy + r * 0.55,
+      stroke: ink,
+      strokeWidth: 1.2,
+    },
+    {
+      kind: 'line',
+      id: `${id}-x2`,
+      x1: cx - r * 0.55,
+      y1: cy + r * 0.55,
+      x2: cx + r * 0.55,
+      y2: cy - r * 0.55,
+      stroke: ink,
+      strokeWidth: 1.2,
+    },
+    { kind: 'text', id: `${id}-n`, x: cx, y: cy + r + 12, text: String(no), size: 10, anchor: 'middle' },
+  ]
+}
+
+function elecSymSocket(
+  id: string,
+  x: number,
+  y: number,
+  wall: ElecWall,
+  no: number,
+  ink: string,
+  multi = false,
+  ip44 = false,
+): PlanShape[] {
+  const r = 7
+  const shapes: PlanShape[] = []
+  const count = multi ? 3 : 1
+  for (let i = 0; i < count; i++) {
+    let cx = x
+    let cy = y
+    if (wall === 'n' || wall === 's') cx = x + i * 16
+    else cy = y + i * 16
+    const sid = `${id}-${i}`
+    shapes.push({
+      kind: 'circle',
+      id: `${sid}-c`,
+      cx,
+      cy,
+      r,
+      fill: '#ffffff',
+      stroke: ink,
+      strokeWidth: ip44 ? 1.6 : 1.2,
+    })
+    // „U” prongs — dvije kratke crte prema unutra prostorije
+    if (wall === 's') {
+      shapes.push(
+        { kind: 'line', id: `${sid}-p1`, x1: cx - 2.5, y1: cy, x2: cx - 2.5, y2: cy - 5, stroke: ink, strokeWidth: 1.2 },
+        { kind: 'line', id: `${sid}-p2`, x1: cx + 2.5, y1: cy, x2: cx + 2.5, y2: cy - 5, stroke: ink, strokeWidth: 1.2 },
+      )
+    } else if (wall === 'n') {
+      shapes.push(
+        { kind: 'line', id: `${sid}-p1`, x1: cx - 2.5, y1: cy, x2: cx - 2.5, y2: cy + 5, stroke: ink, strokeWidth: 1.2 },
+        { kind: 'line', id: `${sid}-p2`, x1: cx + 2.5, y1: cy, x2: cx + 2.5, y2: cy + 5, stroke: ink, strokeWidth: 1.2 },
+      )
+    } else if (wall === 'w') {
+      shapes.push(
+        { kind: 'line', id: `${sid}-p1`, x1: cx, y1: cy - 2.5, x2: cx + 5, y2: cy - 2.5, stroke: ink, strokeWidth: 1.2 },
+        { kind: 'line', id: `${sid}-p2`, x1: cx, y1: cy + 2.5, x2: cx + 5, y2: cy + 2.5, stroke: ink, strokeWidth: 1.2 },
+      )
+    } else {
+      shapes.push(
+        { kind: 'line', id: `${sid}-p1`, x1: cx, y1: cy - 2.5, x2: cx - 5, y2: cy - 2.5, stroke: ink, strokeWidth: 1.2 },
+        { kind: 'line', id: `${sid}-p2`, x1: cx, y1: cy + 2.5, x2: cx - 5, y2: cy + 2.5, stroke: ink, strokeWidth: 1.2 },
+      )
+    }
+  }
+  shapes.push({
+    kind: 'text',
+    id: `${id}-n`,
+    x: wall === 'e' || wall === 'w' ? x : x + (count - 1) * 8,
+    y: wall === 'n' ? y - 12 : y + 14,
+    text: String(no),
+    size: 10,
+    anchor: 'middle',
+  })
+  return shapes
+}
+
+function elecSymSwitch(
+  id: string,
+  x: number,
+  y: number,
+  wall: ElecWall,
+  no: number,
+  ink: string,
+  series = false,
+): PlanShape[] {
+  const shapes: PlanShape[] = []
+  const drawOne = (ox: number, oy: number, sid: string) => {
+    let x2 = ox
+    let y2 = oy
+    if (wall === 's') {
+      x2 = ox + 14
+      y2 = oy - 16
+    } else if (wall === 'n') {
+      x2 = ox + 14
+      y2 = oy + 16
+    } else if (wall === 'w') {
+      x2 = ox + 16
+      y2 = oy - 14
+    } else {
+      x2 = ox - 16
+      y2 = oy - 14
+    }
+    shapes.push({
+      kind: 'line',
+      id: `${sid}-stem`,
+      x1: ox,
+      y1: oy,
+      x2,
+      y2,
+      stroke: ink,
+      strokeWidth: 1.25,
+    })
+    // kukica
+    shapes.push({
+      kind: 'line',
+      id: `${sid}-hook`,
+      x1: x2,
+      y1: y2,
+      x2: x2 + (wall === 'e' ? -4 : 4),
+      y2: y2 + (wall === 'n' ? 4 : -4),
+      stroke: ink,
+      strokeWidth: 1.25,
+    })
+  }
+  drawOne(x, y, `${id}-a`)
+  if (series) drawOne(x + (wall === 'n' || wall === 's' ? 8 : 0), y + (wall === 'e' || wall === 'w' ? 8 : 0), `${id}-b`)
+  shapes.push({
+    kind: 'text',
+    id: `${id}-n`,
+    x: x + 6,
+    y: y + (wall === 'n' ? 22 : -10),
+    text: String(no),
+    size: 10,
+    anchor: 'middle',
+  })
+  return shapes
+}
+
+function elecSymPanel(id: string, x: number, y: number, label: string, ink: string): PlanShape[] {
+  return [
+    {
+      kind: 'rect',
+      id,
+      x: x - 14,
+      y: y - 18,
+      w: 28,
+      h: 36,
+      fill: '#111111',
+      stroke: ink,
+      strokeWidth: 1.2,
+    },
+    { kind: 'text', id: `${id}-t`, x: x + 22, y: y - 2, text: 'GRO', size: 11, anchor: 'start' },
+    { kind: 'text', id: `${id}-n`, x: x + 22, y: y + 14, text: label, size: 9, anchor: 'start' },
+  ]
+}
+
+function elecSymDedicated(id: string, x: number, y: number, no: number, ink: string): PlanShape[] {
+  const s = 12
+  return [
+    {
+      kind: 'rect',
+      id: `${id}-box`,
+      x: x - s / 2,
+      y: y - s / 2,
+      w: s,
+      h: s,
+      fill: '#ffffff',
+      stroke: ink,
+      strokeWidth: 1.3,
+    },
+    {
+      kind: 'circle',
+      id: `${id}-g`,
+      cx: x,
+      cy: y,
+      r: 3.5,
+      fill: '#ffffff',
+      stroke: ink,
+      strokeWidth: 1.1,
+    },
+    {
+      kind: 'line',
+      id: `${id}-g1`,
+      x1: x,
+      y1: y - 5,
+      x2: x,
+      y2: y + 5,
+      stroke: ink,
+      strokeWidth: 1,
+    },
+    { kind: 'text', id: `${id}-n`, x, y: y + 16, text: String(no), size: 10, anchor: 'middle' },
+  ]
+}
+
+function pushElecDevice(shapes: PlanShape[], d: ElecDevice, ox: number, oy: number, ink: string) {
+  const x = ox + d.xCm
+  const y = oy + d.yCm
+  const wall = d.wall ?? 's'
+  if (d.kind === 'light') shapes.push(...elecSymLight(d.id, x, y, d.catalogNo, ink))
+  else if (d.kind === 'socket') shapes.push(...elecSymSocket(d.id, x, y, wall, d.catalogNo, ink))
+  else if (d.kind === 'socketMulti') shapes.push(...elecSymSocket(d.id, x, y, wall, d.catalogNo, ink, true))
+  else if (d.kind === 'socketIp44') shapes.push(...elecSymSocket(d.id, x, y, wall, d.catalogNo, ink, false, true))
+  else if (d.kind === 'switch') shapes.push(...elecSymSwitch(d.id, x, y, wall, d.catalogNo, ink))
+  else if (d.kind === 'switchSeries') shapes.push(...elecSymSwitch(d.id, x, y, wall, d.catalogNo, ink, true))
+  else if (d.kind === 'panel') shapes.push(...elecSymPanel(d.id, x, y, d.label, ink))
+  else if (d.kind === 'dedicated') shapes.push(...elecSymDedicated(d.id, x, y, d.catalogNo, ink))
+}
+
 function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanView[] {
   const geo = electricalGeometry(state.electrical)
   const plan = resolveElectricalCircuits(state.electrical)
-  const wallW = geo.wallWidthM * 100
+  const layout = resolveElectricalFloorLayout(state.electrical)
+  const wallW = Math.max(280, geo.wallWidthM * 100)
   const wallH = geo.wallHeightM * 100
   const ink = INK
-  const PAD = 36
+  const PAD = 40
+  const WT = layout.wallCm
+  const OX = PAD + WT
+  const OY = PAD + WT
+  const innerW = layout.outerWCm - WT * 2
+  const innerH = layout.outerHCm - WT * 2
 
-  // 1 — Tlocrt / razvod prostorije
-  const roomL = Math.max(180, Math.round(Math.sqrt(Math.max(4, geo.areaM2)) * 100))
-  const roomW = Math.max(140, Math.round((geo.areaM2 * 10000) / roomL))
   const floorShapes: PlanShape[] = [
+    // Dvostruki obrub zida (CAD)
     {
       kind: 'rect',
-      id: 'elec-room',
+      id: 'elec-outer',
       x: PAD,
       y: PAD,
-      w: roomL,
-      h: roomW,
+      w: layout.outerWCm,
+      h: layout.outerHCm,
       fill: '#ffffff',
       stroke: ink,
-      strokeWidth: 2,
-      label: `Prostor · ${state.electrical.scope}`,
+      strokeWidth: 2.2,
     },
     {
       kind: 'rect',
-      id: 'floor-panel',
-      x: PAD + 8,
-      y: PAD + 8,
-      w: 28,
-      h: 22,
-      fill: FILL_POST,
+      id: 'elec-inner',
+      x: OX,
+      y: OY,
+      w: innerW,
+      h: innerH,
+      fill: '#ffffff',
       stroke: ink,
-      label: `Ormar ${plan.panelModules}`,
+      strokeWidth: 1.2,
     },
   ]
-  const sockN = Math.min(8, Math.max(1, geo.socketsNormal))
-  for (let i = 0; i < sockN; i++) {
-    const x = PAD + 50 + i * Math.max(32, (roomL - 80) / sockN)
+
+  // Pregradni zidovi između prostorija
+  const seenLabels = new Set<string>()
+  for (const r of layout.rooms) {
     floorShapes.push({
       kind: 'rect',
-      id: `floor-sock-${i}`,
-      x,
-      y: PAD + roomW - 18,
-      w: 14,
-      h: 10,
-      fill: FILL_INNER,
+      id: `room-${r.id}`,
+      x: OX + r.xCm,
+      y: OY + r.yCm,
+      w: r.wCm,
+      h: r.hCm,
+      fill: '#ffffff',
       stroke: ink,
-      label: i === 0 ? 'Utičnica' : undefined,
+      strokeWidth: 1.35,
     })
+    if (r.label && !seenLabels.has(r.label)) {
+      seenLabels.add(r.label)
+      floorShapes.push({
+        kind: 'text',
+        id: `room-label-${r.id}`,
+        x: OX + r.xCm + r.wCm / 2,
+        y: OY + r.yCm + r.hCm / 2,
+        text: r.label,
+        size: 11,
+        anchor: 'middle',
+      })
+    }
   }
-  const ipN = Math.min(4, Math.max(0, geo.socketsIp44))
-  for (let i = 0; i < ipN; i++) {
-    floorShapes.push({
-      kind: 'rect',
-      id: `floor-ip-${i}`,
-      x: PAD + 40 + i * 36,
-      y: PAD + roomW / 2 - 6,
-      w: 14,
-      h: 12,
-      fill: FILL_SLAT,
-      stroke: ink,
-      label: i === 0 ? 'IP44' : undefined,
-    })
+
+  // Vrata (luk) i prozori
+  for (const op of layout.openings) {
+    const x = OX + op.xCm
+    const y = OY + op.yCm
+    if (op.kind === 'window') {
+      floorShapes.push({
+        kind: 'rect',
+        id: op.id,
+        x,
+        y: op.wall === 'n' ? PAD + 1 : op.wall === 's' ? PAD + layout.outerHCm - WT + 1 : y - 4,
+        w: op.wall === 'n' || op.wall === 's' ? op.wCm : WT - 2,
+        h: op.wall === 'e' || op.wall === 'w' ? op.wCm : WT - 2,
+        fill: '#e8eef5',
+        stroke: ink,
+        strokeWidth: 1,
+      })
+      continue
+    }
+    // Vrata — prag + luk
+    if (op.wall === 's') {
+      floorShapes.push({
+        kind: 'line',
+        id: `${op.id}-th`,
+        x1: x,
+        y1: y,
+        x2: x + op.wCm,
+        y2: y,
+        stroke: ink,
+        strokeWidth: 1.4,
+      })
+      const swing = arcPoints(x, y, op.wCm, -90, 0, 12)
+      for (let i = 0; i < swing.length - 1; i++) {
+        floorShapes.push({
+          kind: 'line',
+          id: `${op.id}-arc-${i}`,
+          x1: swing[i].x,
+          y1: swing[i].y,
+          x2: swing[i + 1].x,
+          y2: swing[i + 1].y,
+          stroke: ink,
+          strokeWidth: 0.85,
+          dash: '3 2',
+        })
+      }
+      floorShapes.push({
+        kind: 'line',
+        id: `${op.id}-leaf`,
+        x1: x,
+        y1: y,
+        x2: x,
+        y2: y - op.wCm,
+        stroke: ink,
+        strokeWidth: 1.5,
+      })
+    } else if (op.wall === 'e' || op.wall === 'w') {
+      floorShapes.push({
+        kind: 'line',
+        id: `${op.id}-th`,
+        x1: x,
+        y1: y,
+        x2: x,
+        y2: y + op.wCm,
+        stroke: ink,
+        strokeWidth: 1.4,
+      })
+      const dir = op.wall === 'e' ? -1 : 1
+      floorShapes.push({
+        kind: 'line',
+        id: `${op.id}-leaf`,
+        x1: x,
+        y1: y,
+        x2: x + dir * op.wCm,
+        y2: y,
+        stroke: ink,
+        strokeWidth: 1.5,
+      })
+    }
   }
-  const lightN = Math.min(4, Math.max(1, geo.lights))
-  for (let i = 0; i < lightN; i++) {
-    const cx = PAD + roomL * (0.25 + i * 0.2)
-    const cy = PAD + roomW * 0.35
-    floorShapes.push({
-      kind: 'circle',
-      id: `floor-light-${i}`,
-      cx,
-      cy,
-      r: 7,
-      fill: FILL_INNER,
-      stroke: ink,
-    })
+
+  for (const d of layout.devices) {
+    pushElecDevice(floorShapes, d, OX, OY, ink)
   }
-  const dedicated = plan.circuits.filter((c) => c.dedicated)
-  dedicated.forEach((c, i) => {
-    floorShapes.push({
-      kind: 'rect',
-      id: `floor-ded-${c.id}`,
-      x: PAD + roomL - 55,
-      y: PAD + 20 + i * 28,
-      w: 42,
-      h: 20,
-      fill: FILL_SLAT,
-      stroke: ink,
-      label: c.label,
-    })
-  })
-  floorShapes.push({
-    kind: 'line',
-    id: 'floor-route',
-    x1: PAD + 22,
-    y1: PAD + 19,
-    x2: PAD + roomL - 20,
-    y2: PAD + 19,
-    stroke: ink,
-    strokeWidth: 1,
-    dash: '5 3',
-  })
 
   const floorPlan: PlanView = {
     id: 'elec-plan',
-    title: '1 — Tlocrt razvoda',
-    contentWidthCm: PAD + roomL + 56,
-    contentHeightCm: PAD + roomW + 56,
+    title: '1 — Tlocrt elektroinstalacije (CAD)',
+    contentWidthCm: PAD + layout.outerWCm + 72,
+    contentHeightCm: PAD + layout.outerHCm + 56,
     shapes: floorShapes,
     dimensions: onlyValidDims(
-      dimH('elec-plan-l', PAD, PAD + roomL, PAD, -36, roundTo(roomL), 'Dužina'),
-      dimV('elec-plan-w', PAD, PAD + roomW, PAD, -36, roundTo(roomW), 'Širina'),
-      dimH('elec-panel-w', PAD + 8, PAD + 36, PAD, -54, 28, 'Ormar'),
+      dimH('elec-plan-l', PAD, PAD + layout.outerWCm, PAD, -36, roundTo(layout.outerWCm), 'Dužina'),
+      dimV('elec-plan-w', PAD, PAD + layout.outerHCm, PAD, -36, roundTo(layout.outerHCm), 'Širina'),
+      dimH('elec-plan-inner', OX, OX + innerW, PAD, -58, roundTo(innerW), 'Unutra'),
     ),
   }
 
+  // 2 — Zid s visinama (CAD simboli)
   const shapes: PlanShape[] = [
     {
       kind: 'rect',
@@ -2541,90 +2818,32 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
     },
   ]
 
-  shapes.push({
-    kind: 'rect',
-    id: 'panel',
-    x: PAD + 8,
-    y: PAD + wallH - 55,
-    w: 35,
-    h: 45,
-    fill: FILL_POST,
-    stroke: ink,
-    strokeWidth: 1.5,
-    label: `Ormar ${plan.panelModules}`,
-  })
+  shapes.push(...elecSymPanel('panel', PAD + 30, PAD + wallH - 70, `GRO ${plan.panelModules}`, ink))
 
+  const sockN = Math.min(8, Math.max(1, geo.socketsNormal))
   for (let i = 0; i < sockN; i++) {
-    const x = PAD + 50 + i * Math.max(28, (wallW - 80) / sockN)
-    shapes.push({
-      kind: 'rect',
-      id: `sock-${i}`,
-      x,
-      y: PAD + geo.socketHeightCm - 4,
-      w: 12,
-      h: 8,
-      fill: FILL_INNER,
-      stroke: ink,
-      strokeWidth: 1,
-      label: i === 0 ? 'Utičnica' : undefined,
-    })
+    const x = PAD + 70 + i * Math.max(28, (wallW - 100) / sockN)
+    shapes.push(...elecSymSocket(`sock-${i}`, x, PAD + geo.socketHeightCm, 's', i + 1, ink))
   }
 
+  const ipN = Math.min(4, Math.max(0, geo.socketsIp44))
   for (let i = 0; i < ipN; i++) {
-    const x = PAD + 60 + i * 40
-    shapes.push({
-      kind: 'rect',
-      id: `ip44-${i}`,
-      x,
-      y: PAD + geo.counterHeightCm - 4,
-      w: 14,
-      h: 10,
-      fill: FILL_SLAT,
-      stroke: ink,
-      strokeWidth: 1.2,
-      label: i === 0 ? 'IP44' : undefined,
-    })
+    const x = PAD + 80 + i * 40
+    shapes.push(...elecSymSocket(`ip44-${i}`, x, PAD + geo.counterHeightCm, 's', 20 + i, ink, false, true))
   }
 
   const swN = Math.min(4, Math.max(1, geo.switches))
   for (let i = 0; i < swN; i++) {
-    const x = PAD + 40 + i * 35
-    shapes.push({
-      kind: 'rect',
-      id: `sw-${i}`,
-      x,
-      y: PAD + geo.switchHeightCm - 4,
-      w: 10,
-      h: 8,
-      fill: FILL_INNER,
-      stroke: ink,
-      strokeWidth: 1,
-      label: i === 0 ? 'Prekidač' : undefined,
-    })
+    const x = PAD + 50 + i * 40
+    shapes.push(...elecSymSwitch(`sw-${i}`, x, PAD + geo.switchHeightCm, 's', 30 + i, ink, i < state.electrical.switchesSeries))
   }
 
-  shapes.push({
-    kind: 'line',
-    id: 'route-main',
-    x1: PAD + 25,
-    y1: PAD + wallH - 30,
-    x2: PAD + wallW - 20,
-    y2: PAD + wallH - 30,
-    stroke: ink,
-    strokeWidth: 1,
-    dash: '5 3',
-  })
-  shapes.push({
-    kind: 'line',
-    id: 'route-down',
-    x1: PAD + wallW * 0.4,
-    y1: PAD + wallH - 30,
-    x2: PAD + wallW * 0.4,
-    y2: PAD + geo.socketHeightCm,
-    stroke: ink,
-    strokeWidth: 1,
-    dash: '5 3',
-  })
+  // Plafon — rasvjeta
+  const lightN = Math.min(5, Math.max(1, geo.lights))
+  for (let i = 0; i < lightN; i++) {
+    const x = PAD + wallW * (0.25 + i * 0.15)
+    shapes.push(...elecSymLight(`elev-light-${i}`, x, PAD + wallH - 18, 40 + i, ink))
+  }
 
   const elev: PlanView = {
     id: 'elec-elev',
@@ -2649,28 +2868,52 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
     ),
   }
 
-  const circH = Math.max(80, plan.circuits.length * 22 + 30)
+  // 3 — Legenda brojeva + krugovi
+  const legendRows = layout.devices.length
+  const circH = Math.max(120, legendRows * 16 + plan.circuits.length * 22 + 50)
   const circShapes: PlanShape[] = [
     {
       kind: 'rect',
       id: 'circ-frame',
       x: 0,
       y: 0,
-      w: 240,
+      w: 320,
       h: circH,
       fill: '#ffffff',
       stroke: ink,
       strokeWidth: 1.5,
-      label: 'Krugovi',
     },
+    { kind: 'text', id: 'circ-title', x: 12, y: 16, text: 'LEGENDA TAČAKA', size: 11, anchor: 'start' },
   ]
+  layout.devices.slice(0, 24).forEach((d, i) => {
+    const y = 32 + i * 15
+    circShapes.push({
+      kind: 'text',
+      id: `leg-${d.id}`,
+      x: 12,
+      y,
+      text: `${d.catalogNo}  ·  ${d.label}${d.kind === 'panel' ? '' : ` (${d.kind})`}`,
+      size: 9,
+      anchor: 'start',
+    })
+  })
+  const circStart = 40 + Math.min(24, layout.devices.length) * 15
+  circShapes.push({
+    kind: 'text',
+    id: 'circ-title-2',
+    x: 12,
+    y: circStart,
+    text: 'KRUGOVI',
+    size: 11,
+    anchor: 'start',
+  })
   plan.circuits.forEach((c, i) => {
     circShapes.push({
       kind: 'rect',
       id: `circ-${c.id}`,
       x: 10,
-      y: 20 + i * 22,
-      w: 220,
+      y: circStart + 10 + i * 22,
+      w: 300,
       h: 18,
       fill: FILL_INNER,
       stroke: ink,
@@ -2681,12 +2924,12 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
 
   const circView: PlanView = {
     id: 'elec-circuits',
-    title: '3 — Pregled krugova',
-    contentWidthCm: 240,
+    title: '3 — Legenda i krugovi',
+    contentWidthCm: 320,
     contentHeightCm: circH,
     shapes: circShapes,
     dimensions: onlyValidDims(
-      dimH('circ-w', 0, 240, 0, -28, 240, 'Širina sheme'),
+      dimH('circ-w', 0, 320, 0, -28, 320, 'Širina sheme'),
       dimV('circ-h', 0, circH, 0, -28, roundTo(circH), 'Visina sheme'),
     ),
   }
