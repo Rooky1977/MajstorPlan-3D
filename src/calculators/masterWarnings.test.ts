@@ -42,7 +42,7 @@ describe('buildMasterWarnings', () => {
           ...DEFAULT_GATE_FENCE,
           ...DEFAULT_SLIDING_GATE,
           mode: 'sliding',
-          stripDepthCm: 30,
+          stripDepthCm: 25,
           postEmbedDepthCm: 40,
         },
       }),

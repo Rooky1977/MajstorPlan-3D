@@ -21,6 +21,15 @@ export const FIRE_MORTAR_BAGS_PER_M3 = 70
 /** Okvirna potrošnja cementa za ručno miješanje (kg/m³). */
 export const CEMENT_KG_PER_M3 = 280
 
+/**
+ * Iznad ovog volumena napomena stavlja ručno miješanje (cement+agregat) na prvo mjesto;
+ * ispod — gotove vreće betona 25 kg.
+ */
+export const CONCRETE_HAND_MIX_THRESHOLD_M3 = 0.4
+
+/** Okvirna masa agregata (šljunak+pijesak) po 1 m³ betona (t). */
+export const AGGREGATE_T_PER_M3 = 1.55
+
 /** @deprecated koristi CONCRETE_BAGS_PER_M3 — zadržano radi starih importa. */
 export const READY_MIX_BAG_KG = BAG_KG
 /** @deprecated */
@@ -39,6 +48,10 @@ export interface ConcreteBagEstimate {
   readyMixBags25: number
   cementBags25: number
   cementBags50: number
+  /** Agregat (t) za ručno miješanje. */
+  aggregateT: number
+  /** true = volumen > 0,40 m³ → prioritet cement+agregat. */
+  preferHandMix: boolean
 }
 
 export interface MortarBagEstimate {
@@ -51,6 +64,10 @@ function safeVolume(totalM3: number): number {
   return Math.max(0, Number.isFinite(totalM3) ? totalM3 : 0)
 }
 
+function fmtComma(n: number, digits: number): string {
+  return roundTo(n, digits).toFixed(digits).replace('.', ',')
+}
+
 /**
  * Orijentacioni preračun betona (Ukupno m³) u vreće 25 kg (~50 / m³).
  * Nije nabavni red — samo napomena uz postojeću m³ stavku.
@@ -61,20 +78,32 @@ export function estimateConcreteBags(totalM3: number): ConcreteBagEstimate {
   const cementKg = volumeM3 * CEMENT_KG_PER_M3
   const cementBags25 = volumeM3 > 0 ? Math.max(1, Math.round(cementKg / 25)) : 0
   const cementBags50 = volumeM3 > 0 ? Math.max(1, Math.round(cementKg / 50)) : 0
-  return { volumeM3, readyMixBags25, cementBags25, cementBags50 }
+  const aggregateT = volumeM3 > 0 ? roundTo(volumeM3 * AGGREGATE_T_PER_M3, 2) : 0
+  const preferHandMix = volumeM3 > CONCRETE_HAND_MIX_THRESHOLD_M3
+  return {
+    volumeM3,
+    readyMixBags25,
+    cementBags25,
+    cementBags50,
+    aggregateT,
+    preferHandMix,
+  }
 }
 
 /**
- * Napomena: `≈ N vreća (25 kg)` + cement za ručno miješanje.
+ * Napomena nabavke betona (jedan red m³ — bez drugog reda vreća):
+ * - > 0,40 m³: cement+agregat prvo, gotove vreće kao alternativa
+ * - ≤ 0,40 m³: gotove vreće 25 kg prvo
  */
 export function concreteBagsNote(totalM3: number): string {
   const e = estimateConcreteBags(totalM3)
   if (!(e.volumeM3 > 0)) return ''
-  return [
-    `≈ ${e.readyMixBags25} vreća (${BAG_KG} kg)`,
-    `cement (ručno miješanje) ≈ ${e.cementBags25}×25 kg / ${e.cementBags50}×50 kg`,
-    `(okvirno za ${roundTo(e.volumeM3, 3)} m³)`,
-  ].join(' · ')
+  const hand = `≈ ${e.cementBags25} vreća cementa (${BAG_KG} kg) + ~${fmtComma(e.aggregateT, 2)} t agregata`
+  const ready = `≈ ${e.readyMixBags25} gotove vreće betona od ${BAG_KG} kg`
+  if (e.preferHandMix) {
+    return `${hand} · ili ${ready}`
+  }
+  return `${ready} · (alternativa: ${hand})`
 }
 
 /** Spoji osnovnu napomenu dimenzija s orijentacionim vrećama. */

@@ -30,12 +30,12 @@ export interface GateFenceParams {
   slatOrientation: SlatOrientation
   stockLengthCm: number
   hingeCountPerLeaf: number
-  /** Dužina šine / betonske trake (cm). 0 = automatski 2× širina otvora. */
+  /** Dužina šine / betonske trake (cm). 0 = automatski ≈ 1,4× širina otvora. */
   railLengthCm: number
   wheelCount: number
-  /** Širina betonske trake ispod šine (cm). 0 = default 35. */
+  /** Širina betonske trake ispod šine (cm). 0 = default 25. */
   stripWidthCm: number
-  /** Dubina betonske trake ispod šine (cm). 0 = default 35. */
+  /** Dubina betonske trake ispod šine (cm). 0 = default 30. */
   stripDepthCm: number
   /** Poprečni presjek temelja stuba — širina (cm). 0 = max(30, stub+10). */
   postFootingWidthCm: number
@@ -275,7 +275,7 @@ export const DEFAULT_SLIDING_GATE: Partial<GateFenceParams> = {
   slatOrientation: 'vertical',
   stockLengthCm: 600,
   hingeCountPerLeaf: 0,
-  railLengthCm: 800,
+  railLengthCm: 560,
   wheelCount: 2,
   sideEntrance: false,
   sideEntranceWidthCm: 0,

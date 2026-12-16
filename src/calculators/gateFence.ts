@@ -33,9 +33,12 @@ export function openingWidth(p: GateFenceParams): number {
   return Math.max(0, p.widthCm - 2 * p.postSizeCm)
 }
 
+/** Faktor dužine šine / trake: krilo + rep ≈ 1,35–1,40 × otvor (ne 2×). */
+export const SLIDING_RAIL_LENGTH_FACTOR = 1.4
+
 export function effectiveRailLength(p: GateFenceParams): number {
   if (p.railLengthCm > 0) return p.railLengthCm
-  return roundTo(openingWidth(p) * 2)
+  return roundTo(openingWidth(p) * SLIDING_RAIL_LENGTH_FACTOR)
 }
 
 export function leafWidth(p: GateFenceParams): number {
@@ -110,8 +113,9 @@ export function jointCount(
   )
 }
 
-const DEFAULT_STRIP_WIDTH_CM = 35
-const DEFAULT_STRIP_DEPTH_CM = 35
+/** Standardni presjek trake šine (širina × dubina). */
+const DEFAULT_STRIP_WIDTH_CM = 25
+const DEFAULT_STRIP_DEPTH_CM = 30
 const DEFAULT_POST_EMBED_CM = 50
 const POST_FOOTING_MARGIN_CM = 10
 const MIN_POST_FOOTING_CM = 30
@@ -296,7 +300,7 @@ export function calcGateFence(p: GateFenceParams): ModuleResult {
         wasteQty: railBuy.wasteQty,
         totalQty: railBuy.totalQty,
         wastePercent: p.wastePercent,
-        note: `Tačno ${railBuy.exactTotal} kom · nabavka ${railBuy.totalQty} · ≈ 2× otvor`,
+        note: `Tačno ${railBuy.exactTotal} kom · nabavka ${railBuy.totalQty} · ≈ ${SLIDING_RAIL_LENGTH_FACTOR}× otvor (krilo+rep)`,
       },
       {
         id: 'wheels',

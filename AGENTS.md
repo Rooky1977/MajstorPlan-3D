@@ -28,14 +28,18 @@ Primjenjuj ih pri svakoj izmjeni proračuna, specifikacije, krojne liste, nacrta
 - **1D bin-packing (First-Fit Decreasing)** po profilu + dužini šipke (`binPack.ts`): plan „Šipka 1…N” s komadima, iskorištenom dužinom i ostatkom; iskoristivi ostaci ≥ 45 cm odvojeno od sitnog škarta.
 - Broj šipki iz FFD **=** nabavka `šipka` u specifikaciji (`syncStockMaterialsFromCutList` + `stockPlans` u `ModuleResult`); bez duplih redova i bez `NaN`.
 - **Kupovina i troškovnik**: grupisanje po radnjama (metal / stovarište / šamot / potrošni) + predloženi potrošni materijal; opcione cijene i štikliranje u `localStorage` (`shoppingStorage.ts`).
-- **Majstorska upozorenja** (`masterWarnings.ts`): kapija — plitka traka (&lt;40 cm) / ukop stuba (&lt;60 cm) / pretanak ram; kamin — usko ložište za janje (&lt;110 cm), mali oslonac nadvratnika, bez šamota.
+- **Majstorska upozorenja** (`masterWarnings.ts`): kapija — plitka traka (&lt;30 cm) / ukop stuba (&lt;60 cm) / pretanak ram; kamin — usko ložište za janje (&lt;110 cm), mali oslonac nadvratnika, bez šamota.
 - Izvoz CSV/PDF uključuje plan rezanja, kupovinu i upozorenja.
+- **Klizna šina / traka**: dužina ≈ **1,4 × otvor** (krilo + protivteg, ne 2×); standardni presjek trake **25 × 30 cm**.
+- **Kupovina betona**: tačno **jedan** red (m³); vreće / cement+agregat samo u Napomeni — bez paralelnog reda „vreće”.
 
 ## 2b. Automatski preračun u vreće 25 kg (svi moduli s m³)
 
-Za stavke u **m³** (beton, obični malter, vatrostalni malter) u **napomeni** ispiši orijentacioni broj vreća od 25 kg za Ukupno (sa rezervom) — **bez** novog nabavnog reda:
+Za stavke u **m³** (beton, obični malter, vatrostalni malter) u **napomeni** ispiši orijentaciju nabavke za Ukupno (sa rezervom) — **bez** novog nabavnog reda:
 
-- Beton: **~50 vreća / m³** → npr. `0,55 m³` → `≈ 28 vreća (25 kg)` + napomena za cement pri ručnom miješanju (`concreteBags.ts`).
+- Beton (`concreteBags.ts`): **jedan red m³** u spec/kupovini.
+  - Zapremina **&gt; 0,40 m³**: prvo ručno miješanje (`≈ N vreća cementa (25 kg) + ~X,XX t agregata`), gotove vreće kao alternativa (`ili ≈ M gotove vreće betona od 25 kg`).
+  - Zapremina **≤ 0,40 m³**: prvo gotove vreće betona 25 kg (~50 / m³).
 - Obični zidarski malter: **~65 vreća / m³** → npr. `0,31 m³` → `≈ 20 vreća (25 kg)`.
 - Vatrostalni malter (šamot): **~70 vreća / m³** → npr. `0,04 m³` → `≈ 3 vreća (25 kg)`.
 - CSV/Excel: decimalni zarez (`exportCsv`), bez korupcije ISO datuma; bez duplih redova nabavke.

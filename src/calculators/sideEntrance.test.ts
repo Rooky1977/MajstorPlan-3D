@@ -93,9 +93,10 @@ describe('sideEntrance SSOT', () => {
     expect(shopping.some((s) => s.group === 'metal' && /brava|šark|sark|kvak|cijev|šina/i.test(s.name))).toBe(
       true,
     )
-    expect(shopping.some((s) => s.group === 'building' && (/beton|vreća|vreca/i.test(s.name) || s.unit === 'm³'))).toBe(
+    expect(shopping.some((s) => s.group === 'building' && /beton/i.test(s.name) && s.unit === 'm³')).toBe(
       true,
     )
+    expect(shopping.filter((s) => /beton/i.test(s.name) && (s.unit === 'm³' || s.unit === 'vreća'))).toHaveLength(1)
     expect(shopping.some((s) => s.group === 'consumables')).toBe(true)
 
     const plan = buildProjectPlan(project, result)

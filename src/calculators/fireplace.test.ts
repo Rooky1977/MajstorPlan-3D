@@ -119,7 +119,7 @@ describe('lamb spit + side table + slab', () => {
     expect(slab.cleanQty).toBeGreaterThan(0.1)
     expect(slab.totalQty).toBeGreaterThanOrEqual(slab.cleanQty)
     expect(slab.note).toMatch(/\d+×\d+×\d+ cm/)
-    expect(slab.note).toMatch(/vreća \(25 kg\)/)
+    expect(slab.note).toMatch(/gotove vreće betona od 25 kg|vreća cementa \(25 kg\)/)
 
     const mortar = result.materials.find((m) => m.id === 'mortar')!
     expect(mortar.totalQty).toBeGreaterThan(0.05)

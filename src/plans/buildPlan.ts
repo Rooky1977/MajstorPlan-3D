@@ -737,7 +737,7 @@ function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
 /** Presjek betonskog temelja ispod šine — FAAC katalog stil (armatura + A/B/C). */
 function buildGateFoundationSection(state: ProjectState): PlanView {
   const p = state.gateFence
-  const A = Math.max(40, foundationStripLengthCm(p) || p.widthCm * 2)
+  const A = Math.max(40, foundationStripLengthCm(p) || Math.round(p.widthCm * 1.4))
   const B = effectiveStripWidthCm(p)
   const C = effectiveStripDepthCm(p)
   const ink = INK
@@ -1307,7 +1307,7 @@ function buildGateParamRows(state: ProjectState): string[] {
     `Ispuna: ${pipeLabel(p.slatWidthCm, p.slatThicknessCm, p.fillWallThicknessMm)}`,
   ]
   if (p.mode === 'sliding') {
-    rows.push(`Šina/beton: ${roundTo(p.railLengthCm || p.widthCm * 2)} cm`)
+    rows.push(`Šina/beton: ${roundTo(p.railLengthCm || Math.round(p.widthCm * 1.4))} cm`)
     rows.push(`Točkići: ${p.wheelCount} kom`)
   }
   if (p.sideEntrance) {

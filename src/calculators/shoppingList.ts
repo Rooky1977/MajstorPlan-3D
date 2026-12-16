@@ -1,5 +1,4 @@
 import type { MaterialLine, ModuleId, ModuleResult, ShoppingLine } from '../types/project'
-import { estimateConcreteBags } from './concreteBags'
 import { roundTo } from './waste'
 
 export type ShopGroupId = ShoppingLine['group']
@@ -20,14 +19,7 @@ function classifyMaterial(m: MaterialLine, moduleId: ModuleId): ShopGroupId {
   ) {
     return 'fire'
   }
-  if (
-    /cijev|letva|šina|sina|točk|tock|vodilic|šark|sark|brava|kvak|ručic|rucic|vratanc|okov|elektro|ram|stub|ispuna|spoj|vijak|anker|nosač|nosac|rešet|reset|\bud\b|\bcd\b|profil/i.test(
-      t,
-    ) ||
-    /šipka|sipka/i.test(m.unit)
-  ) {
-    return 'metal'
-  }
+  // Beton / malter / m³ prije „šina/stub” u nazivu (npr. „Beton — traka šine…”)
   if (
     /beton|malter|cigla|blok|armatur|mrež|mrez|nadvrat|dimnjak|kapa|ploča|ploca|cement|šljun|sljun|stolić|stolic|folij|oplat|gips|rigips|gkp|glet|tipl/i.test(
       t,
@@ -37,6 +29,14 @@ function classifyMaterial(m: MaterialLine, moduleId: ModuleId): ShopGroupId {
     m.unit === 'kg'
   ) {
     return 'building'
+  }
+  if (
+    /cijev|letva|šina|sina|točk|tock|vodilic|šark|sark|brava|kvak|ručic|rucic|vratanc|okov|elektro|ram|stub|ispuna|spoj|vijak|anker|nosač|nosac|rešet|reset|\bud\b|\bcd\b|profil/i.test(
+      t,
+    ) ||
+    /šipka|sipka/i.test(m.unit)
+  ) {
+    return 'metal'
   }
   if (/boja|farb|primer|traka|litar|bandaž|bandaz|zaptiv/i.test(t)) return 'consumables'
   if (moduleId === 'painting') return 'consumables'
@@ -180,7 +180,7 @@ function drywallConsumables(): ShoppingItem[] {
 
 /**
  * Kupovna lista: SSOT materijali grupisani po radnji + predloženi potrošni.
- * Beton dobija i pomoćni red vreća (nije dupla nabavka m³).
+ * Beton: samo jedan red (m³); vreće / cement+agregat idu u Napomenu stavke — bez duplog reda.
  */
 export function buildShoppingList(moduleId: ModuleId, result: ModuleResult): ShoppingItem[] {
   const items: ShoppingItem[] = []
@@ -195,21 +195,6 @@ export function buildShoppingList(moduleId: ModuleId, result: ModuleResult): Sho
       note: m.note,
       group,
     })
-
-    if (m.unit === 'm³' && /beton/i.test(m.name)) {
-      const bags = estimateConcreteBags(m.totalQty)
-      if (bags.readyMixBags25 > 0) {
-        items.push({
-          id: `bags-${m.id}`,
-          name: `Vreće gotovog betona 25 kg (uz ${m.name})`,
-          unit: 'vreća',
-          qty: bags.readyMixBags25,
-          note: `Orijentaciono · cement ručno ≈ ${bags.cementBags25}×25 kg`,
-          group: 'building',
-          recommended: true,
-        })
-      }
-    }
   }
 
   items.push(...recommendedConsumables(moduleId))

@@ -59,7 +59,8 @@ export function recommendGateProfiles(
           ? 'Teška'
           : 'Ekstra teška'
 
-  const railFactor = tier === 'XH' ? 2.2 : 2.0
+  // Krilo + protivteg ≈ 1,35–1,40 × otvor (ne 2×); XH malo duži rep
+  const railFactor = tier === 'XH' ? 1.4 : tier === 'H' ? 1.38 : 1.4
   const railLengthCm = roundTo(w * railFactor)
   const wheelCount = tier === 'L' || tier === 'M' ? 2 : tier === 'H' ? 3 : 4
   const hinges = mode === 'double' ? 3 : mode === 'single' ? 3 : 0
@@ -133,7 +134,7 @@ export function recommendGateProfiles(
 
   const reason =
     mode === 'sliding'
-      ? `Klizna kapija ${roundTo(w)}×${roundTo(h)} cm → klasa ${tier} (${tierLabel}): jači stub/ram pri većem otvoru; šina ≈ ${railFactor}× otvor, točkići ${wheelCount}.`
+      ? `Klizna kapija ${roundTo(w)}×${roundTo(h)} cm → klasa ${tier} (${tierLabel}): jači stub/ram pri većem otvoru; šina ≈ ${railFactor}× otvor (krilo+rep), točkići ${wheelCount}.`
       : mode === 'fence'
         ? `Ograda ${roundTo(w)}×${roundTo(h)} cm → klasa ${tier}: stubovi i ispuna usklađeni s dužinom i visinom.`
         : `Kapija ${roundTo(w)}×${roundTo(h)} cm → klasa ${tier} (${tierLabel}): profil i stijenka prema površini/otvoru.`

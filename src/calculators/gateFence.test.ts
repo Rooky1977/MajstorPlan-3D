@@ -23,21 +23,26 @@ describe('gateFence PRO calculator', () => {
   })
 
   it('calculates sliding gate with rail, wheels and PRO labels', () => {
-    const p = { ...DEFAULT_GATE_FENCE, ...DEFAULT_SLIDING_GATE, mode: 'sliding' as const }
+    const p = {
+      ...DEFAULT_GATE_FENCE,
+      ...DEFAULT_SLIDING_GATE,
+      mode: 'sliding' as const,
+      railLengthCm: 0,
+    }
     const result = calcGateFence(p)
     const geo = gateFenceGeometry(p)
     expect(geo.mode).toBe('sliding')
     expect(openingWidth(p)).toBe(400)
-    expect(effectiveRailLength(p)).toBe(800)
+    expect(effectiveRailLength(p)).toBe(560) // 1.4 × 400
     expect(result.materials.find((m) => m.id === 'rail')).toBeTruthy()
     expect(result.materials.find((m) => m.id === 'wheels')?.totalQty).toBe(2)
     const concrete = result.materials.find((m) => m.id === 'concrete')!
     expect(concrete.unit).toBe('m³')
     expect(concrete.cleanQty).toBeGreaterThan(0)
-    expect(concrete.note).toMatch(/Traka 35×35/)
+    expect(concrete.note).toMatch(/Traka 25×30/)
     expect(concrete.note).toMatch(/stubovi 2×/)
     expect(result.materials.some((m) => m.name.includes('Cijev'))).toBe(true)
-    expect(result.cutList.find((c) => c.id === 'cut-rail')?.lengthCm).toBe(800)
+    expect(result.cutList.find((c) => c.id === 'cut-rail')?.lengthCm).toBe(560)
   })
 
   it('uses PRO pipe labels with wall thickness', () => {
@@ -86,7 +91,8 @@ describe('gateFence PRO calculator', () => {
       ...DEFAULT_GATE_FENCE,
       ...DEFAULT_SLIDING_GATE,
       mode: 'sliding' as const,
-      stripWidthCm: 40,
+      railLengthCm: 560,
+      stripWidthCm: 25,
       stripDepthCm: 30,
       postFootingWidthCm: 40,
       postFootingLengthCm: 40,
@@ -94,14 +100,14 @@ describe('gateFence PRO calculator', () => {
       wastePercent: 8,
     }
     const posts = 2
-    const stripM3 = (800 / 100) * 0.4 * 0.3
+    const stripM3 = (560 / 100) * 0.25 * 0.3
     const postsM3 = posts * 0.4 * 0.4 * 0.6
     expect(concreteVolumeM3(p, posts)).toBeCloseTo(stripM3 + postsM3, 5)
     const result = calcGateFence(p)
     const line = result.materials.find((m) => m.id === 'concrete')!
     expect(line.cleanQty).toBeCloseTo(stripM3 + postsM3, 3)
     expect(line.totalQty).toBeCloseTo((stripM3 + postsM3) * 1.08, 3)
-    expect(line.note).toContain('Traka 40×30 cm · L=800 cm')
+    expect(line.note).toContain('Traka 25×30 cm · L=560 cm')
     expect(line.note).toContain('stubovi 2× 40×40×60 cm')
   })
 

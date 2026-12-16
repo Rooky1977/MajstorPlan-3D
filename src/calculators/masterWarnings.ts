@@ -12,7 +12,8 @@ export interface MasterWarning {
   message: string
 }
 
-const MIN_STRIP_DEPTH_CM = 40
+/** Preporučeni minimum dubine trake (standard 25×30 cm). */
+const MIN_STRIP_DEPTH_CM = 30
 const MIN_POST_EMBED_CM = 60
 const MIN_LAMB_FIREBOX_W_CM = 110
 const MIN_LINTEL_BEARING_CM = 15

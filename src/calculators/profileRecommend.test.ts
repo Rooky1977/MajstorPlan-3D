@@ -10,7 +10,7 @@ import { DEFAULT_GATE_FENCE, DEFAULT_SLIDING_GATE } from '../types/project'
 import { withWaste, ceilPieces } from './waste'
 
 describe('recommendGateProfiles', () => {
-  it('preporučuje M klasu za kliznu 400×150 (ram 60×40, ispuna 20×20, šina 800, 2 točkića)', () => {
+  it('preporučuje M klasu za kliznu 400×150 (ram 60×40, ispuna 20×20, šina 560, 2 točkića)', () => {
     const rec = recommendGateProfiles('sliding', 400, 150)
     expect(rec.tier).toBe('M')
     expect(rec.values.frameProfileCm).toBeCloseTo(6, 1)
@@ -19,7 +19,7 @@ describe('recommendGateProfiles', () => {
     expect(rec.values.slatThicknessCm).toBeCloseTo(2, 1)
     expect(rec.values.wallThicknessMm).toBe(2)
     expect(rec.values.fillWallThicknessMm).toBe(1.5)
-    expect(rec.values.railLengthCm).toBe(800)
+    expect(rec.values.railLengthCm).toBe(560) // 1.4 × 400
     expect(rec.values.wheelCount).toBe(2)
     expect(pipeLabel(rec.values.frameProfileCm, rec.values.frameThicknessCm, rec.values.wallThicknessMm)).toBe(
       'Cijev 60×40×2.0 mm',
@@ -34,12 +34,12 @@ describe('recommendGateProfiles', () => {
     expect(h.tier).toBe('H')
     expect(h.values.wallThicknessMm).toBe(3)
     expect(h.values.wheelCount).toBe(3)
-    expect(h.values.railLengthCm).toBe(1000)
+    expect(h.values.railLengthCm).toBe(690) // 1.38 × 500
 
     const xh = recommendGateProfiles('sliding', 600, 220)
     expect(xh.tier).toBe('XH')
     expect(xh.values.wheelCount).toBe(4)
-    expect(xh.values.railLengthCm).toBeCloseTo(600 * 2.2, 0)
+    expect(xh.values.railLengthCm).toBeCloseTo(600 * 1.4, 0)
     expect(xh.values.wallThicknessMm).toBe(3)
   })
 

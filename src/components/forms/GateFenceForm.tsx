@@ -118,7 +118,7 @@ export function GateFenceForm() {
             </span>
             {isSliding ? (
               <>
-                <span className="chip">Šina {p.railLengthCm || p.widthCm * 2} cm</span>
+                <span className="chip">Šina {p.railLengthCm || Math.round(p.widthCm * 1.4)} cm</span>
                 <span className="chip">Točkići {p.wheelCount}</span>
               </>
             ) : null}
@@ -137,15 +137,15 @@ export function GateFenceForm() {
           <NumberField
             label="Traka — širina"
             unit="cm"
-            value={p.stripWidthCm || 35}
+            value={p.stripWidthCm || 25}
             onChange={(v) => patch({ stripWidthCm: v })}
-            hint={isSliding ? 'Ispod šine' : 'Samo klizna kapija'}
+            hint={isSliding ? 'Ispod šine · standard 25×30' : 'Samo klizna kapija'}
             min={10}
           />
           <NumberField
             label="Traka — dubina"
             unit="cm"
-            value={p.stripDepthCm || 35}
+            value={p.stripDepthCm || 30}
             onChange={(v) => patch({ stripDepthCm: v })}
             min={10}
           />
@@ -182,9 +182,9 @@ export function GateFenceForm() {
             <NumberField
               label="Dužina šine / betona"
               unit="cm"
-              value={p.railLengthCm || p.widthCm * 2}
+              value={p.railLengthCm || Math.round(p.widthCm * 1.4)}
               onChange={(v) => patch({ railLengthCm: v })}
-              hint="auto ≈ 2× otvor (XH 2.2×)"
+              hint="auto ≈ 1,4× otvor (krilo + rep)"
             />
             <NumberField
               label="Točkići na ležajevima"

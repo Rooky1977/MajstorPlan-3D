@@ -14,7 +14,7 @@ describe('optionalTextParser', () => {
     expect(r.patches.gateFence?.mode).toBe('sliding')
     expect(r.patches.gateFence?.widthCm).toBe(400)
     expect(r.patches.gateFence?.heightCm).toBe(150)
-    expect(r.patches.gateFence?.railLengthCm).toBe(800)
+    expect(r.patches.gateFence?.railLengthCm).toBe(560)
     expect(r.patches.gateFence?.frameProfileCm).toBeCloseTo(6, 1)
     expect(r.patches.gateFence?.frameThicknessCm).toBeCloseTo(4, 1)
     expect(r.patches.gateFence?.slatWidthCm).toBeCloseTo(2, 1)
