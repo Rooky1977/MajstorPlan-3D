@@ -37,7 +37,8 @@ Sažeto: title≤60 znakova, detail≤120. Bez dugih eseja.
 Patch whitelist: SSOT params, planOverlays, addMaterials, drawingPlan.
 code_bug + codeTarget za grešku u formuli (bez qty/cijena patcha).
 ZABRANJENO: otpad/packing/zbirovi cijena — to je computeModuleResult/bihPrices.
-addMaterials: qty + unitPriceKm (BiH ili 0). Samo materijal, najpovoljnija ispravna.`
+addMaterials: qty + unitPriceKm (BiH ili 0). Samo materijal, najpovoljnija ispravna.
+VAŽNO: 0 u SSOT = AUTO (npr. slabLengthCm/slabWidthCm/slabThicknessCm=0, railLengthCm=0, sideEntranceWidthCm=0, sideTableWidthCm=0) — NE prijavljuj kao „nedostaje dimenzija”; calc već računa vrijednost. Patch samo ako je auto rezultat tehnički loš.`
 
 const VIEW_HINTS: Record<string, string> = {
   bathroom: 'bath-plan,bath-elev,bath-mep',
@@ -126,7 +127,8 @@ ManualMat: ${JSON.stringify(manuals)}
 Drawing: ${JSON.stringify(activeDrawing)}
 
 Shema: ${JSON_SCHEMA_MINI}
-Primijeni→SSOT+computeModuleResult. Bez packing/zbirova cijena.`
+Primijeni→SSOT+computeModuleResult (cijeli project state). Bez packing/zbirova cijena.
+0=auto polja ne flaguj kao missing. Svaki nalaz s greškom/dopunom mora imati konkretan patches objekat.`
 }
 
 function extractJsonObject(text: string): unknown {

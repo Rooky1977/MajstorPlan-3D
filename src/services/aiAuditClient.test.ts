@@ -49,6 +49,7 @@ describe('aiAuditClient prompt speed modes', () => {
     expect(AI_AUDIT_SYSTEM).toMatch(/JSON|sažeto|krat/i)
     expect(AI_AUDIT_SYSTEM).toMatch(/patches|patch/i)
     expect(AI_AUDIT_SYSTEM).toMatch(/zabranjeno|computeModuleResult/i)
+    expect(AI_AUDIT_SYSTEM).toMatch(/0 u SSOT = AUTO|0=AUTO/i)
   })
 
   it('manual prompt is fuller than auto compact prompt', () => {
@@ -61,6 +62,7 @@ describe('aiAuditClient prompt speed modes', () => {
     expect(full).toMatch(/MODE=manual/)
     expect(full).toMatch(/Whitelist|drawingPlan|code_bug/i)
     expect(compact).toMatch(/drawingPlan|patches/i)
+    expect(full).toMatch(/0=auto/i)
     expect(full).not.toMatch(/izračunaj ukupnu cijenu/i)
   })
 

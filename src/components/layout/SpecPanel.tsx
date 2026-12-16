@@ -193,16 +193,25 @@ export function SpecPanel({ compact = false, spacious = false }: Props) {
                     <td>
                       <div className="mat-name">{m.name}</div>
                       <div className="mat-note">
-                        {m.unit}
+                        Jed. {m.unit}
                         {typeof m.wastePercent === 'number' && m.wastePercent > 0
                           ? ` · rezerva ${m.wastePercent}%`
                           : ''}
                         {m.note ? ` · ${m.note}` : ''}
                       </div>
                     </td>
-                    <td className="num">{formatQty(m.cleanQty)}</td>
-                    <td className="num">{formatQty(m.wasteQty)}</td>
-                    <td className="num strong">{formatQty(m.totalQty)}</td>
+                    <td className="num">
+                      {formatQty(m.cleanQty)}{' '}
+                      <span className="mat-unit">{m.unit}</span>
+                    </td>
+                    <td className="num">
+                      {formatQty(m.wasteQty)}{' '}
+                      <span className="mat-unit">{m.unit}</span>
+                    </td>
+                    <td className="num strong">
+                      {formatQty(m.totalQty)}{' '}
+                      <span className="mat-unit">{m.unit}</span>
+                    </td>
                   </tr>
                 ))}
               </tbody>

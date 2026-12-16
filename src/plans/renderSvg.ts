@@ -24,9 +24,7 @@ const VIEW_FRAME_PAD = 30
 const VIEW_TITLE_H = 26
 const VIEW_SCALE_CAP = 10
 /** Sigurnosna margina — max okvir bez izlaska (kote + tekst + legenda). */
-const VIEW_FIT = 0.92
-/** Dozvoljeni bleed kota/oznaka izvan content boxa (cm). */
-const DIM_BLEED_CM = 88
+const VIEW_FIT = 0.94
 
 function expandBoundsFromShape(
   s: PlanShape,
@@ -48,9 +46,11 @@ function expandBoundsFromShape(
     box.maxX = Math.max(box.maxX, s.cx + s.r)
     box.maxY = Math.max(box.maxY, s.cy + s.r)
   } else if (s.kind === 'text') {
-    box.minX = Math.min(box.minX, s.x - 4)
+    const tw = Math.min(120, Math.max(24, (s.text?.length ?? 0) * 5.5))
+    const ax = s.anchor === 'middle' ? tw / 2 : s.anchor === 'end' ? tw : 0
+    box.minX = Math.min(box.minX, s.x - ax)
     box.minY = Math.min(box.minY, s.y - 12)
-    box.maxX = Math.max(box.maxX, s.x + Math.max(40, s.text.length * 6))
+    box.maxX = Math.max(box.maxX, s.x + (s.anchor === 'end' ? 0 : s.anchor === 'middle' ? tw / 2 : tw))
     box.maxY = Math.max(box.maxY, s.y + 4)
   } else if (s.kind === 'poly' || s.kind === 'polyline') {
     for (const p of s.points) {
@@ -62,13 +62,17 @@ function expandBoundsFromShape(
   }
 }
 
-/** Proširene granice (cm) — geometrija + kote + trase/oznake. */
+/**
+ * Proširene granice (cm) — geometrija + kote + tekst.
+ * Nakon sanitize/fitViewContentBox content box već pokriva bbox; ovdje
+ * osiguravamo da skala nikad ne podreže ostatak (bez umjetnog CAP bleed-a).
+ */
 export function viewPaintSize(view: PlanView): { w: number; h: number } {
   const box = {
     minX: 0,
     minY: 0,
-    maxX: view.contentWidthCm,
-    maxY: view.contentHeightCm,
+    maxX: Math.max(1, view.contentWidthCm),
+    maxY: Math.max(1, view.contentHeightCm),
   }
   for (const s of view.shapes) expandBoundsFromShape(s, box)
   for (const d of view.dimensions) {
@@ -86,11 +90,9 @@ export function viewPaintSize(view: PlanView): { w: number; h: number } {
       box.maxX = Math.max(box.maxX, d.x1, d.x2, xLine + 72)
     }
   }
-  const rawW = Math.max(view.contentWidthCm, box.maxX - box.minX + 6)
-  const rawH = Math.max(view.contentHeightCm, box.maxY - box.minY + 6)
   return {
-    w: Math.min(rawW, view.contentWidthCm + DIM_BLEED_CM),
-    h: Math.min(rawH, view.contentHeightCm + DIM_BLEED_CM),
+    w: Math.max(view.contentWidthCm, box.maxX - Math.min(0, box.minX) + 4),
+    h: Math.max(view.contentHeightCm, box.maxY - Math.min(0, box.minY) + 4),
   }
 }
 
@@ -181,14 +183,24 @@ function renderShape(s: PlanShape): string {
   return `<polygon id="${esc(s.id)}" points="${pts}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${s.strokeWidth ?? 1}"/>`
 }
 
+/** Očisti nejasne oznake; uvijek jedinica cm. */
+function dimensionLabelText(d: PlanDimension): string {
+  const raw = (d.label ?? '')
+    .replace(/\(\s*\?\s*\)/g, '')
+    .replace(/\?\s*$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const name = raw && raw !== '?' ? raw.slice(0, 36) : ''
+  const value = `${formatCm(d.valueCm)} cm`
+  return name ? `${esc(name)} ${value}` : value
+}
+
 /** Kota sa strelicama + arhitektonskim kosim crticama — PRO katalog stil. */
 function renderDimension(d: PlanDimension): string {
   const tick = 5
   const slash = 4.2
-  const label = d.label
-    ? `${esc(d.label)} ${formatCm(d.valueCm)} cm`
-    : `${formatCm(d.valueCm)} cm`
-  const labelW = Math.max(40, label.length * 6.4)
+  const label = dimensionLabelText(d)
+  const labelW = Math.max(40, Math.min(160, label.length * 6.2))
   if (d.orientation === 'h') {
     const y = d.y1 + d.offset
     const left = Math.min(d.x1, d.x2)
@@ -244,15 +256,25 @@ function renderView(
   boxH?: number,
 ): string {
   const pad = VIEW_FRAME_PAD
-  const contentW = view.contentWidthCm * scale
-  const contentH = view.contentHeightCm * scale
+  const paint = viewPaintSize(view)
+  const contentW = paint.w * scale
+  const contentH = paint.h * scale
   const gw = boxW ?? contentW + pad * 2
   const gh = boxH ?? contentH + pad * 2 + VIEW_TITLE_H
   const titleH = VIEW_TITLE_H
   const innerW = gw - pad * 2
   const innerH = gh - titleH - pad * 1.5
-  const ox = pad + Math.max(0, (innerW - contentW) / 2)
-  const oy = titleH + pad * 0.65 + Math.max(0, (innerH - contentH) / 2) + contentH
+  // Fit-to-box: centriraj stvarni paint bbox unutar kartice
+  const fitScale = Math.min(
+    1,
+    innerW / Math.max(1, contentW),
+    innerH / Math.max(1, contentH),
+  )
+  const drawW = contentW * fitScale
+  const drawH = contentH * fitScale
+  const drawScale = scale * fitScale
+  const ox = pad + Math.max(0, (innerW - drawW) / 2)
+  const oy = titleH + pad * 0.65 + Math.max(0, (innerH - drawH) / 2) + drawH
   const clipId = `clip-${view.id.replace(/[^a-zA-Z0-9_-]/g, '')}-${Math.round(originX)}-${Math.round(originY)}`
 
   const shapes = view.shapes
@@ -260,39 +282,40 @@ function renderView(
       if (s.kind === 'rect') {
         return renderShape({
           ...s,
-          x: s.x * scale,
-          y: -(s.y + s.h) * scale,
-          w: s.w * scale,
-          h: s.h * scale,
+          x: s.x * drawScale,
+          y: -(s.y + s.h) * drawScale,
+          w: s.w * drawScale,
+          h: s.h * drawScale,
         })
       }
       if (s.kind === 'line') {
         return renderShape({
           ...s,
-          x1: s.x1 * scale,
-          y1: -s.y1 * scale,
-          x2: s.x2 * scale,
-          y2: -s.y2 * scale,
+          x1: s.x1 * drawScale,
+          y1: -s.y1 * drawScale,
+          x2: s.x2 * drawScale,
+          y2: -s.y2 * drawScale,
         })
       }
       if (s.kind === 'circle') {
         return renderShape({
           ...s,
-          cx: s.cx * scale,
-          cy: -s.cy * scale,
-          r: s.r * scale,
+          cx: s.cx * drawScale,
+          cy: -s.cy * drawScale,
+          r: s.r * drawScale,
         })
       }
       if (s.kind === 'text') {
         return renderShape({
           ...s,
-          x: s.x * scale,
-          y: -s.y * scale,
+          x: s.x * drawScale,
+          y: -s.y * drawScale,
+          size: Math.max(8, (s.size ?? 11) * Math.min(1.15, fitScale + 0.15)),
         })
       }
       return renderShape({
         ...s,
-        points: s.points.map((p) => ({ x: p.x * scale, y: -p.y * scale })),
+        points: s.points.map((p) => ({ x: p.x * drawScale, y: -p.y * drawScale })),
       })
     })
     .join('\n')
@@ -301,11 +324,11 @@ function renderView(
     .map((d) =>
       renderDimension({
         ...d,
-        x1: d.x1 * scale,
-        y1: -d.y1 * scale,
-        x2: d.x2 * scale,
-        y2: -d.y2 * scale,
-        offset: (d.orientation === 'h' ? -d.offset : d.offset) * scale,
+        x1: d.x1 * drawScale,
+        y1: -d.y1 * drawScale,
+        x2: d.x2 * drawScale,
+        y2: -d.y2 * drawScale,
+        offset: (d.orientation === 'h' ? -d.offset : d.offset) * drawScale,
       }),
     )
     .join('\n')

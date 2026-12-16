@@ -96,9 +96,9 @@ function buildPlanPrintHtml(project: ProjectState, result: ModuleResult): string
         `<tr>
           <td>${esc(m.name)}</td>
           <td>${esc(m.unit)}</td>
-          <td class="num">${esc(formatQty(m.cleanQty))}</td>
-          <td class="num">${esc(formatQty(m.wasteQty))}</td>
-          <td class="num"><strong>${esc(formatQty(m.totalQty))}</strong></td>
+          <td class="num">${esc(formatQty(m.cleanQty))} ${esc(m.unit)}</td>
+          <td class="num">${esc(formatQty(m.wasteQty))} ${esc(m.unit)}</td>
+          <td class="num"><strong>${esc(formatQty(m.totalQty))} ${esc(m.unit)}</strong></td>
           <td>${esc(m.note ?? '')}</td>
         </tr>`,
     )

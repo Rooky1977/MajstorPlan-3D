@@ -49,6 +49,12 @@ describe('sanitizeDimensionLabel', () => {
     expect(sanitizeDimensionLabel('Šina Ø')).toBe('Šina')
     expect(sanitizeDimensionLabel('Šina / beton')).toBe('Šina / beton')
   })
+
+  it('strips unclear (?) markers', () => {
+    expect(sanitizeDimensionLabel('Ploča (?)')).toBe('Ploča')
+    expect(sanitizeDimensionLabel('(?)')).toBeUndefined()
+    expect(sanitizeDimensionLabel('?')).toBeUndefined()
+  })
 })
 
 describe('dropEmptyDimensions / stagger', () => {
@@ -203,6 +209,78 @@ describe('sanitizePlanView', () => {
     expect(Math.abs(s.dimensions[0].offset)).toBeGreaterThanOrEqual(28)
     expect(s.dimensions[0].label).toBe('Šina')
     expect(s.dimensions.find((d) => d.id === 'wheel')!.label).toBe('Točkić Ø')
+  })
+
+  it('fits content box to dims+text and resolves overlapping labels', () => {
+    const view: PlanView = {
+      id: 'fit',
+      title: 'Fit',
+      contentWidthCm: 80,
+      contentHeightCm: 40,
+      shapes: [
+        { kind: 'rect', id: 'body', x: 10, y: 10, w: 60, h: 20, fill: '#fff', stroke: '#000' },
+        {
+          kind: 'text',
+          id: 't1',
+          x: 20,
+          y: 30,
+          text: 'Detalj opeklaganja (?) predugačak naziv koji mora skratiti',
+          size: 11,
+        },
+        {
+          kind: 'text',
+          id: 't2',
+          x: 22,
+          y: 32,
+          text: 'Drugi sloj',
+          size: 11,
+        },
+      ],
+      dimensions: [
+        {
+          id: 'top',
+          orientation: 'h',
+          x1: 10,
+          y1: 10,
+          x2: 70,
+          y2: 10,
+          offset: -48,
+          valueCm: 60,
+          label: 'Širina',
+        },
+        {
+          id: 'left',
+          orientation: 'v',
+          x1: 10,
+          y1: 10,
+          x2: 10,
+          y2: 30,
+          offset: -55,
+          valueCm: 20,
+          label: 'Visina',
+        },
+      ],
+    }
+    const s = sanitizePlanView(view)
+    // Svi elementi unutar content boxa (bez negativnih koordinata)
+    for (const d of s.dimensions) {
+      expect(d.x1).toBeGreaterThanOrEqual(0)
+      expect(d.y1).toBeGreaterThanOrEqual(0)
+      if (d.orientation === 'h') {
+        expect(d.y1 + d.offset).toBeGreaterThanOrEqual(0)
+      } else {
+        expect(d.x1 + d.offset).toBeGreaterThanOrEqual(0)
+      }
+    }
+    expect(s.contentWidthCm).toBeGreaterThan(80)
+    expect(s.contentHeightCm).toBeGreaterThan(40)
+    const texts = s.shapes.filter((sh) => sh.kind === 'text')
+    expect(texts.every((t) => t.kind === 'text' && !t.text.includes('(?)'))).toBe(true)
+    expect(texts.some((t) => t.kind === 'text' && t.text.includes('…'))).toBe(true)
+    // Preklapajući tekstovi razmaknuti
+    if (texts.length >= 2 && texts[0].kind === 'text' && texts[1].kind === 'text') {
+      expect(Math.abs(texts[0].y - texts[1].y)).toBeGreaterThanOrEqual(10)
+    }
   })
 })
 
