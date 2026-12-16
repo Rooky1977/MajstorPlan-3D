@@ -37,7 +37,7 @@ Agent je **glavni projektant i izvršni motor**: kad stigne projekat, nacrt, sli
   - **Ukupno** = `roundPurchase(exactTotal, cleanQty)` — ne `Math.ceil` na sitni otpad.
 - Specifikacija i krojna lista dijele iste dimenzije/jedinice iz aktivnog stanja projekta.
 - Bez AI poziva u runtime proračunu.
-- **AI projektantska provjera** (1A/2A, 0 KM): ključevi `VITE_GEMINI_API_KEY` / `VITE_GROQ_API_KEY` iz `.env.local` (`aiConfig.ts`) + prioritet UI `localStorage`; auto-provjera s debounce (JSON nalazi + obavezni `drawingPlan` + `calcSnapshot` iz `computeModuleResult`, Gemini→Groq). Svaki ispravljiv nalaz **mora** nositi whitelist `patches`/`patch`; `category: code_bug` + `codeTarget` za greške u formuli (bez qty patcha). **Primijeni odabrano** → SSOT + odmah `computeModuleResult` (plan/spec/export). Matematika/cijene **nikad** iz AI. Primjer: `.env.example`.
+- **AI projektantska provjera** (1A/2A, 0 KM): ključevi `VITE_GEMINI_API_KEY` / `VITE_GROQ_API_KEY` iz `.env.local` (`aiConfig.ts`) + prioritet UI `localStorage`; auto = kompaktan calc snapshot + kraći timeout; ručni klik = puni kontekst; brzi modeli (Gemini Flash → Groq), AbortController (bez paralelnih duplih poziva), status + vrijeme u s. JSON nalazi + `drawingPlan`; ispravljiv nalaz → `patches`/`patch`; `code_bug` + `codeTarget` za formule. **Primijeni** → SSOT + `computeModuleResult`. Matematika/cijene **nikad** iz AI. Primjer: `.env.example`.
 - **Nacrt fit-to-box**: aktivan `drawingPlan` (Primijeni) ima prioritet nad determinističkim `buildPlan`; inače fallback + `planOverlays`. `viewPaintSize` / `VIEW_FIT` — max okvir bez izlaska.
 
 ## 2a. Plan rezanja šipki (1D FFD), kupovina, majstorska upozorenja

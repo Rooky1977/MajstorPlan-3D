@@ -81,6 +81,63 @@ export function buildAuditCalcSnapshot(
   }
 }
 
+/**
+ * Kompaktni sažetak za automatsku AI provjeru (manji payload → manja latencija).
+ * Bez shopping/notes/dugih remnant lista; top N materijala + kroj + warnings.
+ */
+export function buildAuditCalcSnapshotCompact(
+  project: ProjectState,
+  result: ModuleResult,
+): Record<string, unknown> {
+  const materials = result.materials.slice(0, 18).map((m) => ({
+    id: m.id,
+    u: m.unit,
+    c: round3(m.cleanQty),
+    w: round3(m.wasteQty),
+    t: round3(m.totalQty),
+  }))
+  const cutList = result.cutList.slice(0, 14).map((c) => ({
+    id: c.id,
+    L: c.lengthCm,
+    n: c.count,
+    stock: c.fromStockCm,
+  }))
+  const stockPlans = (result.stockPlans ?? []).slice(0, 8).map((p) => ({
+    k: p.key,
+    stock: p.stockCm,
+    bars: p.bars.length,
+  }))
+  const warnings = (result.warnings ?? []).slice(0, 8).map((w) => ({
+    id: w.id,
+    s: w.severity,
+    m: w.message.slice(0, 120),
+  }))
+  const extras: Record<string, number | string> = {}
+  let n = 0
+  for (const [k, v] of Object.entries(result.extras ?? {})) {
+    if (n >= 16) break
+    if (typeof v === 'number' || typeof v === 'string') {
+      extras[k] = typeof v === 'string' ? v.slice(0, 48) : v
+      n += 1
+    }
+  }
+  return {
+    moduleId: project.moduleId,
+    summary: result.summary.slice(0, 6).map((s) => s.slice(0, 100)),
+    materials,
+    cutList,
+    stockPlans,
+    warnings,
+    extras,
+    matCount: result.materials.length,
+    cutCount: result.cutList.length,
+  }
+}
+
+function round3(n: number): number {
+  return Math.round(n * 1000) / 1000
+}
+
 /** Whitelist ključevi po modulu — podsjetnik za AI patch. */
 export const AUDIT_PATCH_WHITELIST: Record<string, string[]> = {
   gateFence: [

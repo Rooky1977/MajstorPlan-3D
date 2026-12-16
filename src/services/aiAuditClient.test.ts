@@ -8,7 +8,16 @@ import {
   DEFAULT_PAINTING,
   type ProjectState,
 } from '../types/project'
-import { AI_AUDIT_SYSTEM, buildAuditPrompt } from './aiAuditClient'
+import {
+  AI_AUDIT_SYSTEM,
+  AI_AUDIT_TIMEOUT_MS,
+  buildAuditPrompt,
+  formatAuditDuration,
+} from './aiAuditClient'
+import {
+  buildAuditCalcSnapshot,
+  buildAuditCalcSnapshotCompact,
+} from './auditCalcSnapshot'
 
 function project(): ProjectState {
   return {
@@ -35,20 +44,36 @@ function project(): ProjectState {
   }
 }
 
-describe('aiAuditClient prompt', () => {
-  it('includes system rules and full technical checklist', () => {
-    expect(AI_AUDIT_SYSTEM).toMatch(/NE|zabranjeno|račun/i)
-    expect(AI_AUDIT_SYSTEM).toMatch(/materijal|BiH|KM/i)
+describe('aiAuditClient prompt speed modes', () => {
+  it('system asks for short JSON findings', () => {
+    expect(AI_AUDIT_SYSTEM).toMatch(/JSON|sažeto|krat/i)
+    expect(AI_AUDIT_SYSTEM).toMatch(/patches|patch/i)
+    expect(AI_AUDIT_SYSTEM).toMatch(/zabranjeno|computeModuleResult/i)
+  })
 
+  it('manual prompt is fuller than auto compact prompt', () => {
     const state = project()
-    const prompt = buildAuditPrompt(state, computeModuleResult(state))
-    expect(prompt).toMatch(/calcSnapshot|IZRAČUNATO|cutList|materialIntegrity/i)
-    expect(prompt).toMatch(/Whitelist patch|postEmbedDepthCm|addMaterials/i)
-    expect(prompt).toMatch(/code_bug|codeTarget/)
-    expect(prompt).toMatch(/patches|patch/)
-    expect(prompt).toMatch(/drawingPlan/)
-    expect(prompt).toMatch(/glavni.*crtač|OBAVEZ|PRAVILO/i)
-    expect(prompt).toMatch(/Primijeni/)
-    expect(prompt).not.toMatch(/izračunaj ukupnu cijenu/i)
+    const result = computeModuleResult(state)
+    const full = buildAuditPrompt(state, result, 'manual')
+    const compact = buildAuditPrompt(state, result, 'auto')
+    expect(full.length).toBeGreaterThan(compact.length)
+    expect(compact).toMatch(/MODE=auto/)
+    expect(full).toMatch(/MODE=manual/)
+    expect(full).toMatch(/Whitelist|drawingPlan|code_bug/i)
+    expect(compact).toMatch(/drawingPlan|patches/i)
+    expect(full).not.toMatch(/izračunaj ukupnu cijenu/i)
+  })
+
+  it('compact snapshot is smaller than full', () => {
+    const state = project()
+    const result = computeModuleResult(state)
+    const full = JSON.stringify(buildAuditCalcSnapshot(state, result))
+    const compact = JSON.stringify(buildAuditCalcSnapshotCompact(state, result))
+    expect(compact.length).toBeLessThan(full.length)
+  })
+
+  it('formats duration and exposes timeouts', () => {
+    expect(formatAuditDuration(3400)).toBe('3.4')
+    expect(AI_AUDIT_TIMEOUT_MS.auto).toBeLessThan(AI_AUDIT_TIMEOUT_MS.manual)
   })
 })

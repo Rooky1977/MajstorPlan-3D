@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { hasEnvAiApiKeys } from '../../services/aiConfig'
-import { runAiProjectAudit } from '../../services/aiAuditClient'
+import {
+  formatAuditDuration,
+  runAiProjectAudit,
+} from '../../services/aiAuditClient'
 import {
   applyAuditFindings,
   findingHasPatch,
@@ -16,11 +19,10 @@ import {
 import type { AuditReport } from '../../types/aiAudit'
 import { useProjectStore } from '../../store/projectStore'
 
-const AUTO_DEBOUNCE_MS = 1400
+const AUTO_DEBOUNCE_MS = 900
 
 export function AiAuditPanel() {
   const project = useProjectStore((s) => s.project)
-  const result = useProjectStore((s) => s.result)
   const replaceProject = useProjectStore((s) => s.replaceProject)
 
   const [geminiKey, setGeminiKey] = useState(() => loadStoredAiApiKeys().geminiKey)
@@ -32,6 +34,7 @@ export function AiAuditPanel() {
   const [selected, setSelected] = useState<Record<string, boolean>>({})
   const [appliedNotes, setAppliedNotes] = useState<string[]>([])
   const runGen = useRef(0)
+  const abortRef = useRef<AbortController | null>(null)
   const envHint = hasEnvAiApiKeys()
 
   const selectedIds = useMemo(() => {
@@ -46,6 +49,11 @@ export function AiAuditPanel() {
     saveAiApiKeys({ geminiKey: nextGemini, groqKey: nextGroq })
   }
 
+  function cancelInFlight() {
+    abortRef.current?.abort()
+    abortRef.current = null
+  }
+
   async function runAudit(source: 'manual' | 'auto') {
     const keys = resolveAiApiKeys()
     if (!keys.geminiKey && !keys.groqKey) {
@@ -56,41 +64,63 @@ export function AiAuditPanel() {
       }
       return
     }
+
+    // Poništi prethodni zahtjev (dupli klik / nova auto-provjera)
+    cancelInFlight()
+    const ac = new AbortController()
+    abortRef.current = ac
     const gen = ++runGen.current
     setBusy(true)
-    if (source === 'manual') {
-      setStatus('')
-      setAppliedNotes([])
-    } else {
-      setStatus('Automatska AI provjera…')
-    }
+    setStatus(
+      source === 'auto'
+        ? 'Automatska provjera u toku…'
+        : 'Provjera u toku (Gemini)…',
+    )
+    if (source === 'manual') setAppliedNotes([])
+
     try {
-      const out = await runAiProjectAudit(project, result)
+      const live = useProjectStore.getState()
+      const out = await runAiProjectAudit(live.project, live.result, {
+        mode: source,
+        signal: ac.signal,
+        onProgress: (msg) => {
+          if (gen === runGen.current) setStatus(msg)
+        },
+      })
       if (gen !== runGen.current) return
+      const secs = formatAuditDuration(out.durationMs)
       if (!out.ok) {
+        if (out.aborted) {
+          // Novi run je već pokrenut — ne gasimo busy/status tuđeg runa
+          return
+        }
         setReport(null)
-        setStatus(out.error)
+        setStatus(`${out.error} · ${secs} s`)
         return
       }
       setReport(out.report)
       const init: Record<string, boolean> = {}
       for (const f of out.report.findings) init[f.id] = true
       setSelected(init)
+      const label = source === 'auto' ? 'Auto' : 'Provjera'
       setStatus(
         out.report.findings.length
-          ? `${source === 'auto' ? 'Auto' : 'Provjera'} (${out.report.provider}): ${out.report.findings.length} nalaza — pregledaj pa Primijeni`
-          : `${source === 'auto' ? 'Auto' : 'Provjera'} (${out.report.provider}): bez kritičnih nalaza`,
+          ? `${label} (${out.provider}): ${out.report.findings.length} nalaza — pregledaj pa Primijeni · Završeno za ${secs} s`
+          : `${label} (${out.provider}): bez kritičnih nalaza · Završeno za ${secs} s`,
       )
     } catch (e) {
       if (gen !== runGen.current) return
+      if (e instanceof DOMException && e.name === 'AbortError') return
       setReport(null)
       setStatus(e instanceof Error ? e.message : 'AI audit nije uspio')
     } finally {
-      if (gen === runGen.current) setBusy(false)
+      if (gen === runGen.current) {
+        setBusy(false)
+        if (abortRef.current === ac) abortRef.current = null
+      }
     }
   }
 
-  // Automatska provjera pri učitavanju / promjeni projekta (debounce), bez auto-Primijeni
   useEffect(() => {
     if (!autoAudit) return
     const keys = resolveAiApiKeys()
@@ -99,20 +129,21 @@ export function AiAuditPanel() {
       void runAudit('auto')
     }, AUTO_DEBOUNCE_MS)
     return () => window.clearTimeout(t)
-    // Namjerno: updatedAt + moduleId + autoAudit — ne na svaki result tick
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- debounce na SSOT projekat
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- debounce na SSOT
   }, [project.updatedAt, project.moduleId, project.name, autoAudit])
+
+  useEffect(() => {
+    return () => cancelInFlight()
+  }, [])
 
   function onApply() {
     if (!report) return
-    // Svježi snapshot iz store-a — ne koristi zatvoreni/stari result iz rendera
     const live = useProjectStore.getState().project
     const { project: next, appliedFindingIds, notes } = applyAuditFindings(
       live,
       report,
       selectedIds,
     )
-    // replaceProject → touch + derive(computeModuleResult) → osvježi plan/spec/export
     replaceProject(next)
     const after = useProjectStore.getState()
     setAppliedNotes(notes)
@@ -147,11 +178,11 @@ export function AiAuditPanel() {
     <section className="ai-audit-panel" aria-label="AI projektantska provjera">
       <div className="panel-head shopping-head">
         <h3>AI projektantska provjera</h3>
-        <span className="badge">Gemini · Groq rezervno</span>
+        <span className="badge">Flash · brzi Groq</span>
       </div>
       <p className="ai-audit-lead">
-        AI je glavni projektant/crtač (drawingPlan). Matematika i cijene lokalno. Nacrt, trase, patch
-        i materijal tek nakon „Primijeni odabrano”. Ključevi: UI localStorage &gt; .env.local.
+        Brza provjera (kompaktan auto-payload; puni kontekst na ručni klik). Matematika lokalno.
+        Nacrt/patch tek nakon „Primijeni odabrano”.
       </p>
 
       <label className="ai-auto-toggle">
@@ -208,10 +239,10 @@ export function AiAuditPanel() {
         <button
           type="button"
           className="btn accent"
-          disabled={busy}
           onClick={() => void runAudit('manual')}
+          title={busy ? 'Prekida prethodnu i pokreće novu provjeru' : 'Puni kontekst'}
         >
-          {busy ? 'Provjera…' : 'Pokreni AI provjeru'}
+          {busy ? 'Provjera u toku…' : 'Pokreni AI provjeru'}
         </button>
         <button
           type="button"

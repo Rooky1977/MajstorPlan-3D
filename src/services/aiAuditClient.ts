@@ -1,13 +1,20 @@
 /**
- * AI audit klijent — Gemini (free) + Groq fallback.
- * Vraća samo strukturirani JSON nalaza. Matematika ostaje u computeModuleResult.
+ * AI audit klijent — brzi Gemini Flash + Groq fallback, timeout/Abort.
+ * Matematika ostaje u computeModuleResult.
  */
-import type { AuditCategory, AuditFinding, AuditPatches, AuditReport, AuditSeverity } from '../types/aiAudit'
+import type {
+  AuditCategory,
+  AuditFinding,
+  AuditPatches,
+  AuditReport,
+  AuditSeverity,
+} from '../types/aiAudit'
 import type { ModuleResult, ProjectState } from '../types/project'
 import { resolveAiApiKeys } from './aiKeysStorage'
 import {
   AUDIT_PATCH_WHITELIST,
   buildAuditCalcSnapshot,
+  buildAuditCalcSnapshotCompact,
 } from './auditCalcSnapshot'
 import { sanitizeDrawingPlan } from './drawingPlan'
 
@@ -23,128 +30,103 @@ const CATEGORIES: AuditCategory[] = [
   'code_bug',
 ]
 
-/** Sistemska uputstva — AI glavni projektant/crtač; matematika u lokalnom kodu. */
-export const AI_AUDIT_SYSTEM = `Ti si GLAVNI majstorski projektant i crtač tehničkog nacrta za BiH (KM).
-Zadatak: (1) nađi greške/neusaglašenosti/nedostatke između parametara, nacrta i IZRAČUNATIH vrijednosti (calcSnapshot); (2) UZ SVAKI ispravljiv nalaz ODMAH daj konkretan whitelist patch (polje patches ili patch); (3) OBAVEZNO generiši drawingPlan.
-PRAVILO PATCH: ako se greška može ispraviti SSOT parametrom, okovom, trasom ili addMaterials — NE ostavljaj samo tekst; pošalji patches.
-Ako je greška očigledno u FORMULI koda (pogrešan zbir/jedinica/packing) — category "code_bug", codeTarget = tačan naziv funkcije/polja (npr. "gateFence.concreteVolumeM3"); NEMOJ patch-ovati količine/cijene.
-ZABRANJENO: računati otpad, packing šipki, zbirove troškovnika ili ukupne cijene — to radi lokalni computeModuleResult / bihPrices.
-DOZVOLJENO u patches.addMaterials: qty + unitPriceKm (BiH referent ili 0).
-Fokus: najpovoljnija tehnički ispravna opcija SAMO MATERIJAL (BiH KM).
-Odgovor: ISKLJUČIVO validan JSON (bez markdown).`
+/** Kratka sistemska uputstva — manje tokena → brži JSON. */
+export const AI_AUDIT_SYSTEM = `Glavni majstor/crtač BiH (KM). JSON only.
+Zadaci: (1) nalazi grešaka/nedostataka vs SSOT+calc; (2) uz ispravljiv nalaz ODMAH patches/patch; (3) drawingPlan (≥1 view).
+Sažeto: title≤60 znakova, detail≤120. Bez dugih eseja.
+Patch whitelist: SSOT params, planOverlays, addMaterials, drawingPlan.
+code_bug + codeTarget za grešku u formuli (bez qty/cijena patcha).
+ZABRANJENO: otpad/packing/zbirovi cijena — to je computeModuleResult/bihPrices.
+addMaterials: qty + unitPriceKm (BiH ili 0). Samo materijal, najpovoljnija ispravna.`
 
 const VIEW_HINTS: Record<string, string> = {
-  bathroom: 'bath-plan (tlocrt), bath-elev, bath-mep',
-  electrical: 'elec-plan (tlocrt), elec-elev, elec-circuits',
-  fireplace: 'front, side, top, foundation',
-  painting: 'plan, elevation, drywall',
-  gateFence: 'front, top, side, foundation',
+  bathroom: 'bath-plan,bath-elev,bath-mep',
+  electrical: 'elec-plan,elec-elev,elec-circuits',
+  fireplace: 'front,side,top,foundation',
+  painting: 'plan,elevation,drywall',
+  gateFence: 'front,top,side,foundation',
 }
 
-export function buildAuditPrompt(project: ProjectState, result: ModuleResult): string {
-  const slice =
-    project.moduleId === 'bathroom'
-      ? project.bathroom
-      : project.moduleId === 'electrical'
-        ? project.electrical
-        : project.moduleId === 'fireplace'
-          ? project.fireplace
-          : project.moduleId === 'painting'
-            ? project.painting
-            : project.gateFence
+export type AuditPromptMode = 'auto' | 'manual'
 
-  const calcSnapshot = buildAuditCalcSnapshot(project, result)
-  const overlays = project.planOverlays ?? { routes: [], marks: [] }
-  const manuals = project.manualMaterials ?? []
-  const activeDrawing = project.drawingPlan
-    ? { title: project.drawingPlan.title, views: project.drawingPlan.views?.length ?? 0 }
-    : null
-  const viewHint = VIEW_HINTS[project.moduleId] ?? 'plan'
+const JSON_SCHEMA_MINI = `{
+  "version":1,
+  "findings":[{"id":"e1","severity":"error|warn|info","category":"structure|plumbing|electrical|fire|finish|consistency|general|code_bug","title":"kratko","detail":"≤120","patches":{"gateFence":{"postEmbedDepthCm":80}},"codeTarget":"opciono"}],
+  "assumptions":["…"],
+  "drawingPlan":{"version":1,"title":"Nacrt","views":[{"id":"main","title":"1","viewMode":"tlocrt","elements":[{"id":"w1","kind":"wall","x":0,"y":0,"w":100,"h":12}],"routes":[],"dimensions":[{"id":"d1","orientation":"h","x1":0,"y1":0,"x2":100,"y2":0,"offset":-28,"valueCm":100,"label":"Š"}],"annotations":[]}]}
+}`
+
+function moduleSlice(project: ProjectState): unknown {
+  return project.moduleId === 'bathroom'
+    ? project.bathroom
+    : project.moduleId === 'electrical'
+      ? project.electrical
+      : project.moduleId === 'fireplace'
+        ? project.fireplace
+        : project.moduleId === 'painting'
+          ? project.painting
+          : project.gateFence
+}
+
+/** Prompt: auto = kompaktan; manual = puni kontekst. */
+export function buildAuditPrompt(
+  project: ProjectState,
+  result: ModuleResult,
+  mode: AuditPromptMode = 'manual',
+): string {
+  const slice = moduleSlice(project)
   const whitelist =
     AUDIT_PATCH_WHITELIST[project.moduleId] ?? AUDIT_PATCH_WHITELIST.gateFence
+  const viewHint = VIEW_HINTS[project.moduleId] ?? 'plan'
+  const calc =
+    mode === 'auto'
+      ? buildAuditCalcSnapshotCompact(project, result)
+      : buildAuditCalcSnapshot(project, result)
+
+  const overlays =
+    mode === 'auto'
+      ? {
+          routes: (project.planOverlays?.routes ?? []).length,
+          marks: (project.planOverlays?.marks ?? []).length,
+        }
+      : (project.planOverlays ?? { routes: [], marks: [] })
+
+  const manuals =
+    mode === 'auto'
+      ? (project.manualMaterials ?? []).slice(0, 8).map((m) => ({
+          id: m.id,
+          name: m.name.slice(0, 40),
+          qty: m.qty,
+          u: m.unit,
+        }))
+      : (project.manualMaterials ?? [])
+
+  const activeDrawing = project.drawingPlan
+    ? {
+        title: project.drawingPlan.title,
+        views: project.drawingPlan.views?.length ?? 0,
+      }
+    : null
+
+  const header =
+    mode === 'auto'
+      ? 'MODE=auto (kompaktno). Sažeti nalazi+patch+drawingPlan.'
+      : 'MODE=manual (puni kontekst). Sažeti nalazi+patch+drawingPlan.'
 
   return `${AI_AUDIT_SYSTEM}
 
-Modul: ${project.moduleId}
-Naziv: ${project.name}
-View id-jevi (hint): ${viewHint}
-Parametri (SSOT ulaz): ${JSON.stringify(slice)}
-Whitelist patch ključevi (${project.moduleId}): ${JSON.stringify(whitelist)}
-+ planOverlays, addMaterials, drawingPlan
+${header}
+Modul: ${project.moduleId} · ${project.name}
+Views: ${viewHint}
+SSOT: ${JSON.stringify(slice)}
+Whitelist: ${JSON.stringify(whitelist)} + planOverlays,addMaterials,drawingPlan
+Calc: ${JSON.stringify(calc)}
+Overlays: ${JSON.stringify(overlays)}
+ManualMat: ${JSON.stringify(manuals)}
+Drawing: ${JSON.stringify(activeDrawing)}
 
-IZRAČUNATO (computeModuleResult — usporedi s ulazom/nacrtom):
-${JSON.stringify(calcSnapshot)}
-
-Već primijenjene trase/oznake: ${JSON.stringify(overlays)}
-Već dodate AI/ručne stavke: ${JSON.stringify(manuals)}
-Aktivan drawingPlan: ${JSON.stringify(activeDrawing)}
-
-PRAVILO NALAZA:
-- Greška/nedostatak koji se može ispraviti stanjem → OBAVEZNO "patches" (ili alias "patch") s dozvoljenim ključevima.
-- Primjeri: plitak ukop → gateFence.postEmbedDepthCm; fali brava → addMaterials; fali trasa → planOverlays/drawingPlan.routes.
-- Neslaganje clean+waste vs total / pogrešna jedinica u formuli → category "code_bug" + codeTarget (bez qty patcha).
-- drawingPlan: ≥1 view (elements + dimensions).
-
-JSON shema:
-{
-  "version": 1,
-  "findings": [
-    {
-      "id": "embed-fix",
-      "severity": "error",
-      "category": "structure",
-      "title": "Ukop stuba prenizak",
-      "detail": "Preporuka ≥60–80 cm",
-      "summaryNote": "Ukop podešen na 80 cm",
-      "patches": { "gateFence": { "postEmbedDepthCm": 80, "postFootingWidthCm": 40 } }
-    },
-    {
-      "id": "miss-lock",
-      "severity": "warn",
-      "category": "structure",
-      "title": "Nedostaje brava",
-      "detail": "Dodaj bravu",
-      "patch": {
-        "addMaterials": [
-          { "id": "ai-lock", "name": "Brava", "unit": "kom", "qty": 1, "unitPriceKm": 25, "group": "metal" }
-        ]
-      }
-    },
-    {
-      "id": "bug-vol",
-      "severity": "error",
-      "category": "code_bug",
-      "title": "Sumnja na formulu betona",
-      "detail": "Zapremina ne odgovara stopi×ukop×stubovi",
-      "codeTarget": "gateFence.concreteVolumeM3"
-    }
-  ],
-  "assumptions": ["…"],
-  "drawingPlan": {
-    "version": 1,
-    "title": "Tehnički nacrt",
-    "legend": ["HV", "TV", "Odvod"],
-    "notes": ["samo materijal · najpovoljnija ispravna"],
-    "views": [
-      {
-        "id": "main",
-        "title": "1 — Tlocrt / izgled",
-        "viewMode": "tlocrt",
-        "elements": [
-          { "id": "wall-1", "kind": "wall", "x": 0, "y": 0, "w": 300, "h": 12, "label": "Zid" }
-        ],
-        "routes": [
-          { "id": "drain-1", "kind": "drain", "points": [{"x":40,"y":20},{"x":120,"y":80}], "fallPercent": 1.5, "label": "ODVOD" }
-        ],
-        "dimensions": [
-          { "id": "d-w", "orientation": "h", "x1": 0, "y1": 0, "x2": 300, "y2": 0, "offset": -36, "valueCm": 300, "label": "Širina" }
-        ],
-        "annotations": [{ "id": "a1", "x": 10, "y": 10, "text": "±0,00", "kind": "note" }]
-      }
-    ]
-  }
-}
-Primijeni odabrano → SSOT + computeModuleResult + osvježen nacrt/spec. Nemoj packing/otpad/zbirove cijena.`
+Shema: ${JSON_SCHEMA_MINI}
+Primijeni→SSOT+computeModuleResult. Bez packing/zbirova cijena.`
 }
 
 function extractJsonObject(text: string): unknown {
@@ -166,9 +148,12 @@ function asFinding(raw: unknown, index: number): AuditFinding | null {
   const category = CATEGORIES.includes(o.category as AuditCategory)
     ? (o.category as AuditCategory)
     : 'general'
-  const title = typeof o.title === 'string' ? o.title.trim() : ''
-  const detail = typeof o.detail === 'string' ? o.detail.trim() : ''
+  let title = typeof o.title === 'string' ? o.title.trim() : ''
+  let detail = typeof o.detail === 'string' ? o.detail.trim() : ''
   if (!title && !detail) return null
+  // Sažmi preduge odgovore (UI + storage)
+  if (title.length > 80) title = `${title.slice(0, 77)}…`
+  if (detail.length > 200) detail = `${detail.slice(0, 197)}…`
   const id =
     typeof o.id === 'string' && o.id.trim()
       ? o.id.trim()
@@ -181,22 +166,18 @@ function asFinding(raw: unknown, index: number): AuditFinding | null {
     detail: detail || title,
   }
   if (typeof o.summaryNote === 'string' && o.summaryNote.trim()) {
-    finding.summaryNote = o.summaryNote.trim()
+    finding.summaryNote = o.summaryNote.trim().slice(0, 160)
   }
-  // AI može slati "patches" ili alias "patch"
   const patchRaw =
     typeof o.patches === 'object' && o.patches !== null
       ? o.patches
       : typeof o.patch === 'object' && o.patch !== null
         ? o.patch
         : null
-  if (patchRaw) {
-    finding.patches = patchRaw as AuditPatches
-  }
+  if (patchRaw) finding.patches = patchRaw as AuditPatches
   if (typeof o.codeTarget === 'string' && o.codeTarget.trim()) {
     finding.codeTarget = o.codeTarget.trim().slice(0, 160)
   } else if (category === 'code_bug' && !finding.codeTarget) {
-    // Pokušaj izvući iz detail/title ako AI zaboravi polje
     const hint = `${title} ${detail}`.match(
       /\b([a-zA-Z][\w.]{2,80}(?:Volume|Qty|Count|Length|Depth|Width|Bars|Purchase)[\w.]*)\b/,
     )
@@ -218,7 +199,10 @@ export function parseAuditReportJson(
     .map((f, i) => asFinding(f, i))
     .filter((f): f is AuditFinding => f != null)
   const assumptions = Array.isArray(o.assumptions)
-    ? o.assumptions.filter((a): a is string => typeof a === 'string' && a.trim().length > 0)
+    ? o.assumptions
+        .filter((a): a is string => typeof a === 'string' && a.trim().length > 0)
+        .map((a) => a.trim().slice(0, 160))
+        .slice(0, 12)
     : []
   const drawingPlan = sanitizeDrawingPlan(o.drawingPlan)
   const report: AuditReport = {
@@ -231,9 +215,19 @@ export function parseAuditReportJson(
   return report
 }
 
-/** Aktivni free-tier modeli (stari 2.0-flash / llama-3.3 su POVUCENI → 404). */
-const GEMINI_MODELS = ['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-3.5-flash'] as const
-const GROQ_MODELS = ['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b'] as const
+/** Brzi modeli prvi; ostali kao rezervni. */
+const GEMINI_MODELS = ['gemini-flash-latest', 'gemini-2.0-flash', 'gemini-3.5-flash'] as const
+const GROQ_MODELS = [
+  'llama-3.1-8b-instant',
+  'openai/gpt-oss-20b',
+  'llama-3.3-70b-versatile',
+] as const
+
+/** Timeout po pokušaju (ms). Auto kraći. */
+export const AI_AUDIT_TIMEOUT_MS = {
+  auto: 12_000,
+  manual: 22_000,
+} as const
 
 function shortApiError(provider: string, status: number, body: string): string {
   try {
@@ -245,120 +239,258 @@ function shortApiError(provider: string, status: number, body: string): string {
   }
 }
 
-async function callGemini(apiKey: string, prompt: string): Promise<string> {
+function mergeSignals(a?: AbortSignal, b?: AbortSignal): AbortSignal | undefined {
+  if (!a && !b) return undefined
+  if (a && !b) return a
+  if (b && !a) return b
+  const ctrl = new AbortController()
+  const onAbort = () => ctrl.abort()
+  if (a!.aborted || b!.aborted) {
+    ctrl.abort()
+    return ctrl.signal
+  }
+  a!.addEventListener('abort', onAbort, { once: true })
+  b!.addEventListener('abort', onAbort, { once: true })
+  return ctrl.signal
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  outer?: AbortSignal,
+): Promise<Response> {
+  const local = new AbortController()
+  const timer = globalThis.setTimeout(() => local.abort(), timeoutMs)
+  const signal = mergeSignals(outer, local.signal)
+  try {
+    return await fetch(url, { ...init, signal })
+  } catch (e) {
+    if (local.signal.aborted && !outer?.aborted) {
+      throw new Error(`Timeout ${Math.round(timeoutMs / 1000)}s`)
+    }
+    throw e
+  } finally {
+    globalThis.clearTimeout(timer)
+  }
+}
+
+async function callGemini(
+  apiKey: string,
+  prompt: string,
+  timeoutMs: number,
+  signal?: AbortSignal,
+  onModel?: (model: string) => void,
+): Promise<string> {
   const errors: string[] = []
   for (const model of GEMINI_MODELS) {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    onModel?.(model)
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: AI_AUDIT_SYSTEM }] },
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: 'application/json',
+    try {
+      const res = await fetchWithTimeout(
+        url,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: AI_AUDIT_SYSTEM }] },
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.15,
+              maxOutputTokens: 4096,
+              responseMimeType: 'application/json',
+            },
+          }),
         },
-      }),
-    })
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '')
-      errors.push(shortApiError(`Gemini(${model})`, res.status, errText))
-      continue
+        timeoutMs,
+        signal,
+      )
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '')
+        errors.push(shortApiError(`Gemini(${model})`, res.status, errText))
+        continue
+      }
+      const data = (await res.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
+      }
+      const text =
+        data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? ''
+      if (!text.trim()) {
+        errors.push(`Gemini(${model}): prazan odgovor`)
+        continue
+      }
+      return text
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') throw e
+      errors.push(
+        `Gemini(${model}): ${e instanceof Error ? e.message : String(e)}`.slice(0, 160),
+      )
     }
-    const data = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
-    }
-    const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? ''
-    if (!text.trim()) {
-      errors.push(`Gemini(${model}): prazan odgovor`)
-      continue
-    }
-    return text
   }
   throw new Error(errors.join(' · ') || 'Gemini: svi modeli nedostupni')
 }
 
-async function callGroq(apiKey: string, prompt: string): Promise<string> {
+async function callGroq(
+  apiKey: string,
+  prompt: string,
+  timeoutMs: number,
+  signal?: AbortSignal,
+  onModel?: (model: string) => void,
+): Promise<string> {
   const errors: string[] = []
   for (const model of GROQ_MODELS) {
-    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.2,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: AI_AUDIT_SYSTEM },
-          { role: 'user', content: prompt },
-        ],
-      }),
-    })
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '')
-      errors.push(shortApiError(`Groq(${model})`, res.status, errText))
-      continue
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    onModel?.(model)
+    try {
+      const res = await fetchWithTimeout(
+        'https://api.groq.com/openai/v1/chat/completions',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            model,
+            temperature: 0.15,
+            max_tokens: 4096,
+            response_format: { type: 'json_object' },
+            messages: [
+              { role: 'system', content: AI_AUDIT_SYSTEM },
+              { role: 'user', content: prompt },
+            ],
+          }),
+        },
+        timeoutMs,
+        signal,
+      )
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '')
+        errors.push(shortApiError(`Groq(${model})`, res.status, errText))
+        continue
+      }
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>
+      }
+      const text = data.choices?.[0]?.message?.content ?? ''
+      if (!text.trim()) {
+        errors.push(`Groq(${model}): prazan odgovor`)
+        continue
+      }
+      return text
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') throw e
+      errors.push(`Groq(${model}): ${e instanceof Error ? e.message : String(e)}`.slice(0, 160))
     }
-    const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>
-    }
-    const text = data.choices?.[0]?.message?.content ?? ''
-    if (!text.trim()) {
-      errors.push(`Groq(${model}): prazan odgovor`)
-      continue
-    }
-    return text
   }
   throw new Error(errors.join(' · ') || 'Groq: svi modeli nedostupni')
 }
 
 export type RunAiAuditResult =
-  | { ok: true; report: AuditReport }
-  | { ok: false; error: string }
+  | { ok: true; report: AuditReport; durationMs: number; provider: 'gemini' | 'groq' }
+  | { ok: false; error: string; durationMs: number; aborted?: boolean }
 
-/** Pokreni AI audit: Gemini pa Groq fallback. */
+export interface RunAiAuditOptions {
+  mode?: AuditPromptMode
+  signal?: AbortSignal
+  onProgress?: (message: string) => void
+}
+
+/** Pokreni AI audit: brzi Gemini → Groq, s timeout/abort. */
 export async function runAiProjectAudit(
   project: ProjectState,
   result: ModuleResult,
+  options: RunAiAuditOptions = {},
 ): Promise<RunAiAuditResult> {
+  const t0 = performance.now()
+  const mode = options.mode ?? 'manual'
+  const timeoutMs = AI_AUDIT_TIMEOUT_MS[mode]
   const keys = resolveAiApiKeys()
   if (!keys.geminiKey && !keys.groqKey) {
     return {
       ok: false,
+      durationMs: performance.now() - t0,
       error:
         'Nema API ključa. Dodaj VITE_GEMINI_API_KEY u .env.local ili unesi key u UI (localStorage). Opciono VITE_GROQ_API_KEY / Groq.',
     }
   }
 
-  const prompt = buildAuditPrompt(project, result)
+  const prompt = buildAuditPrompt(project, result, mode)
   const errors: string[] = []
+  const signal = options.signal
 
   if (keys.geminiKey) {
     try {
-      const text = await callGemini(keys.geminiKey, prompt)
+      options.onProgress?.('Provjera u toku (Gemini)…')
+      const text = await callGemini(
+        keys.geminiKey,
+        prompt,
+        timeoutMs,
+        signal,
+        (model) => options.onProgress?.(`Provjera u toku (Gemini · ${model})…`),
+      )
       const parsed = extractJsonObject(text)
-      return { ok: true, report: parseAuditReportJson(parsed, 'gemini') }
+      const report = parseAuditReportJson(parsed, 'gemini')
+      return {
+        ok: true,
+        report,
+        provider: 'gemini',
+        durationMs: performance.now() - t0,
+      }
     } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') {
+        return {
+          ok: false,
+          aborted: true,
+          durationMs: performance.now() - t0,
+          error: 'Provjera prekinuta',
+        }
+      }
       errors.push(e instanceof Error ? e.message : String(e))
+      options.onProgress?.('Gemini nije stigao — prelazim na Groq…')
     }
   }
 
   if (keys.groqKey) {
     try {
-      const text = await callGroq(keys.groqKey, prompt)
+      options.onProgress?.('Provjera u toku (Groq)…')
+      const text = await callGroq(
+        keys.groqKey,
+        prompt,
+        timeoutMs,
+        signal,
+        (model) => options.onProgress?.(`Provjera u toku (Groq · ${model})…`),
+      )
       const parsed = extractJsonObject(text)
-      return { ok: true, report: parseAuditReportJson(parsed, 'groq') }
+      const report = parseAuditReportJson(parsed, 'groq')
+      return {
+        ok: true,
+        report,
+        provider: 'groq',
+        durationMs: performance.now() - t0,
+      }
     } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') {
+        return {
+          ok: false,
+          aborted: true,
+          durationMs: performance.now() - t0,
+          error: 'Provjera prekinuta',
+        }
+      }
       errors.push(e instanceof Error ? e.message : String(e))
     }
   }
 
   return {
     ok: false,
+    durationMs: performance.now() - t0,
     error: errors.join(' · ') || 'AI audit nije uspio',
   }
+}
+
+export function formatAuditDuration(ms: number): string {
+  const s = ms / 1000
+  return s < 10 ? s.toFixed(1) : String(Math.round(s))
 }
