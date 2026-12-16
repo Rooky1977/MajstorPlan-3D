@@ -48,9 +48,24 @@ Za stavke u **m³** (beton, obični malter, vatrostalni malter) u **napomeni** i
 
 - Kote idu **izvan** geometrije, sa produžnim i kotnim linijama — bez presijecanja ispune/cigli/oznaka.
 - **Ø** samo za okrugle/cilindrične elemente (npr. točkić). Nikad za ravne šine, ploče, zidove, cigle ili pravougaone profile.
-- Sanitizacija: `sanitizeProjectPlan` u `src/plans/sanitizePlan.ts` (+ `clampLeftVerticalDims` — lijeve V-kote ne smiju biti odsječene na rubu PDF/SVG).
+- Sanitizacija: `sanitizeProjectPlan` u `src/plans/sanitizePlan.ts` (+ `clampLeftVerticalDims` — lijeve V-kote ne smiju biti odsječene na rubu PDF/SVG; `dropEmptyDimensions` + `staggerDimensionOffsets`).
 - Jedan aktivan set kota — bez duplikata id-jeva i preklapanja tekstova.
 - Kamin prednji izgled: dovoljna **LEFT_PAD** (~118 cm) da „Visina tijela”, „Ložište H” ostanu unutar okvira.
+- **Svaka kotna linija** mora imati SSOT broj u cm (`valueCm > 0`) ili naziv stavke — **zabranjene** prazne kote. Decimalni zarez na SVG/PDF prikazu (`formatCm`).
+
+### 3a. Univerzalni arhitektonski 2D nacrt (svi moduli)
+
+Isti čisti katalog stil (`buildPlan.ts` → `sanitizeProjectPlan` → SVG/PDF) s usklađenim projekcijama iz SSOT-a:
+
+| Modul | Obavezne projekcije |
+|-------|---------------------|
+| Kamin / roštilj | Prednji izgled · bočni presjek · tlocrt (šamot, nadvratnik, ražanj, dimnjak, stolić) · (+ presjek ploče) |
+| Kapija / ograda / ulaz | Prednji · tlocrt/bočni · temeljni presjek (+ šina / vratanca) |
+| Krečenje / rigips | Tlocrt prostorije · izgled zida · (+ UD/CD konstrukcija otvora kad je drywall) |
+| Kupatilo | Ergonomski tlocrt · hidro/visine · šema odvoda i vode |
+| Elektro | Tlocrt razvoda (tačke + ormar) · zid s visinama · pregled krugova |
+
+Pravila: kote samo iz aktivnog `ProjectState` / layout kalkulatora; margine + auto-razmak offseta da se kote ne sijeku na ivicama niti preklapaju.
 
 ## 4. 3D oznake
 

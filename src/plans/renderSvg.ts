@@ -8,9 +8,11 @@ function esc(s: string): string {
     .replace(/"/g, '&quot;')
 }
 
-function formatCm(v: number): string {
+/** Prikaz cm na nacrtu — decimalni zarez (lokalni BS/HR/SR stil). */
+export function formatCm(v: number): string {
   const r = Math.round(v * 10) / 10
-  return Number.isInteger(r) ? `${r}` : r.toFixed(1)
+  if (!Number.isFinite(r)) return '0'
+  return Number.isInteger(r) ? `${r}` : r.toFixed(1).replace('.', ',')
 }
 
 /** Skala: cm → px (prilagodi da stane u viewport). */
@@ -324,7 +326,8 @@ function hardwareStripSvg(
 
 function fmtQty(n: number): string {
   const r = Math.round(n * 100) / 100
-  return Number.isInteger(r) ? String(r) : r.toFixed(2)
+  if (!Number.isFinite(r)) return '0'
+  return Number.isInteger(r) ? String(r) : r.toFixed(2).replace('.', ',')
 }
 
 function specBlockHeight(plan: ProjectPlan): number {

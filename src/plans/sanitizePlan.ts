@@ -69,6 +69,54 @@ export function dedupeDimensions(dims: PlanDimension[]): PlanDimension[] {
   return out
 }
 
+/**
+ * Ukloni prazne / nevalidne kote — svaka linija mora imati SSOT broj > 0.
+ * Nikad ne ostavljaj kotnu liniju bez dimenzije.
+ */
+export function dropEmptyDimensions(dims: PlanDimension[]): PlanDimension[] {
+  return dims.filter(
+    (d) =>
+      Boolean(d.id) &&
+      Number.isFinite(d.valueCm) &&
+      d.valueCm > 0 &&
+      Number.isFinite(d.x1) &&
+      Number.isFinite(d.y1) &&
+      Number.isFinite(d.x2) &&
+      Number.isFinite(d.y2),
+  )
+}
+
+const STAGGER_GAP = 18
+
+/**
+ * Razmakni paralelne kote na istoj strani da se tekstovi/ploče ne preklapaju.
+ * Grupa = orijentacija + znak offseta; |offset| raste za STAGGER_GAP.
+ */
+export function staggerDimensionOffsets(dims: PlanDimension[]): PlanDimension[] {
+  const groups = new Map<string, PlanDimension[]>()
+  for (const d of dims) {
+    const side = d.offset === 0 ? -1 : Math.sign(d.offset)
+    const key = `${d.orientation}:${side}`
+    const list = groups.get(key) ?? []
+    list.push(d)
+    groups.set(key, list)
+  }
+  const next = new Map<string, PlanDimension>()
+  for (const [, list] of groups) {
+    const sorted = [...list].sort((a, b) => Math.abs(a.offset) - Math.abs(b.offset))
+    let prevMag = 0
+    for (let i = 0; i < sorted.length; i++) {
+      const d = sorted[i]
+      const side = d.offset === 0 ? -1 : Math.sign(d.offset) || -1
+      let mag = Math.max(Math.abs(d.offset), MIN_OUTSIDE_OFFSET)
+      if (i > 0 && mag < prevMag + STAGGER_GAP) mag = prevMag + STAGGER_GAP
+      prevMag = mag
+      next.set(d.id, { ...d, offset: side * mag })
+    }
+  }
+  return dims.map((d) => next.get(d.id) ?? d)
+}
+
 function shapeBounds(shapes: PlanShape[]): {
   minX: number
   minY: number
@@ -167,9 +215,12 @@ export function clampLeftVerticalDims(dims: PlanDimension[]): PlanDimension[] {
 }
 
 export function sanitizePlanView(view: PlanView): PlanView {
-  let dimensions = dedupeDimensions(view.dimensions.map(sanitizeDimension))
+  let dimensions = dropEmptyDimensions(view.dimensions)
+  dimensions = dedupeDimensions(dimensions.map(sanitizeDimension))
   dimensions = pushDimsOutsideGeometry(dimensions, view.shapes).map(sanitizeDimension)
+  dimensions = staggerDimensionOffsets(dimensions)
   dimensions = clampLeftVerticalDims(dimensions)
+  dimensions = dropEmptyDimensions(dimensions)
   return {
     ...view,
     contentWidthCm: finiteNonNeg(view.contentWidthCm) || 1,

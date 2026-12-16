@@ -1,5 +1,6 @@
 import { moduleLabel, pipeLabel, roundTo } from '../calculators'
 import { bathroomGeometry, resolveBathroomLayout } from '../calculators/bathroom'
+import { drywallCdCount } from '../calculators/drywall'
 import { electricalGeometry, resolveElectricalCircuits } from '../calculators/electrical'
 import { resolveFireplaceLayout } from '../calculators/fireplace'
 import {
@@ -44,6 +45,15 @@ function dimV(
   label?: string,
 ): PlanDimension {
   return { id, orientation: 'v', x1: x, y1, x2: x, y2, offset, valueCm, label }
+}
+
+/** Samo kote s SSOT vrijednošću > 0 — nikad prazna kotna linija. */
+function onlyValidDims(
+  ...items: Array<PlanDimension | false | null | undefined>
+): PlanDimension[] {
+  return items.filter(
+    (d): d is PlanDimension => !!d && Number.isFinite(d.valueCm) && d.valueCm > 0,
+  )
 }
 
 function buildGatePlan(state: ProjectState, result: ModuleResult): PlanView[] {
@@ -909,6 +919,18 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
     },
     {
       kind: 'rect',
+      id: 'chamotte',
+      x: fx + 3,
+      y: fy + 3,
+      w: Math.max(8, fw - 6),
+      h: Math.max(8, fh - 6),
+      fill: FILL_SLAT,
+      stroke: ink,
+      strokeWidth: 1,
+      label: `Šamot ${roundTo(layout.chamotteThicknessCm)} cm`,
+    },
+    {
+      kind: 'rect',
       id: 'lintel',
       x: fx - 4,
       y: fy + fh,
@@ -976,16 +998,40 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
   }
 
   if (layout.lambSpit) {
-    frontShapes.push({
-      kind: 'line',
-      id: 'spit',
-      x1: fx + 6,
-      y1: fy + fh * 0.55,
-      x2: fx + fw - 6,
-      y2: fy + fh * 0.55,
-      stroke: ink,
-      strokeWidth: 2.2,
-    })
+    const spitY = fy + fh * 0.55
+    frontShapes.push(
+      {
+        kind: 'line',
+        id: 'spit',
+        x1: fx + 6,
+        y1: spitY,
+        x2: fx + fw - 6,
+        y2: spitY,
+        stroke: ink,
+        strokeWidth: 2.2,
+      },
+      {
+        kind: 'rect',
+        id: 'spit-bracket-l',
+        x: fx + 4,
+        y: spitY - 6,
+        w: 8,
+        h: 12,
+        fill: FILL_POST,
+        stroke: ink,
+        label: 'Nosač ražnja',
+      },
+      {
+        kind: 'rect',
+        id: 'spit-bracket-r',
+        x: fx + fw - 12,
+        y: spitY - 6,
+        w: 8,
+        h: 12,
+        fill: FILL_POST,
+        stroke: ink,
+      },
+    )
   }
 
   const geomRight = Math.max(slabX + slabL, bodyX + overallW)
@@ -997,23 +1043,23 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
     contentWidthCm: frontWidth,
     contentHeightCm: totalH,
     shapes: frontShapes,
-    dimensions: [
+    dimensions: onlyValidDims(
       dimH('w-overall', bodyX, bodyX + overallW, 0, -40, overallW, 'Sklop'),
       dimH('w-body', bodyX, bodyX + W, slabT, -58, W, 'Tijelo'),
-      // V-kote unutar LEFT_PAD; tekst ide udesno (prema tijelu) — bez odsijecanja na rubu
       dimV('h-body', slabT, slabT + H, leftDimX, -44, H, 'Visina tijela'),
       dimH('fb-w', fx, fx + fw, 0, -76, fw, 'Ložište'),
       dimV('fb-h', fy, fy + fh, leftDimX, -68, fh, 'Ložište H'),
-      ...(layout.includeSlab
-        ? [
-            dimH('slab-l', slabX, slabX + slabL, 0, -94, slabL, 'Ploča L'),
-            dimV('slab-t', 0, slabT, frontWidth - RIGHT_PAD / 2, 36, slabT, 'Ploča'),
-          ]
-        : []),
-      ...(layout.sideTable
-        ? [dimH('table-w', bodyX + W, bodyX + W + tableW, slabT, -58, tableW, 'Stolić')]
-        : []),
-    ],
+      dimV('chim-h', slabT + H + hoodH, slabT + H + hoodH + chimH * 0.35, bodyX + W, 36, roundTo(chimH * 0.35), 'Dimnjak'),
+      layout.includeSlab
+        ? dimH('slab-l', slabX, slabX + slabL, 0, -94, slabL, 'Ploča L')
+        : null,
+      layout.includeSlab
+        ? dimV('slab-t', 0, slabT, frontWidth - RIGHT_PAD / 2, 36, slabT, 'Ploča')
+        : null,
+      layout.sideTable
+        ? dimH('table-w', bodyX + W, bodyX + W + tableW, slabT, -58, tableW, 'Stolić')
+        : null,
+    ),
   }
 
   const SIDE_LEFT = 70
@@ -1059,6 +1105,18 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
     },
     {
       kind: 'rect',
+      id: 'side-chamotte',
+      x: sideBodyX + D - layout.fireboxDepthCm + 2,
+      y: fy + 2,
+      w: Math.max(6, layout.fireboxDepthCm - 4),
+      h: Math.max(6, fh - 4),
+      fill: FILL_SLAT,
+      stroke: ink,
+      strokeWidth: 1,
+      label: 'Šamot',
+    },
+    {
+      kind: 'rect',
       id: 'side-chim',
       x: sideBodyX + (D - chimW) / 2,
       y: slabT + H + hoodH,
@@ -1076,7 +1134,7 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
     contentWidthCm: sideWidth,
     contentHeightCm: totalH,
     shapes: sideShapes,
-    dimensions: [
+    dimensions: onlyValidDims(
       dimH('d', sideBodyX, sideBodyX + D, 0, -40, D, 'Dubina'),
       dimV('h', slabT, slabT + H, sideBodyX, -36, H, 'Visina'),
       dimH(
@@ -1088,14 +1146,135 @@ function buildFireplacePlan(state: ProjectState): PlanView[] {
         layout.fireboxDepthCm,
         'Dubina ložišta',
       ),
-      ...(layout.includeSlab
-        ? [dimH('slab-d', sideSlabX, sideSlabX + slabD, 0, -76, slabD, 'Ploča')]
-        : []),
-    ],
+      layout.includeSlab
+        ? dimH('slab-d', sideSlabX, sideSlabX + slabD, 0, -76, slabD, 'Ploča')
+        : null,
+    ),
   }
 
-  if (!layout.includeSlab || slabT <= 0) return [front, side]
-  return [front, side, buildFireplaceFoundationSection(layout.slabLengthCm, layout.slabWidthCm, slabT)]
+  // 3 — Tlocrt (ploča / tijelo / šamot / dimnjak / stolić)
+  const TOP_PAD = 48
+  const topSlabW = layout.includeSlab ? slabL : overallW
+  const topSlabD = layout.includeSlab ? slabD : D
+  const topBodyX = TOP_PAD + (layout.includeSlab ? Math.max(0, (topSlabW - overallW) / 2) : 0)
+  const topBodyY = TOP_PAD + (layout.includeSlab ? Math.max(0, (topSlabD - D) / 2) : 0)
+  const topShapes: PlanShape[] = []
+  if (layout.includeSlab) {
+    topShapes.push({
+      kind: 'rect',
+      id: 'top-slab',
+      x: TOP_PAD,
+      y: TOP_PAD,
+      w: topSlabW,
+      h: topSlabD,
+      fill: FILL_POST,
+      stroke: ink,
+      strokeWidth: 1.4,
+      hatch: 'concrete',
+      label: 'Ploča',
+    })
+  }
+  topShapes.push(
+    {
+      kind: 'rect',
+      id: 'top-body',
+      x: topBodyX,
+      y: topBodyY,
+      w: W,
+      h: D,
+      fill: FILL_STEEL,
+      stroke: ink,
+      strokeWidth: 1.4,
+      hatch: 'concrete',
+      label: 'Tijelo',
+    },
+    {
+      kind: 'rect',
+      id: 'top-fb',
+      x: topBodyX + (W - fw) / 2,
+      y: topBodyY + D - layout.fireboxDepthCm,
+      w: fw,
+      h: layout.fireboxDepthCm,
+      fill: '#ffffff',
+      stroke: ink,
+      strokeWidth: 1.4,
+      label: 'Ložište / šamot',
+    },
+    {
+      kind: 'rect',
+      id: 'top-chim',
+      x: topBodyX + (W - chimW) / 2,
+      y: topBodyY + (D - chimW) / 2,
+      w: chimW,
+      h: chimW,
+      fill: FILL_INNER,
+      stroke: ink,
+      strokeWidth: 1.2,
+      label: 'Dimnjak',
+    },
+  )
+  if (layout.sideTable && tableW > 0) {
+    topShapes.push({
+      kind: 'rect',
+      id: 'top-table',
+      x: topBodyX + W,
+      y: topBodyY,
+      w: tableW,
+      h: Math.min(D, 70),
+      fill: FILL_INNER,
+      stroke: ink,
+      strokeWidth: 1.3,
+      hatch: 'concrete',
+      label: 'Stolić',
+    })
+  }
+  if (layout.lambSpit) {
+    topShapes.push({
+      kind: 'line',
+      id: 'top-spit',
+      x1: topBodyX + (W - fw) / 2 + 4,
+      y1: topBodyY + D - layout.fireboxDepthCm / 2,
+      x2: topBodyX + (W - fw) / 2 + fw - 4,
+      y2: topBodyY + D - layout.fireboxDepthCm / 2,
+      stroke: ink,
+      strokeWidth: 2,
+    })
+  }
+  const topContentW = TOP_PAD + Math.max(topSlabW, overallW) + 52
+  const topContentH = TOP_PAD + Math.max(topSlabD, D) + 52
+  const top: PlanView = {
+    id: 'top',
+    title: '3 — Tlocrt',
+    contentWidthCm: topContentW,
+    contentHeightCm: topContentH,
+    shapes: topShapes,
+    dimensions: onlyValidDims(
+      dimH('top-w', topBodyX, topBodyX + overallW, TOP_PAD, -36, overallW, 'Sklop'),
+      dimV('top-d', topBodyY, topBodyY + D, topBodyX, -36, D, 'Dubina'),
+      dimH('top-fb-w', topBodyX + (W - fw) / 2, topBodyX + (W - fw) / 2 + fw, TOP_PAD, -54, fw, 'Ložište'),
+      dimV(
+        'top-fb-d',
+        topBodyY + D - layout.fireboxDepthCm,
+        topBodyY + D,
+        topBodyX + W,
+        36,
+        layout.fireboxDepthCm,
+        'Ložište D',
+      ),
+      layout.sideTable
+        ? dimH('top-table-w', topBodyX + W, topBodyX + W + tableW, TOP_PAD, -54, tableW, 'Stolić')
+        : null,
+      layout.includeSlab
+        ? dimH('top-slab-w', TOP_PAD, TOP_PAD + topSlabW, TOP_PAD + topSlabD, 36, topSlabW, 'Ploča L')
+        : null,
+    ),
+  }
+
+  const views: PlanView[] = [front, side, top]
+  if (layout.includeSlab && slabT > 0) {
+    views.push(buildFireplaceFoundationSection(layout.slabLengthCm, layout.slabWidthCm, slabT))
+  }
+  return views
 }
 
 /** Presjek donje ploče kamina — armatura / mreža. */
@@ -1151,15 +1330,15 @@ function buildFireplaceFoundationSection(A: number, B: number, C: number): PlanV
   ]
   return {
     id: 'foundation',
-    title: '3 — Presjek donje ploče',
+    title: '4 — Presjek donje ploče',
     contentWidthCm: padX + secW + 44,
     contentHeightCm: blockY + secH + 36,
     shapes,
-    dimensions: [
-      dimH('slab-sec-b', padX, padX + secW, blockY, -24, roundTo(B), 'B'),
-      dimV('slab-sec-c', blockY, blockY + secH, padX, -22, roundTo(C), 'C'),
-      dimH('slab-sec-a', padX, padX + Math.min(secW, 48), blockY + secH, 22, roundTo(A), 'A (L)'),
-    ],
+    dimensions: onlyValidDims(
+      dimH('slab-sec-b', padX, padX + secW, blockY, -28, roundTo(B), 'B'),
+      dimV('slab-sec-c', blockY, blockY + secH, padX, -28, roundTo(C), 'C'),
+      dimH('slab-sec-a', padX, padX + Math.min(secW, 48), blockY + secH, 28, roundTo(A), 'A (L)'),
+    ),
   }
 }
 
@@ -1221,10 +1400,13 @@ function buildPaintingPlan(state: ProjectState, result: ModuleResult): PlanView[
     contentWidthCm: L,
     contentHeightCm: W,
     shapes: planShapes,
-    dimensions: [
+    dimensions: onlyValidDims(
       dimH('len', 0, L, 0, -28, roundTo(L), 'Dužina'),
       dimV('wid', 0, W, 0, -28, roundTo(W), 'Širina'),
-    ],
+      p.doorCount > 0
+        ? dimH('door-w', L * 0.15, L * 0.15 + p.doorWidthM * 100, W, 28, roundTo(p.doorWidthM * 100), 'Vrata')
+        : null,
+    ),
   }
 
   const wallShapes: PlanShape[] = [
@@ -1278,14 +1460,143 @@ function buildPaintingPlan(state: ProjectState, result: ModuleResult): PlanView[
     contentWidthCm: L,
     contentHeightCm: H,
     shapes: wallShapes,
-    dimensions: [
-      dimH('wall-w', 0, L, 0, -28, roundTo(L)),
+    dimensions: onlyValidDims(
+      dimH('wall-w', 0, L, 0, -28, roundTo(L), 'Širina zida'),
       dimV('wall-h', 0, H, 0, -28, roundTo(H), 'Visina'),
-    ],
+      p.windowCount > 0
+        ? dimH(
+            'win-w',
+            L * 0.55,
+            L * 0.55 + p.windowWidthM * 100,
+            H * 0.35,
+            -46,
+            roundTo(p.windowWidthM * 100),
+            'Prozor',
+          )
+        : null,
+      p.doorCount > 0
+        ? dimV('door-h', H - p.doorHeightM * 100, H, L * 0.12, -46, roundTo(p.doorHeightM * 100), 'Vrata H')
+        : null,
+    ),
+  }
+
+  const views: PlanView[] = [floorPlan, elevation]
+
+  if (p.drywallEnabled) {
+    const dW = Math.max(1, p.drywallWidthCm)
+    const dH = Math.max(1, p.drywallHeightCm)
+    const spacing = Math.max(20, p.drywallCdSpacingCm || 40)
+    const cdN = drywallCdCount(dW, spacing)
+    const PAD = 40
+    const dwShapes: PlanShape[] = [
+      {
+        kind: 'rect',
+        id: 'dw-opening',
+        x: PAD,
+        y: PAD,
+        w: dW,
+        h: dH,
+        fill: '#ffffff',
+        stroke: ink,
+        strokeWidth: 2,
+        label: 'Otvor / GKP',
+      },
+      // UD okvir
+      {
+        kind: 'rect',
+        id: 'ud-top',
+        x: PAD,
+        y: PAD,
+        w: dW,
+        h: 3,
+        fill: FILL_POST,
+        stroke: ink,
+        label: 'UD',
+      },
+      {
+        kind: 'rect',
+        id: 'ud-bot',
+        x: PAD,
+        y: PAD + dH - 3,
+        w: dW,
+        h: 3,
+        fill: FILL_POST,
+        stroke: ink,
+      },
+      {
+        kind: 'rect',
+        id: 'ud-l',
+        x: PAD,
+        y: PAD,
+        w: 3,
+        h: dH,
+        fill: FILL_POST,
+        stroke: ink,
+      },
+      {
+        kind: 'rect',
+        id: 'ud-r',
+        x: PAD + dW - 3,
+        y: PAD,
+        w: 3,
+        h: dH,
+        fill: FILL_POST,
+        stroke: ink,
+      },
+    ]
+    for (let i = 0; i < cdN; i++) {
+      const x = PAD + (cdN === 1 ? dW / 2 : (i * dW) / (cdN - 1))
+      dwShapes.push({
+        kind: 'line',
+        id: `cd-${i}`,
+        x1: x,
+        y1: PAD + 3,
+        x2: x,
+        y2: PAD + dH - 3,
+        stroke: ink,
+        strokeWidth: i === 0 || i === cdN - 1 ? 1.2 : 1.6,
+        dash: i === 0 || i === cdN - 1 ? undefined : '4 3',
+      })
+    }
+    // GKP ploča oznaka
+    const boardW = Math.min(dW, p.drywallBoardWidthCm || 120)
+    dwShapes.push({
+      kind: 'rect',
+      id: 'gkp-board',
+      x: PAD + 6,
+      y: PAD + 8,
+      w: Math.max(20, boardW - 12),
+      h: Math.max(40, Math.min(dH - 16, (p.drywallBoardHeightCm || 200) * 0.45)),
+      fill: FILL_SLAT,
+      stroke: ink,
+      strokeWidth: 1,
+      label: 'GKP ploča',
+    })
+    views.push({
+      id: 'drywall',
+      title: '3 — Rigips / UD·CD konstrukcija',
+      contentWidthCm: PAD + dW + 56,
+      contentHeightCm: PAD + dH + 56,
+      shapes: dwShapes,
+      dimensions: onlyValidDims(
+        dimH('dw-w', PAD, PAD + dW, PAD, -36, roundTo(dW), 'Širina otvora'),
+        dimV('dw-h', PAD, PAD + dH, PAD, -36, roundTo(dH), 'Visina otvora'),
+        dimH('dw-cd', PAD, PAD + Math.min(dW, spacing), PAD + dH, 36, roundTo(spacing), 'CD razmak'),
+        dimH(
+          'dw-board',
+          PAD + 6,
+          PAD + 6 + Math.max(20, boardW - 12),
+          PAD,
+          -54,
+          roundTo(boardW),
+          'GKP širina',
+        ),
+      ),
+    })
   }
 
   void result
-  return [floorPlan, elevation]
+  return views
 }
 
 function buildGateParamRows(state: ProjectState): string[] {
@@ -1482,13 +1793,14 @@ function buildBathroomPlan(state: ProjectState, _result: ModuleResult): PlanView
   const L = geo.lengthCm
   const W = geo.widthCm
   const ink = INK
+  const PAD = 36
 
   const shapes: PlanShape[] = [
     {
       kind: 'rect',
       id: 'room',
-      x: 0,
-      y: 0,
+      x: PAD,
+      y: PAD,
       w: L,
       h: W,
       fill: '#ffffff',
@@ -1499,22 +1811,23 @@ function buildBathroomPlan(state: ProjectState, _result: ModuleResult): PlanView
     {
       kind: 'line',
       id: 'stack',
-      x1: geo.stackPosCm,
-      y1: 0,
-      x2: geo.stackPosCm,
-      y2: W,
+      x1: PAD + geo.stackPosCm,
+      y1: PAD,
+      x2: PAD + geo.stackPosCm,
+      y2: PAD + W,
       stroke: ink,
       strokeWidth: 1.5,
       dash: '6 4',
     },
   ]
 
+  const fixtureDims: PlanDimension[] = []
   for (const f of layout.fixtures) {
     shapes.push({
       kind: 'rect',
       id: `fx-${f.id}`,
-      x: f.xCm,
-      y: f.yCm,
+      x: PAD + f.xCm,
+      y: PAD + f.yCm,
       w: f.wCm,
       h: f.dCm,
       fill: FILL_INNER,
@@ -1522,17 +1835,27 @@ function buildBathroomPlan(state: ProjectState, _result: ModuleResult): PlanView
       strokeWidth: 1.2,
       label: f.label,
     })
+    if (f.id === 'wet') {
+      fixtureDims.push(
+        dimH(`fx-${f.id}-w`, PAD + f.xCm, PAD + f.xCm + f.wCm, PAD, -54, roundTo(f.wCm), f.label),
+        dimV(`fx-${f.id}-d`, PAD + f.yCm, PAD + f.yCm + f.dCm, PAD + L, 54, roundTo(f.dCm), 'Mokra D'),
+      )
+    }
+    if (f.id === 'wc') {
+      fixtureDims.push(
+        dimH(`fx-wc-w`, PAD + f.xCm, PAD + f.xCm + f.wCm, PAD + W, 36, roundTo(f.wCm), 'WC'),
+      )
+    }
   }
 
-  // Vrata na donjem zidu
   const doorX = Math.max(5, Math.min(L - geo.doorWidthCm - 5, geo.doorPosCm))
   shapes.push({
     kind: 'line',
     id: 'door',
-    x1: doorX,
-    y1: W,
-    x2: doorX + geo.doorWidthCm,
-    y2: W,
+    x1: PAD + doorX,
+    y1: PAD + W,
+    x2: PAD + doorX + geo.doorWidthCm,
+    y2: PAD + W,
     stroke: ink,
     strokeWidth: 4,
   })
@@ -1542,27 +1865,47 @@ function buildBathroomPlan(state: ProjectState, _result: ModuleResult): PlanView
     shapes.push({
       kind: 'line',
       id: 'window',
-      x1: wx,
-      y1: 0,
-      x2: wx + geo.windowWidthCm,
-      y2: 0,
+      x1: PAD + wx,
+      y1: PAD,
+      x2: PAD + wx + geo.windowWidthCm,
+      y2: PAD,
       stroke: ink,
       strokeWidth: 3,
       dash: '4 3',
     })
   }
 
+  // Prolaz ispred WC (ergonomija)
+  const wc = layout.fixtures.find((f) => f.id === 'wc')
+  if (wc) {
+    const clearY1 = Math.max(PAD, PAD + wc.yCm - 60)
+    shapes.push({
+      kind: 'line',
+      id: 'clear-wc',
+      x1: PAD + wc.xCm + wc.wCm / 2,
+      y1: clearY1,
+      x2: PAD + wc.xCm + wc.wCm / 2,
+      y2: PAD + wc.yCm,
+      stroke: ink,
+      strokeWidth: 0.8,
+      dash: '3 2',
+      arrow: true,
+    })
+  }
+
   const floorPlan: PlanView = {
     id: 'bath-plan',
-    title: '1 — Tlocrt kupatila (raspored)',
-    contentWidthCm: L,
-    contentHeightCm: W,
+    title: '1 — Tlocrt kupatila (ergonomija)',
+    contentWidthCm: PAD + L + 72,
+    contentHeightCm: PAD + W + 72,
     shapes,
-    dimensions: [
-      dimH('bath-len', 0, L, 0, -28, roundTo(L), 'Dužina'),
-      dimV('bath-wid', 0, W, 0, -28, roundTo(W), 'Širina'),
-      dimH('bath-stack', geo.stackPosCm - 5, geo.stackPosCm + 5, W, 22, roundTo(geo.stackPosCm), 'Vertikala'),
-    ],
+    dimensions: onlyValidDims(
+      dimH('bath-len', PAD, PAD + L, PAD, -36, roundTo(L), 'Dužina'),
+      dimV('bath-wid', PAD, PAD + W, PAD, -36, roundTo(W), 'Širina'),
+      dimH('bath-stack', PAD, PAD + geo.stackPosCm, PAD + W, 54, roundTo(geo.stackPosCm), 'Vertikala'),
+      dimH('bath-door', PAD + doorX, PAD + doorX + geo.doorWidthCm, PAD + W, 36, roundTo(geo.doorWidthCm), 'Vrata'),
+      ...fixtureDims,
+    ),
   }
 
   const H = geo.heightCm
@@ -1570,20 +1913,20 @@ function buildBathroomPlan(state: ProjectState, _result: ModuleResult): PlanView
     {
       kind: 'rect',
       id: 'elev-wall',
-      x: 0,
-      y: 0,
+      x: PAD,
+      y: PAD,
       w: L,
       h: H,
       fill: '#ffffff',
       stroke: ink,
       strokeWidth: 2,
-      label: 'Prednji izgled',
+      label: 'Hidro / visine',
     },
     {
       kind: 'rect',
       id: 'wet-zone',
-      x: 5,
-      y: 0,
+      x: PAD + 5,
+      y: PAD,
       w: Math.min(L - 10, state.bathroom.wetZone === 'bathtub' ? 170 : 90),
       h: Math.min(H, layout.wetHeightCm),
       fill: FILL_SLAT,
@@ -1596,17 +1939,145 @@ function buildBathroomPlan(state: ProjectState, _result: ModuleResult): PlanView
   const elevation: PlanView = {
     id: 'bath-elev',
     title: '2 — Hidro zona / visine',
-    contentWidthCm: L,
-    contentHeightCm: H,
+    contentWidthCm: PAD + L + 64,
+    contentHeightCm: PAD + H + 56,
     shapes: elevShapes,
-    dimensions: [
-      dimH('elev-len', 0, L, 0, -28, roundTo(L), 'Dužina'),
-      dimV('elev-h', 0, H, 0, -28, roundTo(H), 'Visina'),
-      dimV('elev-wet', 0, layout.wetHeightCm, L, 28, roundTo(layout.wetHeightCm), 'Hidro H'),
-    ],
+    dimensions: onlyValidDims(
+      dimH('elev-len', PAD, PAD + L, PAD, -36, roundTo(L), 'Dužina'),
+      dimV('elev-h', PAD, PAD + H, PAD, -36, roundTo(H), 'Visina'),
+      dimV('elev-wet', PAD, PAD + layout.wetHeightCm, PAD + L, 36, roundTo(layout.wetHeightCm), 'Hidro H'),
+    ),
   }
 
-  return [floorPlan, elevation]
+  // 3 — Šema odvoda i vode (MEP)
+  const mepW = 260
+  const mepH = 160
+  const stackX = 40
+  const wetX = 120
+  const wcX = 190
+  const sinkX = 230
+  const mepShapes: PlanShape[] = [
+    {
+      kind: 'rect',
+      id: 'mep-frame',
+      x: 0,
+      y: 0,
+      w: mepW,
+      h: mepH,
+      fill: '#ffffff',
+      stroke: ink,
+      strokeWidth: 1.5,
+      label: 'Razvod',
+    },
+    {
+      kind: 'rect',
+      id: 'mep-stack',
+      x: stackX,
+      y: 20,
+      w: 18,
+      h: 120,
+      fill: FILL_POST,
+      stroke: ink,
+      label: 'Vertikala',
+    },
+    {
+      kind: 'line',
+      id: 'mep-pvc110',
+      x1: stackX + 18,
+      y1: 110,
+      x2: wcX,
+      y2: 110,
+      stroke: ink,
+      strokeWidth: 2.2,
+    },
+    {
+      kind: 'line',
+      id: 'mep-pvc50',
+      x1: stackX + 18,
+      y1: 70,
+      x2: wetX,
+      y2: 70,
+      stroke: ink,
+      strokeWidth: 1.4,
+      dash: '4 2',
+    },
+    {
+      kind: 'line',
+      id: 'mep-ppr',
+      x1: stackX + 18,
+      y1: 40,
+      x2: sinkX,
+      y2: 40,
+      stroke: ink,
+      strokeWidth: 1.2,
+      dash: '2 2',
+    },
+    {
+      kind: 'rect',
+      id: 'mep-wc',
+      x: wcX,
+      y: 98,
+      w: 28,
+      h: 24,
+      fill: FILL_INNER,
+      stroke: ink,
+      label: 'WC Ø110',
+    },
+    {
+      kind: 'rect',
+      id: 'mep-wet',
+      x: wetX,
+      y: 58,
+      w: 36,
+      h: 24,
+      fill: FILL_SLAT,
+      stroke: ink,
+      label: geo.drainType === 'channel' ? 'Kanalica Ø50' : 'Sifon Ø50',
+    },
+    {
+      kind: 'rect',
+      id: 'mep-sink',
+      x: sinkX,
+      y: 28,
+      w: 22,
+      h: 22,
+      fill: FILL_INNER,
+      stroke: ink,
+      label: 'Voda Ø20/25',
+    },
+    {
+      kind: 'text',
+      id: 'mep-fall',
+      x: (stackX + 18 + wcX) / 2,
+      y: 124,
+      text: `Pad ≈ ${layout.fallCmPerM} cm/m`,
+      size: 10,
+      anchor: 'middle',
+    },
+  ]
+
+  const mep: PlanView = {
+    id: 'bath-mep',
+    title: '3 — Šema odvoda i vode',
+    contentWidthCm: mepW,
+    contentHeightCm: mepH,
+    shapes: mepShapes,
+    dimensions: onlyValidDims(
+      dimH(
+        'mep-wc-run',
+        stackX + 18,
+        wcX,
+        110,
+        -28,
+        roundTo(Math.max(20, layout.wcToStackM * 100)),
+        'WC→vertikala',
+      ),
+      dimH('mep-wet-run', stackX + 18, wetX, 70, 28, roundTo(wetX - stackX - 18), 'Tuš→vertikala'),
+      dimV('mep-stack-h', 20, 140, stackX, -28, 120, 'Vertikala'),
+    ),
+  }
+
+  return [floorPlan, elevation, mep]
 }
 
 function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanView[] {
@@ -1615,13 +2086,124 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
   const wallW = geo.wallWidthM * 100
   const wallH = geo.wallHeightM * 100
   const ink = INK
+  const PAD = 36
+
+  // 1 — Tlocrt / razvod prostorije
+  const roomL = Math.max(180, Math.round(Math.sqrt(Math.max(4, geo.areaM2)) * 100))
+  const roomW = Math.max(140, Math.round((geo.areaM2 * 10000) / roomL))
+  const floorShapes: PlanShape[] = [
+    {
+      kind: 'rect',
+      id: 'elec-room',
+      x: PAD,
+      y: PAD,
+      w: roomL,
+      h: roomW,
+      fill: '#ffffff',
+      stroke: ink,
+      strokeWidth: 2,
+      label: `Prostor · ${state.electrical.scope}`,
+    },
+    {
+      kind: 'rect',
+      id: 'floor-panel',
+      x: PAD + 8,
+      y: PAD + 8,
+      w: 28,
+      h: 22,
+      fill: FILL_POST,
+      stroke: ink,
+      label: `Ormar ${plan.panelModules}`,
+    },
+  ]
+  const sockN = Math.min(8, Math.max(1, geo.socketsNormal))
+  for (let i = 0; i < sockN; i++) {
+    const x = PAD + 50 + i * Math.max(32, (roomL - 80) / sockN)
+    floorShapes.push({
+      kind: 'rect',
+      id: `floor-sock-${i}`,
+      x,
+      y: PAD + roomW - 18,
+      w: 14,
+      h: 10,
+      fill: FILL_INNER,
+      stroke: ink,
+      label: i === 0 ? 'Utičnica' : undefined,
+    })
+  }
+  const ipN = Math.min(4, Math.max(0, geo.socketsIp44))
+  for (let i = 0; i < ipN; i++) {
+    floorShapes.push({
+      kind: 'rect',
+      id: `floor-ip-${i}`,
+      x: PAD + 40 + i * 36,
+      y: PAD + roomW / 2 - 6,
+      w: 14,
+      h: 12,
+      fill: FILL_SLAT,
+      stroke: ink,
+      label: i === 0 ? 'IP44' : undefined,
+    })
+  }
+  const lightN = Math.min(4, Math.max(1, geo.lights))
+  for (let i = 0; i < lightN; i++) {
+    const cx = PAD + roomL * (0.25 + i * 0.2)
+    const cy = PAD + roomW * 0.35
+    floorShapes.push({
+      kind: 'circle',
+      id: `floor-light-${i}`,
+      cx,
+      cy,
+      r: 7,
+      fill: FILL_INNER,
+      stroke: ink,
+    })
+  }
+  const dedicated = plan.circuits.filter((c) => c.dedicated)
+  dedicated.forEach((c, i) => {
+    floorShapes.push({
+      kind: 'rect',
+      id: `floor-ded-${c.id}`,
+      x: PAD + roomL - 55,
+      y: PAD + 20 + i * 28,
+      w: 42,
+      h: 20,
+      fill: FILL_SLAT,
+      stroke: ink,
+      label: c.label,
+    })
+  })
+  floorShapes.push({
+    kind: 'line',
+    id: 'floor-route',
+    x1: PAD + 22,
+    y1: PAD + 19,
+    x2: PAD + roomL - 20,
+    y2: PAD + 19,
+    stroke: ink,
+    strokeWidth: 1,
+    dash: '5 3',
+  })
+
+  const floorPlan: PlanView = {
+    id: 'elec-plan',
+    title: '1 — Tlocrt razvoda',
+    contentWidthCm: PAD + roomL + 56,
+    contentHeightCm: PAD + roomW + 56,
+    shapes: floorShapes,
+    dimensions: onlyValidDims(
+      dimH('elec-plan-l', PAD, PAD + roomL, PAD, -36, roundTo(roomL), 'Dužina'),
+      dimV('elec-plan-w', PAD, PAD + roomW, PAD, -36, roundTo(roomW), 'Širina'),
+      dimH('elec-panel-w', PAD + 8, PAD + 36, PAD, -54, 28, 'Ormar'),
+    ),
+  }
 
   const shapes: PlanShape[] = [
     {
       kind: 'rect',
       id: 'wall',
-      x: 0,
-      y: 0,
+      x: PAD,
+      y: PAD,
       w: wallW,
       h: wallH,
       fill: '#ffffff',
@@ -1631,12 +2213,11 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
     },
   ]
 
-  // Ormar lijevo gore
   shapes.push({
     kind: 'rect',
     id: 'panel',
-    x: 8,
-    y: wallH - 55,
+    x: PAD + 8,
+    y: PAD + wallH - 55,
     w: 35,
     h: 45,
     fill: FILL_POST,
@@ -1645,14 +2226,13 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
     label: `Ormar ${plan.panelModules}`,
   })
 
-  const sockN = Math.min(8, Math.max(1, geo.socketsNormal))
   for (let i = 0; i < sockN; i++) {
-    const x = 50 + i * Math.max(28, (wallW - 80) / sockN)
+    const x = PAD + 50 + i * Math.max(28, (wallW - 80) / sockN)
     shapes.push({
       kind: 'rect',
       id: `sock-${i}`,
       x,
-      y: geo.socketHeightCm - 4,
+      y: PAD + geo.socketHeightCm - 4,
       w: 12,
       h: 8,
       fill: FILL_INNER,
@@ -1662,14 +2242,13 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
     })
   }
 
-  const ipN = Math.min(4, Math.max(0, geo.socketsIp44))
   for (let i = 0; i < ipN; i++) {
-    const x = 60 + i * 40
+    const x = PAD + 60 + i * 40
     shapes.push({
       kind: 'rect',
       id: `ip44-${i}`,
       x,
-      y: geo.counterHeightCm - 4,
+      y: PAD + geo.counterHeightCm - 4,
       w: 14,
       h: 10,
       fill: FILL_SLAT,
@@ -1681,12 +2260,12 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
 
   const swN = Math.min(4, Math.max(1, geo.switches))
   for (let i = 0; i < swN; i++) {
-    const x = 40 + i * 35
+    const x = PAD + 40 + i * 35
     shapes.push({
       kind: 'rect',
       id: `sw-${i}`,
       x,
-      y: geo.switchHeightCm - 4,
+      y: PAD + geo.switchHeightCm - 4,
       w: 10,
       h: 8,
       fill: FILL_INNER,
@@ -1696,14 +2275,13 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
     })
   }
 
-  // Trase kablova (shematski)
   shapes.push({
     kind: 'line',
     id: 'route-main',
-    x1: 25,
-    y1: wallH - 30,
-    x2: wallW - 20,
-    y2: wallH - 30,
+    x1: PAD + 25,
+    y1: PAD + wallH - 30,
+    x2: PAD + wallW - 20,
+    y2: PAD + wallH - 30,
     stroke: ink,
     strokeWidth: 1,
     dash: '5 3',
@@ -1711,10 +2289,10 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
   shapes.push({
     kind: 'line',
     id: 'route-down',
-    x1: wallW * 0.4,
-    y1: wallH - 30,
-    x2: wallW * 0.4,
-    y2: geo.socketHeightCm,
+    x1: PAD + wallW * 0.4,
+    y1: PAD + wallH - 30,
+    x2: PAD + wallW * 0.4,
+    y2: PAD + geo.socketHeightCm,
     stroke: ink,
     strokeWidth: 1,
     dash: '5 3',
@@ -1722,27 +2300,36 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
 
   const elev: PlanView = {
     id: 'elec-elev',
-    title: '1 — Razvod po zidu',
-    contentWidthCm: wallW,
-    contentHeightCm: wallH,
+    title: '2 — Razvod po zidu (visine)',
+    contentWidthCm: PAD + wallW + 72,
+    contentHeightCm: PAD + wallH + 56,
     shapes,
-    dimensions: [
-      dimH('elec-w', 0, wallW, 0, -28, roundTo(wallW), 'Širina zida'),
-      dimV('elec-h', 0, wallH, 0, -28, roundTo(wallH), 'Visina'),
-      dimV('elec-sock', 0, geo.socketHeightCm, wallW, 28, roundTo(geo.socketHeightCm), 'Utičnica'),
-      dimV('elec-sw', 0, geo.switchHeightCm, wallW, 48, roundTo(geo.switchHeightCm), 'Prekidač'),
-    ],
+    dimensions: onlyValidDims(
+      dimH('elec-w', PAD, PAD + wallW, PAD, -36, roundTo(wallW), 'Širina zida'),
+      dimV('elec-h', PAD, PAD + wallH, PAD, -36, roundTo(wallH), 'Visina'),
+      dimV('elec-sock', PAD, PAD + geo.socketHeightCm, PAD + wallW, 36, roundTo(geo.socketHeightCm), 'Utičnica'),
+      dimV('elec-sw', PAD, PAD + geo.switchHeightCm, PAD + wallW, 54, roundTo(geo.switchHeightCm), 'Prekidač'),
+      dimV(
+        'elec-ip44',
+        PAD,
+        PAD + geo.counterHeightCm,
+        PAD + wallW,
+        72,
+        roundTo(geo.counterHeightCm),
+        'IP44 / radna',
+      ),
+    ),
   }
 
-  // Shema krugova
+  const circH = Math.max(80, plan.circuits.length * 22 + 30)
   const circShapes: PlanShape[] = [
     {
       kind: 'rect',
       id: 'circ-frame',
       x: 0,
       y: 0,
-      w: 220,
-      h: Math.max(80, plan.circuits.length * 22 + 30),
+      w: 240,
+      h: circH,
       fill: '#ffffff',
       stroke: ink,
       strokeWidth: 1.5,
@@ -1755,7 +2342,7 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
       id: `circ-${c.id}`,
       x: 10,
       y: 20 + i * 22,
-      w: 200,
+      w: 220,
       h: 18,
       fill: FILL_INNER,
       stroke: ink,
@@ -1766,14 +2353,17 @@ function buildElectricalPlan(state: ProjectState, _result: ModuleResult): PlanVi
 
   const circView: PlanView = {
     id: 'elec-circuits',
-    title: '2 — Pregled krugova',
-    contentWidthCm: 220,
-    contentHeightCm: Math.max(80, plan.circuits.length * 22 + 30),
+    title: '3 — Pregled krugova',
+    contentWidthCm: 240,
+    contentHeightCm: circH,
     shapes: circShapes,
-    dimensions: [],
+    dimensions: onlyValidDims(
+      dimH('circ-w', 0, 240, 0, -28, 240, 'Širina sheme'),
+      dimV('circ-h', 0, circH, 0, -28, roundTo(circH), 'Visina sheme'),
+    ),
   }
 
-  return [elev, circView]
+  return [floorPlan, elev, circView]
 }
 
 export function buildProjectPlan(state: ProjectState, result: ModuleResult): ProjectPlan {

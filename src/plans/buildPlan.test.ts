@@ -57,13 +57,14 @@ describe('project plan builder', () => {
     expect(plan.cutList.length).toBe(result.cutList.length)
   })
 
-  it('builds fireplace front/side plans', () => {
+  it('builds fireplace front/side/top plans', () => {
     const project = baseProject({ moduleId: 'fireplace' })
     const plan = buildProjectPlan(project, computeModuleResult(project))
-    expect(plan.views.map((v) => v.id)).toEqual(['front', 'side'])
+    expect(plan.views.map((v) => v.id)).toEqual(['front', 'side', 'top'])
     expect(plan.views[0].dimensions.some((d) => d.id === 'w-overall' || d.id === 'w-body')).toBe(
       true,
     )
+    expect(plan.views.find((v) => v.id === 'top')!.shapes.some((s) => s.id === 'top-fb')).toBe(true)
   })
 
   it('fireplace front left height dims stay inside content frame', () => {
@@ -99,6 +100,26 @@ describe('project plan builder', () => {
     expect(plan.views.map((v) => v.id)).toEqual(['plan', 'elevation'])
   })
 
+  it('drywall opening adds UD/CD construction view with SSOT dims', () => {
+    const project = baseProject({
+      moduleId: 'painting',
+      painting: {
+        ...DEFAULT_PAINTING,
+        drywallEnabled: true,
+        drywallWidthCm: 90,
+        drywallHeightCm: 210,
+        drywallCdSpacingCm: 40,
+      },
+    })
+    const plan = buildProjectPlan(project, computeModuleResult(project))
+    expect(plan.views.map((v) => v.id)).toEqual(['plan', 'elevation', 'drywall'])
+    const dw = plan.views.find((v) => v.id === 'drywall')!
+    expect(dw.dimensions.find((d) => d.id === 'dw-w')!.valueCm).toBe(90)
+    expect(dw.dimensions.find((d) => d.id === 'dw-h')!.valueCm).toBe(210)
+    expect(dw.dimensions.find((d) => d.id === 'dw-cd')!.valueCm).toBe(40)
+    expect(dw.shapes.some((s) => s.id.startsWith('cd-'))).toBe(true)
+  })
+
   it('renders clean SVG with title and dimension text', () => {
     const project = baseProject({ name: 'Kapija dvorište' })
     const plan = buildProjectPlan(project, computeModuleResult(project))
@@ -130,12 +151,13 @@ describe('project plan builder', () => {
       },
     })
     const plan = buildProjectPlan(project, computeModuleResult(project))
-    expect(plan.views.map((v) => v.id)).toEqual(['front', 'side', 'foundation'])
+    expect(plan.views.map((v) => v.id)).toEqual(['front', 'side', 'top', 'foundation'])
     expect(plan.catalogHeaders?.[0]).toBe('KIT')
     expect(plan.catalogRows?.[0]?.[0]).toContain('★')
     const svg = renderPlanSvgClean(plan)
     expect(svg).toContain('armaturna mreža')
     expect(svg).toContain('PRESJEK DONJE PLOČE')
+    expect(svg).toContain('Šamot')
   })
 
   it('sliding gate plan includes front, top, side and hardware detail', () => {
@@ -181,20 +203,71 @@ describe('project plan builder', () => {
     expect(detailWheel.valueCm).toBe(sideWheel.valueCm)
   })
 
-  it('bathroom plan has floor layout and hydro elevation', () => {
+  it('bathroom plan has floor, hydro and MEP with SSOT dims', () => {
     const project = baseProject({ moduleId: 'bathroom', bathroom: { ...DEFAULT_BATHROOM } })
     const plan = buildProjectPlan(project, computeModuleResult(project))
-    expect(plan.views.map((v) => v.id)).toEqual(['bath-plan', 'bath-elev'])
+    expect(plan.views.map((v) => v.id)).toEqual(['bath-plan', 'bath-elev', 'bath-mep'])
     expect(plan.moduleId).toBe('bathroom')
     expect(plan.catalogRows?.[0]?.[0]).toContain('MP-KUP')
-    expect(plan.views[0].dimensions.some((d) => d.id === 'bath-len')).toBe(true)
+    const len = plan.views[0].dimensions.find((d) => d.id === 'bath-len')!
+    expect(len.valueCm).toBe(DEFAULT_BATHROOM.lengthCm)
+    expect(plan.views.find((v) => v.id === 'bath-mep')!.shapes.some((s) => s.id === 'mep-pvc110')).toBe(
+      true,
+    )
   })
 
-  it('electrical plan has wall routing and circuit overview', () => {
+  it('electrical plan has floor, wall heights and circuits', () => {
     const project = baseProject({ moduleId: 'electrical', electrical: { ...DEFAULT_ELECTRICAL } })
     const plan = buildProjectPlan(project, computeModuleResult(project))
-    expect(plan.views.map((v) => v.id)).toEqual(['elec-elev', 'elec-circuits'])
+    expect(plan.views.map((v) => v.id)).toEqual(['elec-plan', 'elec-elev', 'elec-circuits'])
     expect(plan.catalogRows?.[0]?.[0]).toContain('MP-ELE')
-    expect(plan.views[0].shapes.some((s) => s.id === 'panel')).toBe(true)
+    const elev = plan.views.find((v) => v.id === 'elec-elev')!
+    expect(elev.shapes.some((s) => s.id === 'panel')).toBe(true)
+    expect(elev.dimensions.find((d) => d.id === 'elec-sock')!.valueCm).toBe(30)
+    expect(elev.dimensions.find((d) => d.id === 'elec-sw')!.valueCm).toBe(110)
+  })
+
+  it('all modules emit only non-empty SSOT dimensions', () => {
+    const cases: Array<Partial<ProjectState>> = [
+      {
+        moduleId: 'gateFence',
+        gateFence: {
+          ...DEFAULT_GATE_FENCE,
+          mode: 'sliding',
+          sideEntrance: true,
+          sideEntranceWidthCm: 95,
+          widthCm: 400,
+          heightCm: 150,
+        },
+      },
+      {
+        moduleId: 'fireplace',
+        fireplace: {
+          ...DEFAULT_FIREPLACE,
+          lambSpit: true,
+          sideTable: true,
+          includeSlab: true,
+        },
+      },
+      {
+        moduleId: 'painting',
+        painting: { ...DEFAULT_PAINTING, drywallEnabled: true },
+      },
+      { moduleId: 'bathroom' },
+      { moduleId: 'electrical' },
+    ]
+    for (const partial of cases) {
+      const project = baseProject(partial)
+      const plan = buildProjectPlan(project, computeModuleResult(project))
+      expect(plan.views.length).toBeGreaterThanOrEqual(2)
+      for (const v of plan.views) {
+        expect(v.dimensions.length).toBeGreaterThan(0)
+        for (const d of v.dimensions) {
+          expect(Number.isFinite(d.valueCm)).toBe(true)
+          expect(d.valueCm).toBeGreaterThan(0)
+          expect(Math.abs(d.offset)).toBeGreaterThanOrEqual(28)
+        }
+      }
+    }
   })
 })

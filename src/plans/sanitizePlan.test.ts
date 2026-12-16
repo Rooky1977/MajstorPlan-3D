@@ -9,9 +9,11 @@ import {
 import { buildProjectPlan } from './buildPlan'
 import {
   clampLeftVerticalDims,
+  dropEmptyDimensions,
   sanitizeDimensionLabel,
   sanitizePlanView,
   sanitizeProjectPlan,
+  staggerDimensionOffsets,
 } from './sanitizePlan'
 import type { PlanDimension, PlanView } from './types'
 
@@ -46,6 +48,71 @@ describe('sanitizeDimensionLabel', () => {
     expect(sanitizeDimensionLabel('Točkić Ø')).toBe('Točkić Ø')
     expect(sanitizeDimensionLabel('Šina Ø')).toBe('Šina')
     expect(sanitizeDimensionLabel('Šina / beton')).toBe('Šina / beton')
+  })
+})
+
+describe('dropEmptyDimensions / stagger', () => {
+  it('drops zero or non-finite values', () => {
+    const dims: PlanDimension[] = [
+      {
+        id: 'ok',
+        orientation: 'h',
+        x1: 0,
+        y1: 0,
+        x2: 100,
+        y2: 0,
+        offset: -30,
+        valueCm: 100,
+      },
+      {
+        id: 'empty',
+        orientation: 'h',
+        x1: 0,
+        y1: 0,
+        x2: 10,
+        y2: 0,
+        offset: -30,
+        valueCm: 0,
+      },
+      {
+        id: 'nan',
+        orientation: 'v',
+        x1: 0,
+        y1: 0,
+        x2: 0,
+        y2: 50,
+        offset: -30,
+        valueCm: Number.NaN,
+      },
+    ]
+    expect(dropEmptyDimensions(dims).map((d) => d.id)).toEqual(['ok'])
+  })
+
+  it('staggers overlapping parallel offsets', () => {
+    const dims: PlanDimension[] = [
+      {
+        id: 'a',
+        orientation: 'h',
+        x1: 0,
+        y1: 0,
+        x2: 80,
+        y2: 0,
+        offset: -28,
+        valueCm: 80,
+      },
+      {
+        id: 'b',
+        orientation: 'h',
+        x1: 0,
+        y1: 0,
+        x2: 40,
+        y2: 0,
+        offset: -28,
+        valueCm: 40,
+      },
+    ]
+    const next = staggerDimensionOffsets(dims)
+    expect(Math.abs(next[0].offset - next[1].offset)).toBeGreaterThanOrEqual(18)
   })
 })
 
